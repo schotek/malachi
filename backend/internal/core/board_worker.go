@@ -638,6 +638,25 @@ func (b *Backend) flushBoard() {
 	}
 }
 
+// boardEventsChanged is told that calendar events changed: links of
+// deadlines to events that left the calendar cache go (board.linkEvent),
+// and the clients hear of the cases that showed one. It runs on a
+// goroutine of its own, never the calendar engine's.
+func (b *Backend) boardEventsChanged() {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		accounts, err := b.store.DropGoneBoardEvents(ctx)
+		if err != nil {
+			b.log.Warn("board: drop links to gone events", "err", err)
+			return
+		}
+		if len(accounts) > 0 {
+			b.notifyBoard(false, accounts...)
+		}
+	}()
+}
+
 // boardWritten is told that a board method changed a case of the account:
 // the thread is evaluated again (what keeps a case may have changed) and
 // the clients told.

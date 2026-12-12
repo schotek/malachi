@@ -1644,6 +1644,10 @@ public sealed partial class AssistantPanelController : IDisposable
                     {
                         Append(new ProposalContent(proposal));
                     }
+                    else if (tool == Assistant.ProposeEventTool && !e.IsError && Assistant.ParseEventProposalResult(e.ResultText) is { } proposed)
+                    {
+                        Append(new EventProposalContent(proposed));
+                    }
                     else if (tool is not null && !e.IsError && !calendarCarded
                         && Assistant.ParseCalendarResult(tool, e.ResultText) is { } calendar)
                     {

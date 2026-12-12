@@ -111,6 +111,19 @@ public static class EditorBridge
     /// <c>pasted(id, null)</c> for the plain text (<see cref="PastedScript"/>),
     /// which inserts it where the caret was, as typing is reported. Only the
     /// latest paste is answered.
+    /// <c>padBottom(px)</c> gives the body room under its last line, for what
+    /// the host floats over the end of the view (the compose window's
+    /// formatting bar): the body's own style, no part of its innerHTML and
+    /// reported as nothing. <c>trimQuote(attribution)</c> is for the
+    /// read-only view of a quoted original, for showing only: the empty
+    /// blocks it opens with go, and so does its first element when its text
+    /// is the attribution line (white space compared collapsed), which the
+    /// panel's heading says; nothing is posted, so <c>Html</c> and
+    /// <c>Text</c> keep what the last <c>changed</c> said.
+    /// A read-only document reports the height of its body with its margins
+    /// in place of the document element's scrollHeight, which is never less
+    /// than the view it is in: a quoted original is then as tall as what it
+    /// holds, however tall its view was made meanwhile.
     /// A ResizeObserver on the document element, debounced (100 ms), posts
     /// the document's height (<c>height</c>: <c>h</c>, CSS pixels) whenever
     /// it changes, on every input, paste and resize: the sized mode of the
@@ -141,8 +154,12 @@ public static class EditorBridge
             const post = m => postMessage.call(webview, JSON.stringify(m));
             let seq = 0, timer = null;
             let lastHeight = -1, heightTimer = null;
+            const contentHeight = () => {
+              const b = body(), r = b.getBoundingClientRect();
+              return Math.ceil(r.bottom + window.scrollY + (parseFloat(getComputedStyle(b).marginBottom) || 0));
+            };
             const postHeight = () => {
-              const h = root().scrollHeight;
+              const h = body().isContentEditable ? root().scrollHeight : contentHeight();
               if (h !== lastHeight) { lastHeight = h; post({type: 'height', h: h}); }
             };
             const scheduleHeight = () => { if (heightTimer) clearTimeout(heightTimer); heightTimer = setTimeout(postHeight, 100); };
@@ -265,6 +282,24 @@ public static class EditorBridge
                 state();
               }
             };
+            window.malachi.padBottom = px => { body().style.paddingBottom = (px > 0 ? px : 0) + 'px'; scheduleHeight(); };
+            window.malachi.trimQuote = a => {
+              try {
+                const b = body();
+                const blank = n => {
+                  const t = getNodeType.call(n);
+                  if (t === 3) return !String(n.textContent).trim();
+                  if (t !== 1) return true;
+                  return n.tagName === 'BR' || (!String(n.textContent).trim() && !n.querySelector('img,hr,table'));
+                };
+                const trim = () => { while (b.firstChild && blank(b.firstChild)) b.removeChild(b.firstChild); };
+                trim();
+                const want = collapsed(a), first = b.firstElementChild;
+                if (want && first && collapsed(first.textContent) === want) b.removeChild(first);
+                trim();
+                scheduleHeight();
+              } catch (e) {}
+            };
             window.malachi.exec = (c, a) => { execCommand.call(document, c, false, a == null ? null : a); state(); };
             post({type: 'ready'});
           };
@@ -283,6 +318,29 @@ public static class EditorBridge
         ArgumentNullException.ThrowIfNull(command);
         var arg = string.IsNullOrEmpty(argument) ? "null" : JsString(argument);
         return "window.malachi.exec(" + JsString(command) + ", " + arg + ")";
+    }
+
+    /// <summary>
+    /// macOS <c>setBottomPadding</c>: the script that gives the body
+    /// <paramref name="pixels"/> of room under its last line (none for a
+    /// value that is not a positive number), whole CSS pixels.
+    /// </summary>
+    public static string BottomPaddingScript(double pixels)
+    {
+        var whole = double.IsFinite(pixels) && pixels > 0 ? (long)Math.Min(Math.Round(pixels), 4096) : 0;
+        return "window.malachi.padBottom(" + whole.ToString(CultureInfo.InvariantCulture) + ")";
+    }
+
+    /// <summary>
+    /// macOS <c>trimQuoteDisplay</c>: the script that takes the leading
+    /// empty blocks and the line <paramref name="attribution"/> off the
+    /// display of a quoted original. The attribution is mail data (a
+    /// sender's name): a string literal.
+    /// </summary>
+    public static string TrimQuoteScript(string attribution)
+    {
+        ArgumentNullException.ThrowIfNull(attribution);
+        return "window.malachi.trimQuote(" + JsString(attribution.Trim()) + ")";
     }
 
     /// <summary>

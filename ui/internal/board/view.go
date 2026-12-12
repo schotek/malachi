@@ -322,6 +322,11 @@ type Detail struct {
 	// MessagesRetry: the conversation could not be loaded; the note offers
 	// TryAgain (Controller.RetryMessages).
 	MessagesRetry bool
+	// DueOffered: the deadline offers Add to Calendar… (DeadlineOffered).
+	DueOffered bool
+	// DueEvent is the calendar event the user made of the deadline (In
+	// Calendar, with Show in Calendar); "" when none.
+	DueEvent api.EventID
 }
 
 // DueItem is a deadline on the Today page.
@@ -335,6 +340,11 @@ type DueItem struct {
 	SpokenTitle string
 	Person      string
 	Quote       string
+	// Offered: the deadline offers Add to Calendar… (DeadlineOffered).
+	Offered bool
+	// Event is the calendar event the user made of the deadline (In
+	// Calendar); "" when none.
+	Event api.EventID
 }
 
 // DueSection is a group of the Today page's deadlines (Swift
@@ -710,6 +720,7 @@ func dueSections(sc scope, ctx viewContext) []DueSection {
 		groups[kind] = append(groups[kind], DueItem{
 			CaseID: d.c.ID, Label: ctx.dueLabel(d.due), Title: title.text, TitleIsAssistant: title.assistant,
 			SpokenTitle: title.spoken, Person: CleanLine(d.c.Person, capPerson), Quote: CleanLine(d.a.DueQuote, capQuote),
+			Offered: DeadlineOffered(d.c, true), Event: DeadlineLinked(d.c, true),
 		})
 	}
 	var out []DueSection
@@ -1092,6 +1103,7 @@ func (ctx viewContext) detail(c Case) Detail {
 		CanArchive: c.CanArchive, CanDelete: ctx.accounts[c.Account].CanDelete, ConversationTitle: Conversation(max(1, c.MessageCount), tr), Messages: messages,
 		MessagesLoading: !c.MessagesLoaded && !c.MessagesFailed, MessagesNote: messagesNote,
 		MessagesRetry: !c.MessagesLoaded && c.MessagesFailed,
+		DueOffered:    DeadlineOffered(c, ctx.s.Annotated), DueEvent: DeadlineLinked(c, ctx.s.Annotated),
 	}
 }
 

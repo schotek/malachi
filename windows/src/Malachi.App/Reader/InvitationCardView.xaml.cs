@@ -79,6 +79,18 @@ public sealed partial class InvitationCardView : UserControl
         CheckIcon.Glyph = Icons.Glyph("object-select");
     }
 
+    /// <summary>
+    /// The message window's look (macOS CalloutCard.useOutlineStyle): the
+    /// page's own background inside the card's thin border, rounded like the
+    /// action card under the message. The pane and the conversation's cards
+    /// keep the filled card.
+    /// </summary>
+    public void UseOutlineStyle()
+    {
+        Card.Background = null;
+        Card.CornerRadius = new CornerRadius(12);
+    }
+
     /// <summary>The controller the card shows; null while collapsed.</summary>
     public InvitationController? Controller => controller;
 

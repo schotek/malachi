@@ -131,4 +131,8 @@ type WriteResult struct {
 	Removed           []string // remote ids
 	Invitations       api.InvitationsSent
 	DroppedExceptions int
+	// ExcludedFailed are EXDATEs of a created series whose instance the
+	// server still has (a source that cannot take them with the create
+	// deletes the instances after it; api.EventCreateResult.ExcludedFailed).
+	ExcludedFailed []time.Time
 }

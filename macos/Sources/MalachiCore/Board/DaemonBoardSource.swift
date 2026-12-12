@@ -606,6 +606,34 @@ extension DaemonBoardSource {
         }
     }
 
+    /// board.linkEvent: the user saved the event `event` made of case
+    /// `id`'s deadline. Shown at once; a refusal takes it back and is only
+    /// logged (the event exists either way).
+    public func linkEvent(_ event: EventID, of id: Board.CaseID) {
+        guard !stopped, snapshot.cases.contains(where: { $0.id == id }) else { return }
+        let token = lay { s in
+            if let i = s.cases.firstIndex(where: { $0.id == id }) {
+                s.cases[i].annotation?.dueEvent = event
+            }
+        }
+        let client = client
+        let params = BoardLinkEventParams(caseId: Self.wireID(id), eventId: event)
+        writesInFlight += 1
+        Task { [weak self] in
+            defer { self?.writesInFlight -= 1 }
+            do {
+                let r = try await client.call(API.BoardLinkEvent.self, params)
+                guard let self else { return }
+                self.store(Self.convert(r.case))
+                self.lift(token)
+            } catch {
+                guard let self else { return }
+                self.log.info("\(API.BoardLinkEvent.name, privacy: .public): \(String(describing: error), privacy: .public)")
+                self.lift(token)
+            }
+        }
+    }
+
     /// board.unflag. Nothing changes optimistically (the rules decide
     /// what the case becomes); the board is listed again once the stars
     /// are gone, so the case moves without waiting for the notification.
@@ -787,7 +815,8 @@ extension DaemonBoardSource {
     static func convert(_ a: BoardAnnotation) -> Board.Annotation {
         Board.Annotation(
             state: state(a.state), title: a.title, summary: a.summary, why: a.why, due: a.due?.at,
-            dueQuote: a.due?.quote ?? "", dueMessage: a.due?.messageId, tasks: a.tasks, source: a.source, at: a.at,
+            dueQuote: a.due?.quote ?? "", dueMessage: a.due?.messageId, dueAllDay: a.due?.allDay ?? false,
+            dueStarts: (a.due?.starts ?? false) && !(a.due?.allDay ?? false), dueEvent: a.due?.eventId, tasks: a.tasks, source: a.source, at: a.at,
             stale: a.stale ?? false)
     }
 

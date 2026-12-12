@@ -135,6 +135,11 @@ public final class AssistantPanelController {
         /// (propose_profile_note), by its id: the view reads its text from
         /// the `ProfileStore` and offers Save, Edit… and Dismiss.
         case proposal(String)
+        /// Events the assistant proposed for the calendar (propose_event),
+        /// by the proposal's id: the view shows the card of the
+        /// `EventProposalStore`'s proposal (`Cal.proposalCard`) with Add,
+        /// Edit… and Dismiss.
+        case eventProposal(String)
         /// What went wrong; `retry` offers Try Again, `offer` one more
         /// button.
         case error(String, retry: Bool, offer: Offer = .none)
@@ -1431,6 +1436,8 @@ public final class AssistantPanelController {
                     append(.draft(ref))
                 } else if tool == Assistant.proposeProfileTool, !e.isError, let id = Assistant.parseProposalResult(e.resultText) {
                     append(.proposal(id))
+                } else if tool == Assistant.proposeEventTool, !e.isError, let id = Assistant.parseEventProposalResult(e.resultText) {
+                    append(.eventProposal(id))
                 } else if let tool, !e.isError, !calendarCarded,
                           let ref = Assistant.parseCalendarResult(tool: tool, e.resultText) {
                     calendarCarded = true

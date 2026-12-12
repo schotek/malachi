@@ -3,7 +3,7 @@
 
 // Port of macos/Sources/MalachiMail/Board/BoardDetailViewController.swift
 // (render, rebuildKey, rebuild, headerLine, whyBox, titleBlock,
-// deadlineLine, summaryBox, tasksBlock, the bar's actions, the focus kept
+// deadlineLine with Add to Calendar… and In Calendar, summaryBox, tasksBlock, the bar's actions, the focus kept
 // across a rebuild); GTK: window/board_detail.go (renderDetail,
 // renderDetailHeader, renderDetailTop, renderDetailDue,
 // renderDetailSummary, renderDetailCommitments) and boardDetailMenu
@@ -26,6 +26,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Malachi.App.Localization;
 using Malachi.Core.Boards;
+using Malachi.Core.Calendars;
 using Malachi.Core.Controllers;
 using Malachi.Core.I18n;
 using Microsoft.UI.Xaml;
@@ -33,6 +34,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace Malachi.App.Boards;
 
@@ -51,6 +53,9 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
     private bool builtWhy;
     private IReadOnlyList<Board.CommitmentRow> builtCommitments = [];
     private bool inPanel;
+    private bool grouped;
+    private bool canDeleteShown = true;
+    private HashSet<string>? groupItems;
 
     /// <summary>An empty detail; <see cref="Attach"/> connects it.</summary>
     public BoardDetailView()
@@ -62,12 +67,24 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
         MnemonicLabel.Apply(TrashButton, Board.Text.Delete);
         WhyLink.Content = Board.Text.WhyLink;
         UnstarLink.Content = Board.Text.Unstar;
+        AddToCalendarText.Text = Board.Text.AddToCalendar;
+        InCalendarText.Text = Board.Text.InCalendar;
+        ShowEventLink.Content = Cal.ShowInCalendar;
         SummaryHeading.Text = Board.Text.SummaryHeading;
         TasksHeading.Text = Board.Text.TasksHeading;
         CommitmentsHeading.Text = Board.Text.FromAssistant;
         var more = L10n.T("More Actions");
         AutomationProperties.SetName(MoreButton, more);
         ToolTipService.SetToolTip(MoreButton, more);
+        AutomationProperties.SetName(GroupMore, more);
+        ToolTipService.SetToolTip(GroupMore, more);
+        var close = Core.Presentation.Mnemonic.Parse(Board.Text.Close);
+        AutomationProperties.SetName(GroupClose, close.Label);
+        ToolTipService.SetToolTip(GroupClose, close.Label);
+        GroupClose.AccessKey = close.AccessKey ?? "";
+        SetGroupContent(GroupRemind, "document-open-recent-symbolic", Board.Text.Remind, iconOnly: false);
+        SetGroupContent(GroupArchive, "folder-download-symbolic", Board.Text.Archive, iconOnly: true);
+        SetGroupContent(GroupTrash, "user-trash-symbolic", Board.Text.Delete, iconOnly: true);
         AutomationProperties.SetName(StateButton, Board.Text.StateLabel);
         ToolTipService.SetToolTip(StateButton, Board.Text.StateLabel);
         Visibility = Visibility.Collapsed;
@@ -81,7 +98,7 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
     }
 
     /// <summary>The detail's row (a right click on an empty spot offers Customize Toolbar…).</summary>
-    internal FrameworkElement ToolbarBar => ActionBar;
+    internal FrameworkElement ToolbarBar => CaseBar;
 
     /// <summary>Shows <paramref name="run"/>, the Case Detail section of Toolbar.PresentFor (BoardPage.Toolbar.cs).</summary>
     internal void ApplyToolbar(IReadOnlyList<Malachi.Core.Toolbars.Toolbar.Shown> run) => ActionStrip.Apply(run);
@@ -109,8 +126,42 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
         {
             inPanel = value;
             CloseButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            UpdateBar(shown);
         }
     }
+
+    /// <summary>
+    /// Whether the bar is the panel's of Columns and Today (CaseBar: the
+    /// case's actions as one group, macOS BoardCaseActionGroup) rather than
+    /// the List's customizable row; set by the page with the style.
+    /// </summary>
+    public bool Grouped
+    {
+        get => grouped;
+        set
+        {
+            if (grouped == value)
+            {
+                return;
+            }
+            grouped = value;
+            UpdateBar(shown);
+        }
+    }
+
+    /// <summary>
+    /// The catalog ids of the case's actions the grouped bar shows (the
+    /// List's Case Detail section as the user arranged it: boardDone,
+    /// boardRemind, boardArchive, boardTrash, boardReply); null shows them all
+    /// (Columns and Today, the Windows default).
+    /// </summary>
+    internal void SetGroupItems(IEnumerable<string>? ids)
+    {
+        groupItems = ids is null ? null : new HashSet<string>(ids, StringComparer.Ordinal);
+        UpdateBar(shown);
+    }
+
+    private bool GroupHas(string id) => groupItems is null || groupItems.Contains(id);
 
     /// <summary>
     /// The conversation under the suggested reply: the plain-text excerpts
@@ -177,7 +228,7 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
     /// false without a case.
     /// </summary>
     public bool FocusContent() =>
-        shown is not null && ((StateButton.IsEnabled && StateButton.Focus(FocusState.Programmatic)) || DoneButton.Focus(FocusState.Programmatic));
+        shown is not null && ((StateButton.IsEnabled && StateButton.Focus(FocusState.Programmatic)) || (grouped ? GroupDone : DoneButton).Focus(FocusState.Programmatic));
 
     /// <summary>Whether the keyboard is in the detail (the page's Escape and its single keys ask).</summary>
     public bool HasKeyboard => FocusIn(this);
@@ -185,6 +236,15 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
     /// <summary>The detail's Remind… button opens its presets (the board's R).</summary>
     public void OpenRemindMenu()
     {
+        if (grouped)
+        {
+            // Under Remind… while it shows, else (it gave way) under the group.
+            if (shown is not null && CaseBar.Visibility == Visibility.Visible)
+            {
+                GroupRemindMenu.ShowAt(GroupRemind.Visibility == Visibility.Visible ? GroupRemind : CaseGroup);
+            }
+            return;
+        }
         if (shown is not null && ActionBar.Visibility == Visibility.Visible && RemindButton.IsEnabled)
         {
             // The user may have taken Remind… off the row (toolbar-board-list):
@@ -197,7 +257,7 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
     /// Gives the keyboard to Reply (GTK's replyButton): where Suggest Reply's
     /// field leaves it when it is disabled under the keyboard.
     /// </summary>
-    public bool FocusReplyButton() => shown is not null && ReplyButton.Focus(FocusState.Programmatic);
+    public bool FocusReplyButton() => shown is not null && (grouped ? GroupReply : ReplyButton).Focus(FocusState.Programmatic);
 
     /// <inheritdoc/>
     public bool CanShowInMail(Core.Api.BoardCaseId id) => actions?.CanShowInMail(id) == true;
@@ -271,13 +331,19 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
 
     private void UpdateBar(Board.Detail? d)
     {
-        ActionBar.Visibility = d is null ? Visibility.Collapsed : Visibility.Visible;
+        ActionBar.Visibility = d is null || grouped ? Visibility.Collapsed : Visibility.Visible;
+        CaseBar.Visibility = d is null || !grouped ? Visibility.Collapsed : Visibility.Visible;
         if (d is null || actions is null)
         {
             return;
         }
         var done = d.IsDone ? Board.Text.NotDone : Board.Text.Done;
         var reply = actions.ReplyLabel(d.AccountId);
+        if (grouped)
+        {
+            UpdateCaseBar(d, done, reply);
+            return;
+        }
         MnemonicLabel.Apply(DoneButton, done);
         ArchiveButton.IsEnabled = actions.CanArchive(d.Id);
         // An issue tracker's account cannot delete: no Delete at all.
@@ -288,6 +354,121 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
         AssignAccessKeys(canDelete
             ? [(DoneButton, done), (RemindButton, Board.Text.Remind), (ArchiveButton, Board.Text.Archive), (TrashButton, Board.Text.Delete), (ReplyButton, reply)]
             : [(DoneButton, done), (RemindButton, Board.Text.Remind), (ArchiveButton, Board.Text.Archive), (ReplyButton, reply)]);
+    }
+
+    // CaseBar for the shown case: Done's title and symbol (an arrow back as
+    // Move Back to Board), whether Archive acts and Delete shows (an issue
+    // tracker's account has none), Reply's title; then what fits.
+    private void UpdateCaseBar(Board.Detail d, string done, string reply)
+    {
+        GroupClose.Visibility = inPanel ? Visibility.Visible : Visibility.Collapsed;
+        GroupDivider.Visibility = GroupClose.Visibility;
+        SetGroupContent(GroupDone, d.IsDone ? "edit-undo-symbolic" : "object-select-symbolic", done, iconOnly: false);
+        GroupArchive.IsEnabled = actions!.CanArchive(d.Id);
+        canDeleteShown = actions.CanDelete(d.Id);
+        SetGroupContent(GroupReply, "mail-reply-sender-symbolic", reply, iconOnly: false);
+        GroupReply.IsEnabled = actions.CanReply(d.Id);
+        GroupReply.Visibility = GroupHas("boardReply") ? Visibility.Visible : Visibility.Collapsed;
+        AssignAccessKeys(canDeleteShown
+            ? [(GroupDone, done), (GroupRemind, Board.Text.Remind), (GroupArchive, Board.Text.Archive), (GroupTrash, Board.Text.Delete), (GroupReply, reply)]
+            : [(GroupDone, done), (GroupRemind, Board.Text.Remind), (GroupArchive, Board.Text.Archive), (GroupReply, reply)]);
+        FitCaseGroup();
+    }
+
+    // A button of the group (or Reply): its symbol before the title, or the
+    // symbol alone with the title as its tooltip; the title is its spoken
+    // name either way.
+    private static void SetGroupContent(Button button, string icon, string label, bool iconOnly)
+    {
+        var m = Core.Presentation.Mnemonic.Parse(label);
+        var glyph = new FontIcon { FontSize = 16, Glyph = Malachi.App.Resources.Icons.Glyph(icon) };
+        AutomationProperties.SetAccessibilityView(glyph, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        if (iconOnly)
+        {
+            button.Content = glyph;
+        }
+        else
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(glyph);
+            row.Children.Add(new TextBlock { Text = m.Label, VerticalAlignment = VerticalAlignment.Center });
+            button.Content = row;
+        }
+        AutomationProperties.SetName(button, m.Label);
+        ToolTipService.SetToolTip(button, iconOnly ? m.Label : null);
+        button.AccessKey = m.AccessKey ?? "";
+    }
+
+    private void OnCaseBarSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width != e.PreviousSize.Width)
+        {
+            FitCaseGroup();
+        }
+    }
+
+    // Delete, Archive and then Remind…, the least needed actions of the
+    // group, give way when the bar has no room for all of them (a narrow
+    // panel, "Move Back to Board"). Measured from all four each time, so
+    // hiding them cannot bring them back on the next pass.
+    private void FitCaseGroup()
+    {
+        if (!grouped || CaseBar.Visibility != Visibility.Visible || CaseBar.ActualWidth <= 0)
+        {
+            return;
+        }
+        var infinite = new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        double WidthOf(FrameworkElement e)
+        {
+            if (!double.IsNaN(e.Width))
+            {
+                return e.Width;
+            }
+            if (e is Button { Content: UIElement content } b)
+            {
+                content.Measure(infinite);
+                return content.DesiredSize.Width + b.Padding.Left + b.Padding.Right + b.BorderThickness.Left + b.BorderThickness.Right;
+            }
+            e.Measure(infinite);
+            return e.DesiredSize.Width;
+        }
+        var spacing = CaseBar.ColumnSpacing;
+        var fixedWidth = CaseBar.Padding.Left + CaseBar.Padding.Right + WidthOf(GroupMore) + WidthOf(GroupReply) + (3 * spacing) + 2;
+        if (inPanel)
+        {
+            fixedWidth += WidthOf(GroupClose) + WidthOf(GroupDivider) + (2 * spacing);
+        }
+        var all = new List<(Button Button, Rectangle? Line)>();
+        foreach (var (id, button, line) in new (string, Button, Rectangle?)[] { ("boardDone", GroupDone, null), ("boardRemind", GroupRemind, GroupRemindLine), ("boardArchive", GroupArchive, GroupArchiveLine), ("boardTrash", GroupTrash, GroupTrashLine) })
+        {
+            if (GroupHas(id) && (button != GroupTrash || canDeleteShown))
+            {
+                all.Add((button, line));
+            }
+        }
+        CaseGroup.Visibility = all.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var count = all.Count;
+        double Need(int n) => all.Take(n).Sum(a => WidthOf(a.Button)) + (n - 1);
+        while (count > 1 && fixedWidth + Need(count) > CaseBar.ActualWidth)
+        {
+            count--;
+        }
+        foreach (var (button, line) in new (Button, Rectangle?)[] { (GroupDone, null), (GroupRemind, GroupRemindLine), (GroupArchive, GroupArchiveLine), (GroupTrash, GroupTrashLine) })
+        {
+            var i = all.FindIndex(a => ReferenceEquals(a.Button, button));
+            var on = i >= 0 && i < count;
+            button.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (line is not null)
+            {
+                line.Visibility = button.Visibility;
+            }
+        }
+        // The hover fill follows the group's rounded ends.
+        var r = Math.Max(0, CaseGroup.CornerRadius.TopLeft - 1);
+        for (var i = 0; i < count; i++)
+        {
+            all[i].Button.CornerRadius = new CornerRadius(i == 0 ? r : 0, i == count - 1 ? r : 0, i == count - 1 ? r : 0, i == 0 ? r : 0);
+        }
     }
 
     // The bar's buttons as GTK labels (MnemonicLabel). Their msgids carry no
@@ -386,6 +567,12 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
         DeadlineBlock.Visibility = Vis(d.Due.Length > 0);
         DueText.Text = d.Due;
         Show(DueQuoteText, d.DueQuote.Length > 0 ? Board.Text.Quoted(d.DueQuote) : "");
+        // Beside the date: Add to Calendar…, or In Calendar and the way to
+        // the event once the user made one of the deadline.
+        var linked = d.DueEvent is not null;
+        AddToCalendarLink.Visibility = Vis(!linked && d.DueOffered && actions?.CanAddToCalendar(d.Id) == true);
+        InCalendarMark.Visibility = Vis(linked);
+        ShowEventLink.Visibility = Vis(linked && actions?.CanShowDeadlineEvent(d.Id) == true);
 
         // Where the summary would be, quietly: the notes no longer count.
         Show(StaleText, d.StaleNote);
@@ -475,12 +662,30 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
         }
     }
 
+    // Add to Calendar… at the deadline: New Event filled from it.
+    private void OnAddToCalendarClick(object sender, RoutedEventArgs e)
+    {
+        if (shown is { } d)
+        {
+            actions?.AddToCalendar(d.Id);
+        }
+    }
+
+    // Show in Calendar beside In Calendar.
+    private void OnShowDeadlineEventClick(object sender, RoutedEventArgs e)
+    {
+        if (shown is { } d)
+        {
+            actions?.ShowDeadlineEvent(d.Id);
+        }
+    }
+
     // Remind…'s presets for now (the date moves on), built as the menu opens.
     private void OnRemindOpening(object? sender, object e)
     {
         if (shown is { } d && actions is not null)
         {
-            actions.FillRemindMenu(RemindMenu.Items, d.Id);
+            actions.FillRemindMenu(((MenuFlyout)sender!).Items, d.Id);
         }
     }
 
@@ -496,17 +701,18 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
     // Why is this here?.
     private void OnMoreOpening(object? sender, object e)
     {
-        MoreMenu.Items.Clear();
+        var menu = (MenuFlyout)sender!;
+        menu.Items.Clear();
         if (shown is not { } d || actions is null)
         {
             return;
         }
         var id = d.Id;
-        MoreMenu.Items.Add(BoardMenuItem.Make(
+        menu.Items.Add(BoardMenuItem.Make(
             Board.Text.ShowInMail, () => actions.ShowInMail(id), actions.CanShowInMail(id), "BoardShowInMail"));
         if (actions.CanUnstar(id))
         {
-            MoreMenu.Items.Add(BoardMenuItem.Make(Board.Text.Unstar, () => actions.Unstar(id), automationId: "BoardMenuUnstar"));
+            menu.Items.Add(BoardMenuItem.Make(Board.Text.Unstar, () => actions.Unstar(id), automationId: "BoardMenuUnstar"));
         }
     }
 }

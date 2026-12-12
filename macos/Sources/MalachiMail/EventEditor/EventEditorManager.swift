@@ -41,6 +41,30 @@ final class EventEditorManager {
         open(mode: .new, defaults: defaults, findFreeSlot: false, frame: nil)
     }
 
+    /// Opens a New Event window filled with an event the assistant proposed
+    /// (the panel card's Edit…, docs/plans/assistant-event-proposals.md
+    /// N11) in `calendarId`; `saved` runs after the event was created (the
+    /// card then marks the item edited).
+    func openProposed(_ event: EventInput, calendarId: CalendarID?, saved: @escaping @MainActor () -> Void) {
+        open(mode: .new, defaults: nil, findFreeSlot: false, frame: nil, proposed: (event, calendarId), saved: saved)
+    }
+
+    /// Opens a New Event window filled with a board case's deadline
+    /// (`Board.deadlineEvent`, Add to Calendar…) in the first writable
+    /// calendar of `account` (`Board.deadlineCalendar`), else the window's
+    /// own choice; `saved` hears the created event's id (the board then
+    /// links it to the case).
+    func openFromDeadline(_ event: EventInput, account: AccountID, saved: @escaping @MainActor (EventID) -> Void) {
+        open(
+            mode: .new, defaults: nil, findFreeSlot: false, frame: nil, proposed: (event, nil),
+            pickCalendar: { source in Board.deadlineCalendar(source.snapshot.writableCalendars, account: account) },
+            savedEvent: { e in
+                if let id = e.occurrence.eventId {
+                    saved(id)
+                }
+            })
+    }
+
     /// Opens an Edit Event window (or brings the one editing it forward).
     func openEdit(_ edit: Edit) {
         if let w = windows.first(where: { $0.edits(edit.event, scope: edit.scope) }) {
@@ -72,14 +96,35 @@ final class EventEditorManager {
         }
     }
 
-    private func open(mode: EventEditorController.Mode, defaults: Cal.Defaults?, findFreeSlot: Bool, frame: NSRect?) {
+    private func open(
+        mode: EventEditorController.Mode, defaults: Cal.Defaults?, findFreeSlot: Bool, frame: NSRect?,
+        proposed: (EventInput, CalendarID?)? = nil, saved: (@MainActor () -> Void)? = nil,
+        pickCalendar: (@MainActor (any CalendarDataSource) -> CalendarID?)? = nil,
+        savedEvent: (@MainActor (Event) -> Void)? = nil
+    ) {
         guard let state, let main = state.mainWindow else { return }
         let source = state.calendarSource(for: main)
         Task { [weak self] in
             await Self.waitForLoad(source)
             guard let self else { return }
-            let controller = EventEditorController(source: source, mode: mode, defaults: defaults)
+            let controller: EventEditorController
+            if let (event, calendarId) = proposed {
+                controller = EventEditorController(
+                    source: source, proposed: event, calendarId: pickCalendar?(source) ?? calendarId)
+            } else {
+                controller = EventEditorController(source: source, mode: mode, defaults: defaults)
+            }
             let wc = EventEditorWindowController(state: state, manager: self, controller: controller)
+            if saved != nil || savedEvent != nil {
+                // The window controller's own onSaved closes it; the card's
+                // (or the board's) hears it after.
+                let close = controller.onSaved
+                controller.onSaved = { e in
+                    close?(e)
+                    saved?()
+                    savedEvent?(e)
+                }
+            }
             self.windows.append(wc)
             if let frame {
                 wc.window?.setFrame(frame, display: false)

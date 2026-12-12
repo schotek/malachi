@@ -45,15 +45,25 @@ public static class EditorDocument
         + " body { margin: 12px; font-family: sans-serif; font-size: 15px; line-height: 1.4; }\n"
         + " blockquote[type=cite] { margin: 0 0 0 .8ex; border-left: 2px solid #999; padding-left: 1ex; color: #555; }\n"
         + " img { max-width: 100%; }\n"
-        + " a { color: #1c71d8; }\n"
-        + "</style>\n"
-        + "</head>\n";
+        + " a { color: #1c71d8; }\n";
+
+    /// <summary>
+    /// What the editable document's sheet has beyond GTK's: the body fills
+    /// the view (less its own margins), so a click anywhere under the last
+    /// line puts the caret there. WebKit does that for a short body by
+    /// itself; in a WebView2 a click under the body is a click on nothing,
+    /// which takes the caret away. The read-only document has no such rule:
+    /// its body is as tall as what it holds, which is what it reports.
+    /// </summary>
+    public const string FillCss = " html { height: 100%; }\n body { box-sizing: border-box; min-height: calc(100% - 24px); }\n";
+
+    private const string HeadEnd = "</style>\n" + "</head>\n";
 
     // editor.documentTemplate up to the body's content.
-    private const string Head = HeadStart + "<body contenteditable=\"true\">";
+    private const string Head = HeadStart + FillCss + HeadEnd + "<body contenteditable=\"true\">";
 
     // The read-only document's head: the body is not editable.
-    private const string ReadOnlyHead = HeadStart + "<body contenteditable=\"false\">";
+    private const string ReadOnlyHead = HeadStart + HeadEnd + "<body contenteditable=\"false\">";
 
     // editor.documentTemplate after the body's content.
     private const string Tail = "</body>\n</html>\n";

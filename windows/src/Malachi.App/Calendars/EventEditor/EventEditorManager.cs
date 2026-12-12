@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Port of macos/Sources/MalachiMail/EventEditor/EventEditorManager.swift
-// (openNew, openEdit, remove, reload, open, waitForLoad, place); GTK: the
+// (openNew, openProposed, openFromDeadline, openEdit, remove, reload, open, waitForLoad, place); GTK: the
 // event editor follows (docs/calendar.md §6.4).
 //
 // The New Event / Edit Event windows of the application (docs/calendar.md
@@ -32,6 +32,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Malachi.App.Shell;
 using Malachi.Core.Api;
+using Malachi.Core.Boards;
 using Malachi.Core.Calendars;
 using Malachi.Core.Controllers;
 using Malachi.Core.Transport;
@@ -77,6 +78,74 @@ internal sealed partial class EventEditorManager
     {
         ArgumentNullException.ThrowIfNull(defaults);
         _ = OpenAsync(new EventEditorController.Mode.NewEvent(), defaults, findFreeSlot: false, frame: null);
+    }
+
+    /// <summary>
+    /// openProposed: a New Event window filled with an event the assistant
+    /// proposed (the panel card's Edit…, docs/plans/assistant-event-proposals.md
+    /// N11) in <paramref name="calendarId"/>; <paramref name="saved"/> runs
+    /// after the event was created (the card then marks the item edited).
+    /// </summary>
+    public void OpenProposed(EventInput proposed, CalendarId? calendarId, Func<Task> saved)
+    {
+        ArgumentNullException.ThrowIfNull(proposed);
+        ArgumentNullException.ThrowIfNull(saved);
+        _ = OpenProposedAsync(proposed, calendarId, saved);
+    }
+
+    private async Task OpenProposedAsync(EventInput proposed, CalendarId? calendarId, Func<Task> saved)
+    {
+        if (Source() is not { } source)
+        {
+            return;
+        }
+        await WaitForLoadAsync(source);
+        if (state.IsStopping)
+        {
+            return;
+        }
+        var controller = EventEditorController.FromProposal(source, proposed, calendarId, AppState.CalendarEnv());
+        controller.Saved += (_, _) => _ = saved();
+        Open(controller, findFreeSlot: false, frame: null);
+    }
+
+    /// <summary>
+    /// openFromDeadline: a New Event window filled with a board case's
+    /// deadline (<see cref="Board.DeadlineEvent"/>, Add to Calendar…) in the
+    /// first writable calendar of <paramref name="account"/>
+    /// (<see cref="Board.DeadlineCalendar"/>, chosen once the source has
+    /// loaded), else the window's own choice; <paramref name="saved"/> hears
+    /// the created event's id (the board then links it to the case). Nothing
+    /// is created unless the window is saved.
+    /// </summary>
+    public void OpenFromDeadline(EventInput proposed, AccountId account, Action<CalendarEventId> saved)
+    {
+        ArgumentNullException.ThrowIfNull(proposed);
+        ArgumentNullException.ThrowIfNull(saved);
+        _ = OpenFromDeadlineAsync(proposed, account, saved);
+    }
+
+    private async Task OpenFromDeadlineAsync(EventInput proposed, AccountId account, Action<CalendarEventId> saved)
+    {
+        if (Source() is not { } source)
+        {
+            return;
+        }
+        await WaitForLoadAsync(source);
+        if (state.IsStopping)
+        {
+            return;
+        }
+        var calendarId = Board.DeadlineCalendar(source.Snapshot.WritableCalendars, account);
+        var controller = EventEditorController.FromProposal(source, proposed, calendarId, AppState.CalendarEnv());
+        controller.Saved += (_, e) =>
+        {
+            if (e.EventId is { } id)
+            {
+                saved(id);
+            }
+        };
+        Open(controller, findFreeSlot: false, frame: null);
     }
 
     /// <summary>
@@ -186,9 +255,11 @@ internal sealed partial class EventEditorManager
 
     // open: the controller, the window placed (or in frame) and shown, then
     // the controller started (with Next Free Slot for Find Another Time).
-    private void Open(ICalendarDataSource source, EventEditorController.Mode mode, Cal.Defaults? defaults, bool findFreeSlot, RectInt32? frame)
+    private void Open(ICalendarDataSource source, EventEditorController.Mode mode, Cal.Defaults? defaults, bool findFreeSlot, RectInt32? frame) =>
+        Open(new EventEditorController(source, mode, defaults, env: AppState.CalendarEnv()), findFreeSlot, frame);
+
+    private void Open(EventEditorController controller, bool findFreeSlot, RectInt32? frame)
     {
-        var controller = new EventEditorController(source, mode, defaults, env: AppState.CalendarEnv());
         EventEditorWindow window;
         try
         {

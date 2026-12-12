@@ -51,8 +51,95 @@ final class CalloutCard: NSView {
 
     override var wantsUpdateLayer: Bool { true }
 
+    /// A fill of the card's own in place of the system's (the bubble of
+    /// the user's question in the assistant panel).
+    var fill: NSColor? {
+        didSet {
+            needsDisplay = true
+        }
+    }
+
     override func updateLayer() {
-        layer?.backgroundColor = NSColor.tertiarySystemFill.cgColor
+        if let fill, !quiet, !outlined {
+            layer?.backgroundColor = fill.cgColor
+            layer?.borderWidth = 0
+            return
+        }
+        layer?.backgroundColor = quiet ? NSColor.clear.cgColor
+            : outlined ? Tint.cardFill.cgColor : NSColor.tertiarySystemFill.cgColor
+        layer?.borderColor = Tint.cardBorder.cgColor
+        layer?.borderWidth = outlined ? 1 : 0
+        rule.backgroundColor = NSColor.separatorColor.cgColor
+    }
+
+    /// The message window's look of a card that stays a card (an
+    /// invitation, an issue): the page's own background inside a hairline,
+    /// rounded like the action card under the message.
+    func useOutlineStyle() {
+        outlined = true
+        layer?.cornerRadius = 16
+        for c in inside {
+            c.constant = 10
+        }
+        needsDisplay = true
+    }
+
+    /// The constraints to the host's sides (`install`), which the quiet
+    /// style replaces.
+    private var sides: [NSLayoutConstraint] = []
+    /// The margins over and under the card, and the padding over and
+    /// under its content (`install`).
+    private var outside: [NSLayoutConstraint] = []
+    private var inside: [NSLayoutConstraint] = []
+    private var outlined = false
+    private var quiet = false
+    private let rule = CALayer()
+    /// The column of a message window's header: 900 pt at most, its text
+    /// 24 pt in (`MessageHeaderView.inset`).
+    private static let column: CGFloat = 900
+    private static let columnInset: CGFloat = 24
+
+    /// The message window's look: a row of the page rather than a card, as
+    /// wide as the header's column with its text level with the header's,
+    /// and a hairline under it.
+    func useQuietStyle() {
+        guard !quiet, let host = superview else { return }
+        quiet = true
+        layer?.cornerRadius = 0
+        layer?.addSublayer(rule)
+        // The row is the space between the hairline over it and its own:
+        // no margin of the card's, and the same room over and under the
+        // text, so the text stands in the middle of the row.
+        for c in outside {
+            c.constant = 0
+        }
+        for c in inside {
+            c.constant = 9
+        }
+        NSLayoutConstraint.deactivate(sides)
+        let out = Self.columnInset - Self.padding.left
+        let fill = widthAnchor.constraint(equalTo: host.widthAnchor, constant: -2 * out)
+        // Under a drag that resizes the window (510): the column's
+        // cap would otherwise hold the window's width.
+        fill.priority = NSLayoutConstraint.Priority(490)
+        NSLayoutConstraint.activate([
+            centerXAnchor.constraint(equalTo: host.centerXAnchor),
+            widthAnchor.constraint(lessThanOrEqualToConstant: Self.column - 2 * out),
+            leadingAnchor.constraint(greaterThanOrEqualTo: host.leadingAnchor, constant: out),
+            fill,
+        ])
+        needsDisplay = true
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        guard quiet else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let x = Self.padding.left
+        rule.frame = NSRect(x: x, y: isFlipped ? bounds.height - 1 : 0, width: max(0, bounds.width - 2 * x), height: 1)
+        CATransaction.commit()
     }
 
     /// Puts `content` into a new card inside `host`, `margins` from its
@@ -63,13 +150,19 @@ final class CalloutCard: NSView {
         content.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(content)
         host.addSubview(card)
-        NSLayoutConstraint.activate([
-            card.topAnchor.constraint(equalTo: host.topAnchor, constant: margins.top),
-            host.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: margins.bottom),
+        card.sides = [
             card.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: margins.left),
             host.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: margins.right),
+        ]
+        card.outside = [
+            card.topAnchor.constraint(equalTo: host.topAnchor, constant: margins.top),
+            host.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: margins.bottom),
+        ]
+        card.inside = [
             content.topAnchor.constraint(equalTo: card.topAnchor, constant: padding.top),
             card.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: padding.bottom),
+        ]
+        NSLayoutConstraint.activate(card.sides + card.outside + card.inside + [
             content.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: padding.left),
             card.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: padding.right),
         ])

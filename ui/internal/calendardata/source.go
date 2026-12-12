@@ -7,16 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/schotek/malachi/backend/pkg/api"
 	"github.com/schotek/malachi/ui/internal/board"
 	"github.com/schotek/malachi/ui/internal/calendar"
 	"github.com/schotek/malachi/ui/internal/client"
+	"github.com/schotek/malachi/ui/internal/zonename"
 )
 
 // Range is a span of event.list: [From, To) shown in Loc. A view's range
@@ -51,48 +49,8 @@ func (r Range) location() *time.Location {
 func EventKey(id api.EventID, rec api.DateOrTime) string { return string(id) + "|" + string(rec) }
 
 // ZoneName is loc's IANA name, which the daemon requires (event.list
-// refuses a zone that is not IANA). Go names the process's zone "Local";
-// then TZ (":Europe/Prague", or a path into a zoneinfo tree) or the
-// /etc/localtime link names it, else "UTC". A nil loc is time.Local.
-func ZoneName(loc *time.Location) api.TimeZone {
-	if loc == nil {
-		loc = time.Local
-	}
-	if n := loc.String(); n != "Local" && n != "" {
-		return api.TimeZone(n)
-	}
-	if tz, ok := os.LookupEnv("TZ"); ok {
-		if n := zoneOfPath(strings.TrimPrefix(tz, ":")); n != "" {
-			return api.TimeZone(n)
-		}
-		if tz == "" {
-			return "UTC"
-		}
-	}
-	if p, err := filepath.EvalSymlinks("/etc/localtime"); err == nil {
-		if n := zoneOfPath(p); n != "" {
-			return api.TimeZone(n)
-		}
-	}
-	return "UTC"
-}
-
-// zoneOfPath is the zone named by a TZ value or a zoneinfo path: the part
-// after "zoneinfo/", or the value itself when it is a name Go can load.
-func zoneOfPath(p string) string {
-	if i := strings.LastIndex(p, "zoneinfo/"); i >= 0 {
-		p = p[i+len("zoneinfo/"):]
-	} else if strings.HasPrefix(p, "/") {
-		return ""
-	}
-	if p == "" || p == "Local" {
-		return ""
-	}
-	if _, err := time.LoadLocation(p); err != nil {
-		return ""
-	}
-	return p
-}
+// refuses a zone that is not IANA): zonename.Of. A nil loc is time.Local.
+func ZoneName(loc *time.Location) api.TimeZone { return api.TimeZone(zonename.Of(loc)) }
 
 // DataSource is the calendar's data and its writes (CalendarDataSource).
 // Every method runs on the main loop and returns at once; every answer

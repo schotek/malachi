@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Vladislav Janeček
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<RCC>
+    <qresource prefix="/malachi/webview">
+        <file>LockedMailView.qml</file>
+        <file>MailEditor.qml</file>
+        <file>editorbridge.js</file>
+        <file>editorquoted.js</file>
+        <file>editorshim.js</file>
+        <file>lockedsize.js</file>
+    </qresource>
+</RCC>

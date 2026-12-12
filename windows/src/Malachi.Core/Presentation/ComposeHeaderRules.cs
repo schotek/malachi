@@ -35,6 +35,19 @@ public static class ComposeHeaderRules
     }
 
     /// <summary>
+    /// The identity as the compose window's action card names it beside
+    /// Send, where there is room for the address alone (macOS setAccounts,
+    /// the window layout): the account's address, or
+    /// <see cref="FromLabel"/> for an account without one. The whole
+    /// identity is the item's tooltip.
+    /// </summary>
+    public static string FromAddress(Account account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        return account.Config.Email.Length > 0 ? account.Config.Email : FromLabel(account);
+    }
+
+    /// <summary>
     /// setAccounts' choice: the identity the user picked
     /// (<paramref name="chosen"/>) while it is listed, otherwise the account
     /// the window was opened for (<paramref name="openedFor"/>), otherwise

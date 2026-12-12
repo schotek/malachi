@@ -182,6 +182,9 @@ public struct SortOrder: WireEnum {
 
     public static let dateDesc: SortOrder = "dateDesc"
     public static let dateAsc: SortOrder = "dateAsc"
+    /// Flagged rows first, each group newest first (a thread is flagged
+    /// when any member in scope is).
+    public static let flaggedFirst: SortOrder = "flaggedFirst"
 }
 
 /// api.MessageFilter: the subset of a folder a listing shows.

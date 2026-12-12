@@ -46,14 +46,15 @@ public sealed record ConversationModel
     public int Earlier { get; init; }
 
     /// <summary>
-    /// The member opening the conversation marks read (after the usual
-    /// delay): the newest message card that is neither a queued message of
-    /// the outbox nor a sent card, when it is unread; null when it is read or there is none.
-    /// Older unread members stay unread, and events are never marked. A
-    /// client acts on it when the conversation is opened, never after a flag
-    /// change: a member the user marked unread stays unread.
+    /// The members opening the conversation marks read (after the usual
+    /// delay), in the order of Items: every unread message card, folded or
+    /// not, and answer to an invitation, but no queued message of the outbox,
+    /// sent card, event or member left out (Earlier). A client acts on it
+    /// when the conversation is opened, never after an arrival or a flag
+    /// change: a member the user marked unread stays unread until the
+    /// conversation is opened again.
     /// </summary>
-    public MessageId? MarkRead { get; init; }
+    public IReadOnlyList<MessageId> MarkRead { get; init; } = [];
 
     /// <summary>The index into Items the pane scrolls to when it opens the conversation: the newest item; -1 when Items is empty.</summary>
     public int ScrollTo { get; init; } = -1;

@@ -70,6 +70,7 @@ is set from code (Cal.FieldLabel and friends).
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" MinHeight="72" />
                 </Grid.RowDefinitions>
 
@@ -189,13 +190,31 @@ is set from code (Cal.FieldLabel and friends).
                     </FlyoutBase.AttachedFlyout>
                 </ComboBox>
 
+                <!--
+                    Except: the days a proposed series leaves out (Core's
+                    ExcludedDates), a button with × each; collapsed without any.
+                -->
+                <TextBlock
+                    x:Name="ExceptLabel"
+                    Grid.Row="5"
+                    Style="{StaticResource EditorLabelStyle}"
+                    Visibility="Collapsed" />
+                <reader:WrapBox
+                    x:Name="ExceptBox"
+                    Grid.Row="5"
+                    Grid.Column="1"
+                    AutomationProperties.AutomationId="EventEditorExcept"
+                    ChildSpacing="6"
+                    LineSpacing="6"
+                    Visibility="Collapsed" />
+
                 <!-- Location and Add Video Call ▾. -->
                 <TextBlock
                     x:Name="LocationLabel"
-                    Grid.Row="5"
+                    Grid.Row="6"
                     Style="{StaticResource EditorLabelStyle}" />
                 <Grid
-                    Grid.Row="5"
+                    Grid.Row="6"
                     Grid.Column="1"
                     ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -234,13 +253,13 @@ is set from code (Cal.FieldLabel and friends).
                 <!-- Attendees: the compose window's badges in a field's frame. -->
                 <TextBlock
                     x:Name="AttendeesLabel"
-                    Grid.Row="6"
+                    Grid.Row="7"
                     Margin="0,6,0,0"
                     VerticalAlignment="Top"
                     Style="{StaticResource EditorLabelStyle}" />
                 <Border
                     x:Name="AttendeesFrame"
-                    Grid.Row="6"
+                    Grid.Row="7"
                     Grid.Column="1"
                     MinHeight="32"
                     Padding="8,3"
@@ -257,12 +276,12 @@ is set from code (Cal.FieldLabel and friends).
                 <!-- Availability: only when the calendar's account answers free/busy. -->
                 <TextBlock
                     x:Name="AvailabilityLabel"
-                    Grid.Row="7"
+                    Grid.Row="8"
                     VerticalAlignment="Top"
                     Style="{StaticResource EditorLabelStyle}" />
                 <StackPanel
                     x:Name="AvailabilityPanel"
-                    Grid.Row="7"
+                    Grid.Row="8"
                     Grid.Column="1"
                     Spacing="4">
                     <local:AvailabilityView x:Name="Availability" />
@@ -291,11 +310,11 @@ is set from code (Cal.FieldLabel and friends).
                 <!-- Alert. -->
                 <TextBlock
                     x:Name="AlertLabel"
-                    Grid.Row="8"
+                    Grid.Row="9"
                     Style="{StaticResource EditorLabelStyle}" />
                 <ComboBox
                     x:Name="AlertBox"
-                    Grid.Row="8"
+                    Grid.Row="9"
                     Grid.Column="1"
                     MinWidth="220"
                     AutomationProperties.AutomationId="EventEditorAlert"
@@ -304,12 +323,12 @@ is set from code (Cal.FieldLabel and friends).
                 <!-- Notes (plain text, taking the height left) and the chips. -->
                 <TextBlock
                     x:Name="NotesLabel"
-                    Grid.Row="9"
+                    Grid.Row="10"
                     Margin="0,6,0,0"
                     VerticalAlignment="Top"
                     Style="{StaticResource EditorLabelStyle}" />
                 <Grid
-                    Grid.Row="9"
+                    Grid.Row="10"
                     Grid.Column="1"
                     RowSpacing="6">
                     <Grid.RowDefinitions>

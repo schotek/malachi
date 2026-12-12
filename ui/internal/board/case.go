@@ -183,7 +183,16 @@ type Annotation struct {
 	Due        *time.Time
 	DueQuote   string
 	DueMessage api.MessageID
-	Tasks      []string
+	// DueAllDay: Due names a day and no time (noon UTC of that day).
+	DueAllDay bool
+	// DueStarts: Due is when an event the user attends begins (a meeting,
+	// a party), not a moment by which something is due; false with
+	// DueAllDay.
+	DueStarts bool
+	// DueEvent is the calendar event the user made of the deadline
+	// (board.linkEvent), "" when none.
+	DueEvent api.EventID
+	Tasks    []string
 	// Source names the assistant (a model name); "" when unknown.
 	Source string
 	// At is when it was made; zero for the samples.

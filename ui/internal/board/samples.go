@@ -138,8 +138,9 @@ func SampleSnapshot(now time.Time, loc *time.Location) Snapshot {
 			State: statePtr(StateYou), Title: "Send Chris the Q4 budget figures",
 			Summary: "Chris needs the updated Q4 figures for the board meeting tomorrow.",
 			Why:     "Chris asked you directly and the meeting is tomorrow.", Due: due(s.at(1, 12)),
-			DueQuote: "The board meets tomorrow at noon.",
-			Tasks:    []string{"Update the travel line", "Send the sheet to Chris"},
+			DueQuote:  "The board meets tomorrow at noon.",
+			DueStarts: true, // the meeting begins then
+			Tasks:     []string{"Update the travel line", "Send the sheet to Chris"},
 		},
 		Messages: []CaseMessage{
 			mine(s.agoDays(1, 14), "I will send the updated figures before the meeting."),

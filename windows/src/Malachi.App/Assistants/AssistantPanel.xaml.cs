@@ -21,7 +21,7 @@
 // §5.9).
 //
 // Over an AI provider account (docs/plans/ai-api.md §7.4) the subtitle is
-// the provider's name and model, the footer names where the mail goes
+// the provider's name and model, the field's tooltip names where the mail goes
 // (FooterText, the application's AssistantFooter), and an error line of a
 // session the daemon runs that Integrations mend offers Set Up in
 // Integrations… (OpenIntegrations; Swift onOpenIntegrations, footerText).
@@ -94,7 +94,7 @@ public sealed partial class AssistantPanel : UserControl
         BarNew.Content = panel.NewConversation;
         BarAdd.Content = panel.AddToConversation;
         SetTip(PendingCancel, Mnemonic.Strip(L10n.T("_Cancel")));
-        Footer.Text = panel.Footer;
+        ToolTipService.SetToolTip(Input, panel.Footer);
         AutomationProperties.SetName(Input, panel.Placeholder);
 
         NewButton.Click += (_, _) => controller?.NewConversation();
@@ -163,7 +163,7 @@ public sealed partial class AssistantPanel : UserControl
         {
             SubtitleLabel.Text = c.Subtitle;
         }
-        Footer.Text = FooterText?.Invoke() ?? Assistant.PanelTexts().Footer;
+        ToolTipService.SetToolTip(Input, FooterText?.Invoke() ?? Assistant.PanelTexts().Footer);
     }
 
     /// <summary>
@@ -241,7 +241,7 @@ public sealed partial class AssistantPanel : UserControl
         }
         SubtitleLabel.Text = c.Subtitle;
         // Where the mail goes: ChatGPT's, an ai account's destination, Claude's.
-        Footer.Text = FooterText?.Invoke() ?? Assistant.PanelTexts().Footer;
+        ToolTipService.SetToolTip(Input, FooterText?.Invoke() ?? Assistant.PanelTexts().Footer);
         ChipLabel.Text = c.ContextLabel;
         ToolTipService.SetToolTip(ChipLabel, c.ContextLabel);
         if (c.IsPinned)
@@ -419,6 +419,7 @@ public sealed partial class AssistantPanel : UserControl
         Transcript.Children.Clear();
         rows.Clear();
         proposalRows.Clear();
+        eventProposalRows.Clear();
         if (controller is { } c)
         {
             foreach (var item in c.Items)
@@ -440,6 +441,10 @@ public sealed partial class AssistantPanel : UserControl
         if (rows[index] is ProposalRow old)
         {
             proposalRows.Remove(old);
+        }
+        if (rows[index] is EventProposalRow oldEvents)
+        {
+            eventProposalRows.Remove(oldEvents);
         }
         var row = MakeRow(item);
         Transcript.Children[index] = row.Root;
@@ -473,6 +478,7 @@ public sealed partial class AssistantPanel : UserControl
             DraftContent => new DraftRow(() => controller?.OpenDraftItem(id)),
             CalendarContent => new CalendarRow(() => controller?.OpenCalendarItem(id)),
             ProposalContent => MakeProposalRow(),
+            EventProposalContent => MakeEventProposalRow(),
             _ => new LineRow(() => controller?.Retry(id), offer => Offered(id, offer)),
         };
         row.Kind = item.Content.GetType();

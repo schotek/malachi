@@ -343,6 +343,12 @@ public readonly record struct SortOrder(string Value) : IWireEnumeration<SortOrd
     /// <summary>Oldest first.</summary>
     public const string DateAsc = "dateAsc";
 
+    /// <summary>
+    /// Flagged rows first, each group newest first (a thread is flagged
+    /// when any member in scope is).
+    /// </summary>
+    public const string FlaggedFirst = "flaggedFirst";
+
     /// <summary>The value of a wire string.</summary>
     public static implicit operator SortOrder(string value) => new(value);
 

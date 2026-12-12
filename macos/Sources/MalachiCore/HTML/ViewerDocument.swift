@@ -31,6 +31,9 @@ public let viewerCSP = "default-src 'none'; img-src malachi-cid: data:; style-sr
 /// A classic scrollbar narrows the page but not the headers' pane, so the
 /// column moves right by half its width while there is room: `left` is
 /// the smaller of half the scrollbar and half the room beside a 900 column.
+/// The column's first block loses its top margin: a message that opens with
+/// a paragraph then starts as far under the headers as one that opens with
+/// bare text, and as plain text does.
 ///
 /// A card of the conversation view (`viewerDocument(body:compact:)`) uses
 /// the same sheet with the column's padding cut to the card's: the card's
@@ -49,6 +52,7 @@ func viewerCSS(columnPadding: String) -> String {
     html, body { margin: 0; padding: 0; background: #ffffff; color: #000000; }
     body { font-family: sans-serif; line-height: 1.35; overflow-wrap: anywhere; }
     #malachi-column { display: block !important; box-sizing: border-box !important; width: min(100%, 900px) !important; margin: 0 auto !important; padding: \(columnPadding) !important; position: relative !important; left: min(calc((100vw - 100%) / 2), max(0px, calc((100% - 900px) / 2))) !important; }
+    #malachi-column > :first-child { margin-top: 0 !important; }
     img { max-width: 100%; }
     pre { white-space: pre-wrap; }
     table { max-width: 100%; }

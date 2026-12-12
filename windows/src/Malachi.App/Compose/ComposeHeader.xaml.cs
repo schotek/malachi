@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Port of macos/Sources/MalachiMail/Compose/ComposeHeaderView.swift
-// (setCcBccVisible, setAccounts, selectedAccountIndex, the From pop-up's
-// action); GTK: ui/internal/compose/compose.go (setCcBccVisible,
-// showCcBcc, setAccounts' drop-down, the From row's "selected"
-// notification). The rules are Core's (ComposeHeaderRules); the compose
-// window reads the fields and decides. The recipient rows are
-// RecipientTokenBoxes: an unparsable entry shows as a red badge there, which
-// replaces validateRow's red row. ShowsFrom takes the From line away for
-// the board's inline reply (ComposeHeaderView(showsFrom:), pane.go).
+// (setCcBccVisible, the plain rows of the compose window); GTK:
+// ui/internal/compose/compose.go (setCcBccVisible, showCcBcc). The rules
+// are Core's (ComposeHeaderRules); the compose pane reads the fields and
+// decides. The recipient rows are RecipientTokenBoxes: an unparsable entry
+// shows as a red badge there, which replaces validateRow's red row. There
+// is no From line: the board's inline reply is from-locked, and the compose
+// window's identity is chosen in the pane's action card (ComposePane).
+// Plain takes the card away for the compose window: the rows stand on the
+// page, ruled by hairlines set in like the rows.
 
 using System;
 using System.Collections.Generic;
@@ -19,20 +20,16 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Malachi.App.Compose;
 
-/// <summary>The card of header fields of a compose window.</summary>
+/// <summary>The header fields of a compose pane.</summary>
 public sealed partial class ComposeHeader : UserControl
 {
-    // The window's own changes of the From row, which are no choice.
-    private bool settingFrom;
+    private bool plain;
 
-    /// <summary>An empty card: Cc and Bcc hidden, nothing to choose from.</summary>
+    /// <summary>An empty header: Cc and Bcc hidden.</summary>
     public ComposeHeader()
     {
         InitializeComponent();
     }
-
-    /// <summary>The user picked another identity in From.</summary>
-    public event EventHandler? FromChanged;
 
     /// <summary>The To row.</summary>
     public RecipientTokenBox To => ToBox;
@@ -63,43 +60,33 @@ public sealed partial class ComposeHeader : UserControl
     public IReadOnlyList<RecipientTokenBox> RecipientFields => [ToBox, CcBox, BccBox];
 
     /// <summary>
-    /// Whether the card has its From line (compose.go's from_box and
-    /// from_separator; ComposeHeaderView showsFrom). The board's inline
-    /// reply has none: it is from-locked and the detail shows the account.
+    /// The compose window's look (macOS ComposeHeaderView in the window
+    /// layout): no card, the fields as rows of the page with a hairline
+    /// between them and under the last, each set in like the rows. Set once,
+    /// right after the header is made; the board's inline reply keeps the
+    /// card.
     /// </summary>
-    public bool ShowsFrom
+    public bool Plain
     {
-        get => FromBox.Visibility == Visibility.Visible;
+        get => plain;
         set
         {
-            var v = value ? Visibility.Visible : Visibility.Collapsed;
-            FromLabel.Visibility = FromBox.Visibility = FromSeparator.Visibility = v;
-        }
-    }
-
-    /// <summary>The selected identity's index (<c>from.Selected()</c>), 0 when none is.</summary>
-    public int SelectedAccountIndex => Math.Max(FromBox.SelectedIndex, 0);
-
-    /// <summary>Whether the From drop-down is open (the window's Escape must not close the window then).</summary>
-    public bool IsFromOpen => FromBox.IsDropDownOpen;
-
-    /// <summary>
-    /// setAccounts' row: the identities' labels (plain text), the selected
-    /// one, and whether there is a choice at all.
-    /// </summary>
-    public void SetAccounts(IReadOnlyList<string> labels, int selected, bool enabled)
-    {
-        ArgumentNullException.ThrowIfNull(labels);
-        settingFrom = true;
-        try
-        {
-            FromBox.ItemsSource = labels;
-            FromBox.SelectedIndex = selected >= 0 && selected < labels.Count ? selected : -1;
-            FromBox.IsEnabled = enabled;
-        }
-        finally
-        {
-            settingFrom = false;
+            plain = value;
+            if (!value)
+            {
+                return;
+            }
+            Card.Background = null;
+            Card.BorderThickness = new Thickness(0);
+            Card.CornerRadius = new CornerRadius(0);
+            foreach (var line in new[] { CcSeparator, BccSeparator, SubjectSeparator, BottomSeparator })
+            {
+                line.Margin = new Thickness(12, 0, 12, 0);
+            }
+            BottomSeparator.Visibility = Visibility.Visible;
+            // The subject stands out from the address rows: semibold, the
+            // same size (a Windows deviation, windows/README.md).
+            SubjectBox.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         }
     }
 
@@ -129,15 +116,6 @@ public sealed partial class ComposeHeader : UserControl
 
     /// <summary>compose.blp's focus-widget: the To row.</summary>
     public void FocusTo() => ToBox.FocusInput();
-
-    private void OnFromSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (settingFrom || FromBox.SelectedIndex < 0)
-        {
-            return;
-        }
-        FromChanged?.Invoke(this, EventArgs.Empty);
-    }
 
     // showCcBcc: both lines at once.
     private void OnCcBccClick(object sender, RoutedEventArgs e) => SetCcBccVisible(cc: true, bcc: true);

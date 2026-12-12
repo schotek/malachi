@@ -60,6 +60,13 @@
 // with the prepared original under the editor), it loads the same page with
 // a body that is not editable (EditorDocument.ReadOnlyDocument), under the
 // same CSP, gate and bridge, which still reports its Html and Text.
+//
+// The compose window's redesign (macOS ComposeEditorView setBottomPadding,
+// trimQuoteDisplay): SetBottomPadding gives the document room under its
+// last line for the formatting bar floating over the end of the editor (the
+// body's own style through the bridge, no part of Html; applied again on
+// every Ready), and TrimQuoteDisplay takes the leading empty blocks and the
+// attribution line off the display of a read-only original.
 
 using System;
 using System.Collections.Generic;
@@ -81,6 +88,9 @@ public sealed partial class ComposeWebView : HardenedWebView
     // more is said until a document loads, so the compose window's reload
     // on a failure cannot loop (macOS reportedUnavailable).
     private bool reportedUnavailable;
+
+    // The room under the last line of the document (SetBottomPadding).
+    private double bottomPadding;
 
     /// <summary>An editor over the process-wide <see cref="CidRegistry.Shared"/>.</summary>
     public ComposeWebView()
@@ -110,6 +120,8 @@ public sealed partial class ComposeWebView : HardenedWebView
         Registry = registry;
         IsReadOnly = readOnly;
         Channel = new EditorChannel(sized);
+        // A new document starts without the room under its last line.
+        Channel.Ready += (_, _) => ApplyBottomPadding();
     }
 
     /// <summary>
@@ -235,11 +247,56 @@ public sealed partial class ComposeWebView : HardenedWebView
         }
     }
 
+    /// <summary>
+    /// macOS <c>setBottomPadding</c>: room under the last line of the
+    /// document, for what floats over the end of the view (the compose
+    /// window's formatting bar). It is the body's own style, so it is no
+    /// part of <see cref="Html"/>; it waits for the bridge and is applied
+    /// again to every document.
+    /// </summary>
+    public void SetBottomPadding(double pixels)
+    {
+        bottomPadding = Math.Max(0, pixels);
+        ApplyBottomPadding();
+    }
+
+    /// <summary>
+    /// Asks a sized view for its document's height again
+    /// (<see cref="EditorChannel.SizeReported"/>): the page reports a height
+    /// only when it changes, and never one smaller than the view it is in,
+    /// so a view that was made smaller asks. Nothing until the bridge runs.
+    /// </summary>
+    public void Remeasure() => ApplyBottomPadding();
+
+    /// <summary>
+    /// macOS <c>trimQuoteDisplay</c>: a read-only view of a quoted original,
+    /// for showing only: the empty blocks it opens with go, and so does the
+    /// line that says who wrote it when it is <paramref name="attribution"/>
+    /// (the panel's heading says that). Nothing for an editor, and until the
+    /// bridge runs.
+    /// </summary>
+    public void TrimQuoteDisplay(string attribution)
+    {
+        ArgumentNullException.ThrowIfNull(attribution);
+        if (IsReadOnly && Channel.TrimQuoteScript(attribution) is { } script)
+        {
+            Run(script);
+        }
+    }
+
     /// <summary>editor.FocusStart: focuses the view and, once the bridge runs, puts the caret at the start.</summary>
     public void FocusStart()
     {
         FocusPage();
         if (Channel.FocusStartScript() is { } script)
+        {
+            Run(script);
+        }
+    }
+
+    private void ApplyBottomPadding()
+    {
+        if (!IsClosed && Channel.BottomPaddingScript(bottomPadding) is { } script)
         {
             Run(script);
         }

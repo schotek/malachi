@@ -10,9 +10,12 @@ quick-reply bar of Mail's reading pane (docs/plans/chat-view.md §10–§12;
 wireframes docs/plans/chat-view/w4-quick-reply.svg and
 w5-quick-reply-message.svg): a fixed row in the last row of the pane
 (MessageView in ReaderMode.Pane), under the page of a single message and
-under a conversation shown as chat alike, a line above it, its content kept to
-the column of the cards and bubbles (900 wide at most, 16 at the sides, 8
-above and below). From the leading end: the mode button (icon and label,
+under a conversation shown as chat alike. It is a card on the page, as the
+action card of the compose window and of a message window: no line above
+it, kept to the column of the cards and bubbles (900 wide at most, 16 at the
+sides); the field has no box of its own (in high contrast it keeps the
+system's), the mode, the Assistant and Open in
+a Window are flat, Send is tinted. From the leading end: the mode button (icon and label,
 Reply or Reply All; its flyout the modes the account offers and, after a
 separator, Forward…, which opens the compose window at once), on an issue a
 plain label Comment with its icon and no flyout; the field of one to five
@@ -31,21 +34,55 @@ mail is the target's sender in the mode button's tooltip, a plain string.
     AutomationProperties.AutomationId="QuickReplyBar"
     IsTabStop="False"
     Visibility="Collapsed">
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <!-- The line above the bar, across the pane. -->
-        <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
-
-        <!-- The row, in the column's clamp. -->
-        <Grid
-            Grid.Row="1"
-            MaxWidth="900"
-            Padding="16,8,16,8"
-            ColumnSpacing="8">
+    <!-- The card, in the column's clamp. -->
+    <Border
+        MaxWidth="868"
+        Margin="16,6,16,12"
+        Padding="8,6,8,6"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="12">
+        <Border.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.ThemeDictionaries>
+                    <!-- On the card: the field without a box of its own
+                         (the card draws one), in every state. -->
+                    <ResourceDictionary x:Key="Default">
+                        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                    </ResourceDictionary>
+                    <ResourceDictionary x:Key="Light">
+                        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                    </ResourceDictionary>
+                    <!-- In high contrast the field keeps the system's box
+                         and focus border (WinUI's own HighContrast values):
+                         without this dictionary Default would apply there
+                         and the field would show no edge and no focus. -->
+                    <ResourceDictionary x:Key="HighContrast">
+                        <StaticResource x:Key="TextControlBackground" ResourceKey="SystemControlBackgroundAltMediumLowBrush" />
+                        <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="SystemControlBackgroundAltMediumBrush" />
+                        <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="SystemControlBackgroundAltHighBrush" />
+                        <StaticResource x:Key="TextControlBorderBrush" ResourceKey="SystemControlForegroundBaseMediumBrush" />
+                        <StaticResource x:Key="TextControlBorderBrushPointerOver" ResourceKey="SystemControlHighlightBaseMediumHighBrush" />
+                        <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="SystemControlHighlightAccentBrush" />
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">2</Thickness>
+                    </ResourceDictionary>
+                </ResourceDictionary.ThemeDictionaries>
+            </ResourceDictionary>
+        </Border.Resources>
+        <Grid ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -59,7 +96,9 @@ mail is the target's sender in the mode button's tooltip, a plain string.
                 x:Name="ModeButton"
                 MinHeight="32"
                 VerticalAlignment="Bottom"
-                AutomationProperties.AutomationId="QuickReplyMode">
+                AutomationProperties.AutomationId="QuickReplyMode"
+                Background="Transparent"
+                BorderThickness="0">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon
                         x:Name="ModeGlyph"
@@ -119,6 +158,8 @@ mail is the target's sender in the mode button's tooltip, a plain string.
                 Padding="0"
                 VerticalAlignment="Bottom"
                 AutomationProperties.AutomationId="QuickReplyAssistant"
+                Background="Transparent"
+                BorderThickness="0"
                 Visibility="Collapsed">
                 <FontIcon x:Name="AssistantGlyph" FontSize="16" />
             </Button>
@@ -131,7 +172,9 @@ mail is the target's sender in the mode button's tooltip, a plain string.
                 Height="32"
                 Padding="0"
                 VerticalAlignment="Bottom"
-                AutomationProperties.AutomationId="QuickReplyOpen">
+                AutomationProperties.AutomationId="QuickReplyOpen"
+                Background="Transparent"
+                BorderThickness="0">
                 <FontIcon x:Name="OpenGlyph" FontSize="16" />
             </Button>
 
@@ -148,5 +191,5 @@ mail is the target's sender in the mode button's tooltip, a plain string.
                 <FontIcon x:Name="SendGlyph" FontSize="16" />
             </Button>
         </Grid>
-    </Grid>
+    </Border>
 </UserControl>

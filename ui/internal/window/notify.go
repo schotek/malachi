@@ -99,6 +99,15 @@ func (w *Window) handleNotification(method string, params json.RawMessage) {
 		if w.assist != nil {
 			w.assist.RefreshProfile()
 		}
+	case api.NotifyEventProposalChanged:
+		var n api.EventProposalChangedNotification
+		if err := json.Unmarshal(params, &n); err != nil {
+			w.log.Warn("bad notify.eventProposalChanged payload", "err", err)
+			return
+		}
+		if w.assist != nil {
+			w.assist.EventProposalChanged(n.ID)
+		}
 	case api.NotifyAssistantUsageChanged:
 		// dispatchAssistantUsage above: Preferences → Integrations
 		// listens (ai_editors.go).

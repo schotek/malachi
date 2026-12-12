@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/diamondburned/gotk4-webkitgtk/pkg/webkit/v6"
+	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 )
 
@@ -70,9 +71,12 @@ func Print(log *slog.Logger, fetch PartFetcher, fragment, title string, parent *
 		op := webkit.NewPrintOperation(v.web)
 		printJobs[v] = op
 		ok := true
-		op.ConnectFailed(func(err error) {
+		// Connected by name, without the error: the binding's ConnectFailed
+		// frees the GError the signal only lends, and WebKit's own free of
+		// it then aborts the process.
+		op.Connect("failed", func() {
 			ok = false
-			v.log.Warn("print failed", "err", err)
+			v.log.Warn("print failed")
 		})
 		op.ConnectFinished(func() { finish(ok) })
 		settings := gtk.NewPrintSettings()
@@ -88,7 +92,8 @@ func Print(log *slog.Logger, fetch PartFetcher, fragment, title string, parent *
 				finish(false)
 				return
 			}
-			settings.SetPrinter("Print to File")
+			// GTK names its file printer in the language of the desktop.
+			settings.SetPrinter(glib.Dgettext("gtk40", "Print to File"))
 			settings.Set(gtk.PRINT_SETTINGS_OUTPUT_FILE_FORMAT, "pdf")
 			settings.Set(gtk.PRINT_SETTINGS_OUTPUT_URI, (&url.URL{Scheme: "file", Path: abs}).String())
 			op.SetPrintSettings(settings)

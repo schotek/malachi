@@ -79,6 +79,11 @@ public final class EventEditorController {
     public private(set) var availability: CalendarFreeBusyResult?
     /// The Next Free Slot line ("" none).
     public private(set) var freeSlotText = ""
+    /// The days a new series leaves out (an event the assistant
+    /// proposed, `init(source:proposed:…)`); a change of the rule, the
+    /// start's day, All Day or the zone drops them, since they may no longer
+    /// be days of the series.
+    public private(set) var excludedDates: [CalendarDay] = []
     /// Something was changed since the window opened.
     public private(set) var dirty = false
     public private(set) var saving = false
@@ -130,6 +135,80 @@ public final class EventEditorController {
         }
         input.alerts = alert >= 0 ? [alert] : []
         syncAttendees()
+    }
+
+    /// editor.go `NewEventEditorFrom`: New Event filled with an event the
+    /// assistant proposed (the proposal card's Edit…;
+    /// docs/plans/assistant-event-proposals.md N11): its title, time in its
+    /// zone, place, notes, rule, left-out days and alert (nil keeps the
+    /// default), in `calendarId` (the card's choice). The form counts as
+    /// changed, so closing asks Save / Discard / Cancel; `onSaved` hears
+    /// the created event (the caller marks the item edited).
+    public convenience init(
+        source: any CalendarDataSource, proposed ev: EventInput, calendarId: CalendarID?,
+        env: Cal.Env = Cal.Env(zone: .current, locale: .current), now: @escaping @MainActor () -> Date = { Date() },
+        sleep: @escaping Cal.Sleep = Cal.taskSleep
+    ) {
+        self.init(source: source, mode: .new, calendarId: calendarId, env: env, now: now, sleep: sleep)
+        var zone = input.zone
+        if let tz = ev.timeZone, let z = TimeZone(identifier: tz.rawValue) {
+            zone = z
+        }
+        input.zone = zone
+        if ev.allDay {
+            if let s = Cal.parseDate(ev.startDate, zone) {
+                var e = Cal.parseDate(ev.endDate, zone) ?? s
+                if e <= s {
+                    e = Cal.addDays(s, 1, zone)
+                }
+                input.allDay = true
+                input.start = s
+                input.end = e
+            }
+        } else if let s = Self.localDate(ev.start, zone), let e = Self.localDate(ev.end, zone), e >= s {
+            input.allDay = false
+            input.start = s
+            input.end = e
+        }
+        input.title = ev.title
+        input.location = ev.location ?? ""
+        input.notes = ev.notes ?? ""
+        if let alerts = ev.alerts {
+            alert = alerts.first ?? -1
+            input.alerts = alert >= 0 ? [alert] : []
+        }
+        if let r = ev.recurrence {
+            recurrence = r
+            repeatChoice = Cal.repeatOf(r, start: input.start, zone: zone)
+            excludedDates = ev.excludedDates ?? []
+        }
+        dirty = true
+    }
+
+    /// A LocalDateTime ("2027-01-05T16:00:00") in `zone`.
+    private static func localDate(_ v: LocalDateTime?, _ zone: TimeZone) -> Date? {
+        guard let raw = v?.rawValue else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = zone
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        return f.date(from: raw)
+    }
+
+    /// The row Except's label.
+    public var excludedLabel: String { Cal.excludedDatesLabel }
+
+    /// One left-out day as the row shows it, "16 February 2027".
+    public func excludedTitle(_ d: CalendarDay) -> String {
+        guard let t = Cal.parseDate(d, input.zone) else { return d.rawValue }
+        return Cal.Text.dayMonthYear(t, Cal.Env(zone: input.zone, format: env.format))
+    }
+
+    /// The × of a left-out day: the series keeps it.
+    public func removeExcludedDate(_ d: CalendarDay) {
+        guard let i = excludedDates.firstIndex(of: d) else { return }
+        excludedDates.remove(at: i)
+        edited()
     }
 
     /// Starts the availability for the first input.
@@ -266,6 +345,7 @@ public final class EventEditorController {
     public func setAllDay(_ on: Bool) {
         guard on != input.allDay else { return }
         input.allDay = on
+        excludedDates = []
         if on {
             input.start = Cal.startOfDay(input.start, input.zone)
             let end = Cal.startOfDay(input.end, input.zone)
@@ -286,6 +366,9 @@ public final class EventEditorController {
     public func setStart(_ t: Date) {
         guard t != input.start else { return }
         let d = input.end.timeIntervalSince(input.start)
+        if Cal.dateOf(t, input.zone) != Cal.dateOf(input.start, input.zone) {
+            excludedDates = []
+        }
         input.start = t
         input.end = t.addingTimeInterval(max(d, 0))
         edited(availability: true)
@@ -302,6 +385,7 @@ public final class EventEditorController {
         guard z.identifier != input.zone.identifier else { return }
         let s = Cal.parts(input.start, input.zone)
         let e = Cal.parts(input.end, input.zone)
+        excludedDates = []
         input.zone = z
         input.start = Cal.date(s.year, s.month, s.day, s.hour, s.minute, in: z)
         input.end = Cal.date(e.year, e.month, e.day, e.hour, e.minute, in: z)
@@ -361,12 +445,14 @@ public final class EventEditorController {
     public func setRepeat(_ c: Cal.Repeat) {
         guard c != .custom else { return }
         repeatChoice = c
+        excludedDates = []
         recurrence = Cal.repeatRecurrence(c, start: input.start, zone: input.zone)
         edited()
     }
 
     /// The Custom… popover's rule.
     public func setRecurrence(_ r: Recurrence) {
+        excludedDates = []
         recurrence = r
         repeatChoice = Cal.repeatOf(r, start: input.start, zone: input.zone)
         edited()
@@ -505,6 +591,9 @@ public final class EventEditorController {
             }
         } else {
             e.recurrence = recurrence
+            if recurrence != nil, !excludedDates.isEmpty {
+                e.excludedDates = excludedDates
+            }
         }
         e.videoCall = videoCall
         if !attachments.isEmpty {

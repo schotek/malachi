@@ -108,6 +108,10 @@ public final class Settings {
         /// an account's calendar or contacts: entries "<account id>:calendar"
         /// and "<account id>:contacts" (`AccountServices.dismissKey`).
         case accountServicesDismissed = "account-services-dismissed"
+        /// The size a message window opens at: the last size the user
+        /// gave one by resizing it (`messageWindowSize`).
+        case messageWindowWidth = "message-window-width"
+        case messageWindowHeight = "message-window-height"
         /// The user's arrangement of the main window's toolbars
         /// (`Toolbar`, ui/internal/toolbar): the token list, empty for the
         /// default toolbar (`toolbarLayout(_:)`).
@@ -157,6 +161,13 @@ public final class Settings {
     public static let textZoomMin = 50
     public static let textZoomMax = 200
     public static let textZoomStep = 10
+    /// The message window's size before the user resizes one, and the
+    /// smallest it can be (message_window.blp default-width,
+    /// default-height, width-request, height-request).
+    public static let messageWindowDefaultWidth = 1000
+    public static let messageWindowDefaultHeight = 780
+    public static let messageWindowMinWidth = 360
+    public static let messageWindowMinHeight = 294
 
     /// The gschema defaults, for `UserDefaults.register(defaults:)`.
     public static func registrationDefaults() -> [String: Any] {
@@ -208,6 +219,8 @@ public final class Settings {
             Key.calendarView.rawValue: Cal.defaultView.nick,
             Key.contactsSuggestScope.rawValue: ContactSearchScope.account.rawValue,
             Key.accountServicesDismissed.rawValue: [String](),
+            Key.messageWindowWidth.rawValue: messageWindowDefaultWidth,
+            Key.messageWindowHeight.rawValue: messageWindowDefaultHeight,
             Key.toolbarMail.rawValue: [String](),
             Key.toolbarBoardList.rawValue: [String](),
             Key.toolbarBoardFlow.rawValue: [String](),
@@ -303,6 +316,22 @@ public final class Settings {
     public var commandR: CommandR {
         get { CommandR(rawValue: string(.commandR)) ?? .reply }
         set { set(.commandR, newValue.rawValue) }
+    }
+
+    // MARK: Window geometry
+
+    /// The size a new message window opens at, in points: the last size
+    /// the user gave one, never smaller than the window's minimum (the
+    /// gschema declares no range). The window keeps it on screen.
+    public var messageWindowSize: (width: Int, height: Int) {
+        get {
+            (max(integer(.messageWindowWidth), Settings.messageWindowMinWidth),
+             max(integer(.messageWindowHeight), Settings.messageWindowMinHeight))
+        }
+        set {
+            set(.messageWindowWidth, max(newValue.width, Settings.messageWindowMinWidth))
+            set(.messageWindowHeight, max(newValue.height, Settings.messageWindowMinHeight))
+        }
     }
 
     // MARK: Appearance

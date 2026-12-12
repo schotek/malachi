@@ -24,7 +24,9 @@
 // (Swift's AppState decodes it with ContactsChangedNotification.decode), and
 // so has notify.updateChanged (no params). notify.assistantEvent goes to the
 // sessions of the daemon's assistant as decoded (Swift addAssistantEvent),
-// notify.assistantUsageChanged with its payload (addAssistantUsageChanged).
+// notify.assistantUsageChanged with its payload (addAssistantUsageChanged),
+// notify.eventProposalChanged with its payload to the application's
+// EventProposalStore (addEventProposalChanged).
 
 using System;
 using System.Collections.Generic;
@@ -65,6 +67,7 @@ public sealed partial class NotificationHub : IDisposable
     private readonly HandlerList<DaemonNotification> signaturesChanged;
     private readonly HandlerList<DaemonNotification> assistantEvent;
     private readonly HandlerList<AssistantUsageChangedNotification> assistantUsageChanged;
+    private readonly HandlerList<EventProposalChangedNotification> eventProposalChanged;
     private readonly HandlerList<ConnectionState> connection;
     private ConnectionController? attached;
 
@@ -90,6 +93,7 @@ public sealed partial class NotificationHub : IDisposable
         signaturesChanged = new HandlerList<DaemonNotification>(Pending);
         assistantEvent = new HandlerList<DaemonNotification>(Pending);
         assistantUsageChanged = new HandlerList<AssistantUsageChangedNotification>(Pending);
+        eventProposalChanged = new HandlerList<EventProposalChangedNotification>(Pending);
         connection = new HandlerList<ConnectionState>(Pending);
     }
 
@@ -165,6 +169,17 @@ public sealed partial class NotificationHub : IDisposable
     {
         ArgumentNullException.ThrowIfNull(handler);
         return assistantProfile.Add(_ => handler());
+    }
+
+    /// <summary>
+    /// Fires on every <c>notify.eventProposalChanged</c> (Swift
+    /// <c>addEventProposalChanged</c>): the application's
+    /// <see cref="EventProposalStore"/> reads that proposal again.
+    /// </summary>
+    public IDisposable AddEventProposalChanged(Action<EventProposalChangedNotification> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        return eventProposalChanged.Add(handler);
     }
 
     /// <summary>
@@ -300,6 +315,9 @@ public sealed partial class NotificationHub : IDisposable
                 break;
             case DaemonNotification.AssistantUsageChanged u:
                 assistantUsageChanged.Fire(u.Payload);
+                break;
+            case DaemonNotification.EventProposalChanged p:
+                eventProposalChanged.Fire(p.Payload);
                 break;
             case DaemonNotification.Unknown u:
                 LogUnknown(logger, u.Method);

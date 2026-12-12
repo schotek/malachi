@@ -66,6 +66,20 @@ public sealed partial class BulkStripView : UserControl
     }
 
     /// <summary>
+    /// The message window's look (macOS BannerView.useQuietStyle): a row of
+    /// the page rather than a bar, no fill of its own (the warm tint of the
+    /// junk folder stays), its text at the row's start, the hairline under
+    /// it, and its button a plain link (<paramref name="link"/>).
+    /// </summary>
+    public void UseQuietStyle(Style link)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        Bar.Background = null;
+        BarPadding = new Thickness(0, 9, 0, 9);
+        ActionButton.Style = link;
+    }
+
+    /// <summary>
     /// Whether <paramref name="strip"/> leaves the strip without its button
     /// (hidden, or no offer): the owner takes the focus out of it first, for
     /// the reason given in newMessageView, whatever it would hand it on to.

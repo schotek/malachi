@@ -8,9 +8,10 @@ Port of the panel of macos/Sources/MalachiMail/Board/BoardPageViewController.swi
 board_panel_split of ui/data/ui/board_page.blp and window/board_panel.go.
 The selected case's detail sliding in from the trailing edge over Columns,
 Today and the narrow List: up to 640 wide, leaving 40 of the page beside
-it, on the window's solid background with a border towards the page. The
-page moves its one detail view into Host while the panel shows; the
-page's Escape closes it (Board.EscapeFor).
+it, on the window's solid background with a border towards the page; its
+top is the bar's divider. The page moves its one detail view into Host
+while the panel shows; the page's Escape closes it (Board.EscapeFor). It
+slides in from the trailing edge and out again (BoardDetailPanel.SetShown).
 -->
 <UserControl
     x:Class="Malachi.App.Boards.BoardDetailPanel"
@@ -20,15 +21,13 @@ page's Escape closes it (Board.EscapeFor).
     AutomationProperties.AutomationId="BoardPanel"
     IsTabStop="False"
     Visibility="Collapsed">
-    <UserControl.Transitions>
-        <TransitionCollection>
-            <PaneThemeTransition Edge="Right" />
-        </TransitionCollection>
-    </UserControl.Transitions>
+    <UserControl.RenderTransform>
+        <TranslateTransform x:Name="Slide" />
+    </UserControl.RenderTransform>
     <Grid
         Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
         BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
-        BorderThickness="1,1,0,0">
+        BorderThickness="1,0,0,0">
         <ContentControl
             x:Name="Host"
             HorizontalContentAlignment="Stretch"

@@ -15,16 +15,17 @@ protocol ToastHosting: AnyObject {
 
 /// One message in its own top-level window (message_window.blp,
 /// window/message_window.go), opened by double-clicking (or Return on) a
-/// row of the list. The toolbar is the message section of the main
-/// window's, acting on this window's message through the delegate; the
+/// row of the list. It is drawn like the compose window: the title bar
+/// holds the subject, the star and More Actions; the actions are in a card
+/// under the message (`MessageActionCard`), acting on this window's
+/// message through the delegate; the
 /// menu bar's per-message items reach the controller through the responder
 /// chain and are validated from `delegate.flags(for:)`. Escape closes the
 /// window; the body has the initial focus, so the selectable subject is
 /// not focused and select-all'd on open.
 @MainActor
 final class MessageWindowController: NSWindowController, NSWindowDelegate, ToastHosting, CRMWindow {
-    static let defaultSize = NSSize(width: 820, height: 620)
-    static let minimumSize = NSSize(width: 360, height: 294)
+    static let minimumSize = NSSize(width: Settings.messageWindowMinWidth, height: Settings.messageWindowMinHeight)
     static let toolbarIdentifier = NSToolbar.Identifier("message")
 
     let state: AppState
@@ -49,6 +50,9 @@ final class MessageWindowController: NSWindowController, NSWindowDelegate, Toast
     private(set) var closed = false
 
     private let toolbarDelegate: MainToolbar
+    /// The card under the message: Archive, Trash, the Assistant, Forward,
+    /// Reply All and Reply.
+    private let actionCard: MessageActionCard
     /// The toolbar's Assistant menu (ui/internal/assistant), without
     /// Summarize Unread in This Folder: a message window has no folder.
     private let assistantMenu: AssistantMenu
@@ -67,30 +71,38 @@ final class MessageWindowController: NSWindowController, NSWindowDelegate, Toast
         toasts = messageView.toasts ?? ToastPresenter()
         assistantMenu = AssistantMenu(state: state, includesUnread: false)
         toolbarDelegate = MainToolbar(splitView: nil, assistantMenu: assistantMenu, showsAssistant: state.assistant.shown)
+        toolbarDelegate.titleOnly = true
+        actionCard = MessageActionCard()
+        messageView.footer = actionCard
 
+        let size = Self.openingSize(state.settings)
         let w = NSWindow(
-            contentRect: NSRect(origin: .zero, size: Self.defaultSize),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false
         )
         w.title = L10n.T("Message")
         w.minSize = Self.minimumSize
         w.toolbarStyle = .unified
+        // The title bar is part of the page under it, as in the compose
+        // window: the same background and a hairline between them.
+        w.titlebarAppearsTransparent = true
+        w.backgroundColor = .textBackgroundColor
+        w.titlebarSeparatorStyle = .line
         w.tabbingMode = .disallowed
         w.isReleasedWhenClosed = false
-        messageView.view.setFrameSize(Self.defaultSize)
+        messageView.view.setFrameSize(size)
         w.contentViewController = messageView
         super.init(window: w)
         w.delegate = self
         w.toolbar = toolbarDelegate.makeToolbar(identifier: Self.toolbarIdentifier)
-        w.setFrame(NSRect(origin: .zero, size: Self.defaultSize), display: false)
+        w.setFrame(NSRect(origin: .zero, size: size), display: false)
         w.center()
         w.initialFirstResponder = messageView.bodyTextView
         escape = EscapeCloser.install(on: w)
         let assistant = state.assistant
         assistantToken = assistant.onChange { [weak self] in
-            guard let self, let toolbar = self.window?.toolbar else { return }
-            self.toolbarDelegate.setAssistant(visible: assistant.shown, in: toolbar)
+            self?.refreshStar()
         }
 
         messageView.onRender = { [weak self] s, lm in
@@ -146,9 +158,31 @@ final class MessageWindowController: NSWindowController, NSWindowDelegate, Toast
     /// the flags changed.
     func refreshStar() {
         window?.toolbar?.validateVisibleItems()
+        let f = flags
+        actionCard.apply(f, trashTitle: trashTitle(f))
     }
 
     // MARK: NSWindowDelegate
+
+    /// The size a new window opens at: the one the user last gave a
+    /// message window, at most the visible part of the main screen.
+    static func openingSize(_ settings: Settings) -> NSSize {
+        let stored = settings.messageWindowSize
+        var size = NSSize(width: stored.width, height: stored.height)
+        if let visible = NSScreen.main?.visibleFrame.size {
+            size.width = max(min(size.width, visible.width), minimumSize.width)
+            size.height = max(min(size.height, visible.height), minimumSize.height)
+        }
+        return size
+    }
+
+    /// The user resized the window: the next message window opens at this
+    /// size. Zooming and full screen are no live resize, so they are not
+    /// remembered.
+    func windowDidEndLiveResize(_ notification: Foundation.Notification) {
+        guard let w = window, !w.styleMask.contains(.fullScreen) else { return }
+        state.settings.messageWindowSize = (Int(w.frame.width.rounded()), Int(w.frame.height.rounded()))
+    }
 
     func windowWillClose(_ notification: Foundation.Notification) {
         closed = true

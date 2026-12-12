@@ -175,9 +175,28 @@ type BoardAnnotation struct {
 
 // BoardDue is an annotation's deadline with its quote.
 type BoardDue struct {
-	At        time.Time
+	At time.Time
+	// AllDay: the deadline names a day and no time (At is noon UTC of
+	// it). Read from due_all_day, or from an At of exactly noon UTC for a
+	// row stored before migration 0029.
+	AllDay bool
+	// Starts: At is when an event the user attends begins, not a moment
+	// by which something is due; false with AllDay. From due_starts
+	// (migration 0030).
+	Starts    bool
 	Quote     string
 	MessageID string
+	// EventID is the event the user made of this deadline
+	// (board_case_events with the same due_at, its event still in
+	// cal_events); "" when none. Read only.
+	EventID string
+}
+
+// boardDueNoon says whether t is exactly noon UTC: how a bare date is
+// stored.
+func boardDueNoon(t time.Time) bool {
+	t = t.UTC()
+	return t.Hour() == 12 && t.Minute() == 0 && t.Second() == 0 && t.Nanosecond() == 0
 }
 
 // BoardDraft is a draft linked to a case.
@@ -197,7 +216,9 @@ const boardCaseSelect = `SELECT c.id, c.account_id, c.thread_id, c.rule_state, c
 		a.case_id IS NOT NULL, COALESCE(a.input_key, ''), COALESCE(a.state, ''), COALESCE(a.title, ''),
 		COALESCE(a.summary, ''), COALESCE(a.why, ''), COALESCE(a.tasks_json, '[]'), COALESCE(a.due_at, ''),
 		COALESCE(a.due_quote, ''), COALESCE(a.due_message_id, ''), COALESCE(a.source, ''),
-		COALESCE(a.run_id, ''), COALESCE(a.created_at, ''),
+		COALESCE(a.run_id, ''), COALESCE(a.created_at, ''), COALESCE(a.due_all_day, 0), COALESCE(a.due_starts, 0),
+		COALESCE((SELECT e.event_id FROM board_case_events e JOIN cal_events ce ON ce.id = e.event_id
+			WHERE e.case_id = c.id AND a.due_at != '' AND e.due_at = a.due_at ORDER BY e.created_at DESC, e.event_id LIMIT 1), ''),
 		d.id IS NOT NULL, COALESCE(substr(d.text_body, 1, ?), ''), COALESCE(d.updated_at, '')
 	FROM board_cases c
 	LEFT JOIN board_annotations a ON a.case_id = c.id
@@ -208,14 +229,15 @@ func scanBoardCase(row scanner) (BoardCase, error) {
 	var ruleState, ruleReason, person, date, issueKey, issueStatus, issueCat, computed string
 	var userState, userAt, doneAt, remindAt, orphaned, created string
 	var unread, att, archive, reminded, hasAnn, hasDraft int
-	var aKey, aState, aTitle, aSummary, aWhy, aTasks, aDue, aQuote, aDueMsg, aSource, aRun, aAt string
+	var aKey, aState, aTitle, aSummary, aWhy, aTasks, aDue, aQuote, aDueMsg, aSource, aRun, aAt, aEvent string
+	var aAllDay, aStarts int
 	var dText, dUpdated string
 	if err := row.Scan(&c.ID, &c.AccountID, &c.ThreadID, &ruleState, &ruleReason, &c.RulesVersion,
 		&c.InputKey, &c.membersKey, &c.Subject, &c.Snippet, &person, &date, &unread, &att,
 		&archive, &c.MessageCount, &c.ReplyMessageID, &c.ReplyFolderID, &c.LatestMessageID,
 		&issueKey, &issueStatus, &issueCat, &computed,
 		&userState, &userAt, &doneAt, &remindAt, &reminded, &c.doneSeen, &orphaned, &c.memberIDs, &c.DraftID, &c.Version, &created,
-		&hasAnn, &aKey, &aState, &aTitle, &aSummary, &aWhy, &aTasks, &aDue, &aQuote, &aDueMsg, &aSource, &aRun, &aAt,
+		&hasAnn, &aKey, &aState, &aTitle, &aSummary, &aWhy, &aTasks, &aDue, &aQuote, &aDueMsg, &aSource, &aRun, &aAt, &aAllDay, &aStarts, &aEvent,
 		&hasDraft, &dText, &dUpdated); err != nil {
 		return BoardCase{}, err
 	}
@@ -240,7 +262,9 @@ func scanBoardCase(row scanner) (BoardCase, error) {
 			a.Tasks = []string{}
 		}
 		if aDue != "" {
-			a.Due = &BoardDue{At: parseStamp(aDue), Quote: aQuote, MessageID: aDueMsg}
+			at := parseStamp(aDue)
+			allDay := aAllDay != 0 || boardDueNoon(at)
+			a.Due = &BoardDue{At: at, AllDay: allDay, Starts: aStarts != 0 && !allDay, Quote: aQuote, MessageID: aDueMsg, EventID: aEvent}
 		}
 		c.Annotation = a
 	}
@@ -659,6 +683,72 @@ func (s *Store) SetBoardDraft(ctx context.Context, id, draftID string) (BoardCas
 		s.removeMessageFiles(files)
 	}
 	return c, err
+}
+
+// LinkBoardEvent records that the user made event eventID of the case's
+// current deadline (board.linkEvent) and bumps the case's version.
+// ErrNotFound for an unknown case; ErrBoardNoDeadline when the case has
+// no annotation that is not stale with a deadline. Linking the same event
+// again changes nothing (version kept).
+func (s *Store) LinkBoardEvent(ctx context.Context, id, eventID string) (BoardCase, error) {
+	return s.setBoardUser(ctx, id, "link board event", func(tx *sql.Tx, c BoardCase) (string, []any, error) {
+		a := c.Annotation
+		if a == nil || a.Stale || a.Due == nil {
+			return "", nil, ErrBoardNoDeadline
+		}
+		if a.Due.EventID == eventID {
+			return "", nil, nil
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO board_case_events (case_id, event_id, due_at, created_at)
+			VALUES (?, ?, ?, ?)
+			ON CONFLICT (case_id, event_id) DO UPDATE SET due_at = excluded.due_at, created_at = excluded.created_at`,
+			c.ID, eventID, stamp(a.Due.At), nowStamp()); err != nil {
+			return "", nil, err
+		}
+		return boardBumpOnly, nil, nil
+	})
+}
+
+// DropGoneBoardEvents removes the links of board_case_events whose event
+// is no longer in cal_events (deleted, or its calendar's cache dropped),
+// bumps the version of the cases that showed one and returns their
+// accounts.
+func (s *Store) DropGoneBoardEvents(ctx context.Context) ([]string, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("drop gone board events: %w", err)
+	}
+	defer tx.Rollback()
+	cases, err := stringColumn(ctx, tx, `SELECT DISTINCT case_id FROM board_case_events
+		WHERE NOT EXISTS (SELECT 1 FROM cal_events ce WHERE ce.id = board_case_events.event_id)`)
+	if err != nil || len(cases) == 0 {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM board_case_events
+		WHERE NOT EXISTS (SELECT 1 FROM cal_events ce WHERE ce.id = board_case_events.event_id)`); err != nil {
+		return nil, fmt.Errorf("drop gone board events: %w", err)
+	}
+	seen := map[string]bool{}
+	var accounts []string
+	for _, id := range cases {
+		var account string
+		err := tx.QueryRowContext(ctx, `UPDATE board_cases SET version = version + 1, updated_at = ? WHERE id = ?
+			RETURNING account_id`, nowStamp(), id).Scan(&account)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("drop gone board events: %w", err)
+		}
+		if !seen[account] {
+			seen[account] = true
+			accounts = append(accounts, account)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("drop gone board events: %w", err)
+	}
+	return accounts, nil
 }
 
 // BoardMessage is a member that counts as board.get and board.queue show

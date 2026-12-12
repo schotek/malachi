@@ -66,6 +66,11 @@ type EventEditorController struct {
 	repeatChoice calendar.Repeat
 	recurrence   *api.Recurrence
 	original     *api.Recurrence
+	// excluded are the days a new series leaves out (an event the
+	// assistant proposed, NewEventEditorFrom); a change of the rule, the
+	// start's day, All Day or the zone drops them, since they may no
+	// longer be days of the series.
+	excluded     []api.Date
 	alert        int
 	attendees    *recipients.Tokens
 	attachments  []api.DraftAttachment
@@ -120,6 +125,54 @@ func NewEventEditor(src calendardata.DataSource, o Options, defaults *calendar.D
 	}
 	c.repeatChoice = calendar.RepeatNever
 	c.finishInit()
+	return c
+}
+
+// NewEventEditorFrom is New Event filled with an event the assistant
+// proposed (the proposal card's Edit…; docs/plans/assistant-event-proposals.md
+// N11): its title, time in its zone, place, notes, rule, left-out days
+// and alert (nil keeps the default), in calendarID (the card's choice).
+// The form counts as changed, so closing it asks Save / Discard / Cancel;
+// OnSaved hears the created event (the caller then marks the item
+// edited).
+func NewEventEditorFrom(src calendardata.DataSource, o Options, ev api.EventInput, calendarID api.CalendarID) *EventEditorController {
+	c := NewEventEditor(src, o, nil, calendarID)
+	if ev.TimeZone != "" {
+		if l, err := time.LoadLocation(string(ev.TimeZone)); err == nil {
+			c.zone = l
+		}
+	}
+	if ev.AllDay {
+		if s, ok := calendar.ParseDate(ev.StartDate, c.zone); ok {
+			e, ok := calendar.ParseDate(ev.EndDate, c.zone)
+			if !ok || !e.After(s) {
+				e = calendar.AddDays(s, 1)
+			}
+			c.input.AllDay, c.input.Start, c.input.End = true, s, e
+		}
+	} else {
+		const layout = "2006-01-02T15:04:05"
+		s, err1 := time.ParseInLocation(layout, string(ev.Start), c.zone)
+		e, err2 := time.ParseInLocation(layout, string(ev.End), c.zone)
+		if err1 == nil && err2 == nil && !e.Before(s) {
+			c.input.AllDay, c.input.Start, c.input.End = false, s, e
+		}
+	}
+	c.input.Title, c.input.Location, c.input.Notes = ev.Title, ev.Location, ev.Notes
+	if ev.Alerts != nil {
+		c.alert = -1
+		if len(ev.Alerts) > 0 {
+			c.alert = ev.Alerts[0]
+		}
+		c.input.Alerts = editorAlerts(c.alert)
+	}
+	if ev.Recurrence != nil {
+		r := *ev.Recurrence
+		c.recurrence = &r
+		c.repeatChoice = calendar.RepeatOf(&r, c.input.Start.In(c.zone))
+		c.excluded = slices.Clone(ev.ExcludedDates)
+	}
+	c.dirty = true
 	return c
 }
 
@@ -224,6 +277,35 @@ func (c *EventEditorController) Attachments() []api.DraftAttachment { return c.a
 
 // VideoCall is the video call (nil none).
 func (c *EventEditorController) VideoCall() *api.VideoCallInput { return c.videoCall }
+
+// ExcludedDates are the days the new series leaves out (the row Except,
+// only when there are some).
+func (c *EventEditorController) ExcludedDates() []api.Date { return slices.Clone(c.excluded) }
+
+// ExcludedLabel heads the row Except.
+func (c *EventEditorController) ExcludedLabel() string { return calendar.ExcludedDatesLabel(c.tr()) }
+
+// ExcludedTitle is one left-out day as the row shows it, "16 February 2027".
+func (c *EventEditorController) ExcludedTitle(d api.Date) string {
+	t, ok := calendar.ParseDate(d, c.zone)
+	if !ok {
+		return string(d)
+	}
+	return calendar.DayMonthYearText(t, calendar.Env{Tr: c.opts.Env.Tr, Format: c.opts.Env.Format, Loc: c.zone})
+}
+
+// RemoveExcludedDate is the × of a left-out day: the series keeps it.
+func (c *EventEditorController) RemoveExcludedDate(d api.Date) {
+	i := slices.Index(c.excluded, d)
+	if i < 0 {
+		return
+	}
+	c.excluded = slices.Delete(c.excluded, i, i+1)
+	c.edited(false)
+}
+
+// dropExcluded forgets the left-out days (the rule or its days changed).
+func (c *EventEditorController) dropExcluded() { c.excluded = nil }
 
 // Problems are the problems of the last Save (cleared by the next change).
 func (c *EventEditorController) Problems() []calendar.Problem { return c.problems }
@@ -453,6 +535,7 @@ func (c *EventEditorController) SetAllDay(on bool) {
 		return
 	}
 	c.input.AllDay = on
+	c.dropExcluded()
 	prefs := c.src.Snapshot().Preferences
 	if on {
 		c.input.Start = calendar.StartOfDay(c.input.Start, c.zone)
@@ -477,6 +560,9 @@ func (c *EventEditorController) SetStart(t time.Time) {
 		return
 	}
 	d := max(c.input.End.Sub(c.input.Start), 0)
+	if calendar.DateOf(t, c.zone) != calendar.DateOf(c.input.Start, c.zone) {
+		c.dropExcluded()
+	}
 	c.input.Start = t.In(c.zone)
 	c.input.End = c.input.Start.Add(d)
 	c.edited(true)
@@ -498,6 +584,7 @@ func (c *EventEditorController) SetZone(z *time.Location) {
 		return
 	}
 	s, e := c.input.Start.In(c.zone), c.input.End.In(c.zone)
+	c.dropExcluded()
 	c.zone = z
 	c.input.Start = time.Date(s.Year(), s.Month(), s.Day(), s.Hour(), s.Minute(), 0, 0, z)
 	c.input.End = time.Date(e.Year(), e.Month(), e.Day(), e.Hour(), e.Minute(), 0, 0, z)
@@ -572,12 +659,14 @@ func (c *EventEditorController) SetRepeat(r calendar.Repeat) {
 		return
 	}
 	c.repeatChoice = r
+	c.dropExcluded()
 	c.recurrence = calendar.RepeatRecurrence(r, c.input.Start.In(c.zone))
 	c.edited(false)
 }
 
 // SetRecurrence is the Custom… popover's rule (calendar.CustomRecurrence).
 func (c *EventEditorController) SetRecurrence(r api.Recurrence) {
+	c.dropExcluded()
 	c.recurrence = &r
 	c.repeatChoice = calendar.RepeatOf(&r, c.input.Start.In(c.zone))
 	c.edited(false)
@@ -747,6 +836,9 @@ func (c *EventEditorController) EventInput() api.EventInput {
 		e.KeepRecurrence = true
 	default:
 		e.Recurrence = c.recurrence
+	}
+	if c.editing == nil && e.Recurrence != nil {
+		e.ExcludedDates = slices.Clone(c.excluded)
 	}
 	e.VideoCall = c.videoCall
 	for _, a := range c.attachments {

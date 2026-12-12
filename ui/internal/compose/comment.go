@@ -21,7 +21,8 @@ import (
 // internal note; the pane's title (ReplyTitle, OnTitle) names the issue;
 // the formatting toolbar keeps jira.CommentFormats; nothing attaches (no
 // Attach button, Attach Files or Insert Image, files dropped on the
-// editor are refused). There is no Save Draft either: no Drafts folder
+// editor are refused); the window layout's action card has neither From
+// nor the assistant's row (card.go, write.go). There is no Save Draft either: no Drafts folder
 // keeps a comment, its autosave is only against a crash and the saved
 // copy goes with the pane unless it was sent (draft.go). The pane is
 // pinned to the issue's account, which writes no mail and so is not in

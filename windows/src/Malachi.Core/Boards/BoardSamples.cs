@@ -145,6 +145,7 @@ public static partial class Board
                     Summary = "Chris needs the updated Q4 figures for the board meeting tomorrow.",
                     Why = "Chris asked you directly and the meeting is tomorrow.", Due = s.At(1, 12),
                     DueQuote = "The board meets tomorrow at noon.",
+                    DueStarts = true, // the meeting begins then
                     Tasks = ["Update the travel line", "Send the sheet to Chris"],
                 },
                 Messages =

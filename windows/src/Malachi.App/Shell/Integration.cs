@@ -115,7 +115,15 @@ public sealed partial class Integration : IDisposable
         ArgumentNullException.ThrowIfNull(makeWindow);
         Compose.MakeWindow = makeWindow;
         state.Hooks.OpenCompose = Compose.Open;
-        state.Hooks.ComposeNew = () => Compose.Open(new ComposeParams { Kind = ComposeKind.New });
+        // From starts at the account the main window shows: the account of
+        // its folder, in the unified inbox the selected message's, else the
+        // first as before (Capabilities.NewMessageFrom; macOS composeFrom).
+        state.Hooks.ComposeNew = () => Compose.Open(new ComposeParams
+        {
+            Kind = ComposeKind.New,
+            AccountId = Core.Model.Capabilities.NewMessageFrom(
+                Mailbox.Model.Accounts, Mailbox.Model.Selected?.Account, List.SelectedRow?.Message.AccountId),
+        });
         // New Message needs an account that writes mail (main.go
         // OnAccountsChanged, capabilities.CanComposeNew): a Jira account only
         // comments. The accounts are the main window's.
@@ -247,7 +255,7 @@ public sealed partial class Integration : IDisposable
         Actions.Confirm = ((AlertService)state.Alerts).ConfirmHook();
         Actions.RaiseDraft = d => state.Hooks.RaiseDraft?.Invoke(d) ?? false;
         Actions.OpenComposeRequested += (_, p) => state.Hooks.OpenCompose?.Invoke(p);
-        List.MarkRead += (_, id) => Actions.MarkRead(id);
+        List.MarkRead += (_, ids) => Actions.SetSeen(ids, true);
         List.ActionFlagsChanged += (_, flags) => mainWindow.Commands.Flags = flags;
     }
 

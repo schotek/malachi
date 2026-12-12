@@ -304,6 +304,19 @@ public static partial class Board
         /// <summary>The message the sentence is in.</summary>
         public MessageId? DueMessage { get; init; }
 
+        /// <summary><see cref="Due"/> names a day and no time (noon UTC of that day).</summary>
+        public bool DueAllDay { get; init; }
+
+        /// <summary>
+        /// <see cref="Due"/> is when an event the user attends begins (a
+        /// meeting, a party), not a moment by which something is due; false
+        /// with <see cref="DueAllDay"/>.
+        /// </summary>
+        public bool DueStarts { get; init; }
+
+        /// <summary>The calendar event the user made of the deadline (<c>board.linkEvent</c>); null when none.</summary>
+        public CalendarEventId? DueEvent { get; init; }
+
         /// <summary>The tasks and questions.</summary>
         public IReadOnlyList<string> Tasks { get; init => field = value ?? []; } = [];
 
@@ -323,6 +336,7 @@ public static partial class Board
         public bool Equals(Annotation? other) =>
             other is not null && State == other.State && Title == other.Title && Summary == other.Summary
             && Why == other.Why && Due == other.Due && DueQuote == other.DueQuote && DueMessage == other.DueMessage
+            && DueAllDay == other.DueAllDay && DueStarts == other.DueStarts && DueEvent == other.DueEvent
             && SameList(Tasks, other.Tasks) && Source == other.Source && At == other.At && Stale == other.Stale;
 
         /// <inheritdoc/>

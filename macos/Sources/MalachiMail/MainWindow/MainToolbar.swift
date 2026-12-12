@@ -115,6 +115,12 @@ final class MainToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate, NSM
         ID.archive, ID.trash, .space, ID.crm, .space, ID.star, ID.assistant, ID.moreActions,
     ]
 
+    /// The message window's title bar: its other actions are in the card
+    /// under the message (`MessageActionCard`).
+    static let messageTitleItems: [NSToolbarItem.Identifier] = [.flexibleSpace, ID.crm, ID.star, ID.moreActions]
+    /// The message window's toolbar holds `messageTitleItems` only.
+    var titleOnly = false
+
     private weak var splitView: NSSplitView?
     private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
     /// The Assistant button's menu; nil for a toolbar without one.
@@ -390,6 +396,9 @@ final class MainToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate, NSM
         if let customization {
             return customization.defaultIdentifiers(toolbar) + (showsPanel ? Self.panelItems : [])
         }
+        if splitView == nil, titleOnly {
+            return Self.messageTitleItems
+        }
         var ids = splitView == nil ? Self.messageSectionItems : Self.defaultItems
         if !showsAssistant || assistantMenu == nil {
             ids.removeAll { $0 == ID.assistant }
@@ -523,6 +532,10 @@ final class MainToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate, NSM
             it.searchField.action = #selector(searchFieldChanged(_:))
             it.searchField.searchMenuTemplate = ownWords ? ownWordsMenu : nil
             searchItem = it
+            // The overflow menu takes the other items first when the
+            // section narrows (the assistant panel takes its width); a
+            // field in the overflow menu cannot be typed into.
+            it.visibilityPriority = .high
             let lens = NSToolbarItem(itemIdentifier: id)
             lens.image = Icon.symbol("magnifyingglass", size: .toolbar, description: L10n.T("Search"))
             lens.label = L10n.T("Search")
@@ -531,6 +544,7 @@ final class MainToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate, NSM
             lens.isBordered = true
             lens.target = self
             lens.action = #selector(searchLensClicked(_:))
+            lens.visibilityPriority = .high
             searchLens = lens
             return searchExpanded ? it : lens
         case ID.reply:
@@ -548,6 +562,9 @@ final class MainToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate, NSM
         case ID.crm:
             let it = CRMToolbarItem(itemIdentifier: id)
             it.controllerProvider = crmController
+            // The widest item, and the Message menu has its actions: it
+            // gives way to the overflow menu first.
+            it.visibilityPriority = .low
             return it
         case ID.assistant:
             // The Assistant menu (ui/internal/assistant), filled on open.
@@ -632,6 +649,9 @@ final class MainToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate, NSM
             it.showsIndicator = false
             it.isBordered = true
             it.menu = messageMenu()
+            // Stays with the search field when the section narrows: the
+            // overflow menu would hold a menu inside a menu.
+            it.visibilityPriority = .high
             // The actions the user took off the toolbar come first (M6).
             if customization != nil {
                 it.menu.delegate = self

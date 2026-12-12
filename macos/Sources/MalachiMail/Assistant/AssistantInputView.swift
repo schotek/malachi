@@ -21,6 +21,23 @@ final class AssistantInputView: NSView, NSTextViewDelegate {
     static let textInset = NSSize(width: 4, height: 5)
     static let cornerRadius: CGFloat = 8
 
+    // The card a field stands in with its send button, shared by the
+    // assistant panel's question card and the quick reply beside it, so
+    // that the two are the same height, end on the same line and have the
+    // same button.
+    /// Over and under the field, inside the card.
+    static let cardPadding: CGFloat = 6
+    /// The send button's width and the size of its glyph.
+    static let sendWidth: CGFloat = 44
+    static let sendGlyph: CGFloat = 13
+    /// From the bottom of a card to the bottom of its pane.
+    static let cardBottom: CGFloat = 12
+
+    /// A send button's glyph at the shared size.
+    static func sendImage(_ image: NSImage) -> NSImage {
+        image.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: sendGlyph, weight: .medium)) ?? image
+    }
+
     let textView = NSTextView()
     private let scroll = NSScrollView()
     private let placeholder = NSTextField(labelWithString: "")
@@ -65,6 +82,15 @@ final class AssistantInputView: NSView, NSTextViewDelegate {
     var placeholderText: String {
         get { placeholder.stringValue }
         set { placeholder.stringValue = newValue }
+    }
+
+    /// The field has no box of its own: it stands inside a card that
+    /// draws one (the assistant panel's question card).
+    var plain = false {
+        didSet {
+            layer?.borderWidth = plain ? 0 : 1
+            needsDisplay = true
+        }
     }
 
     init() {
@@ -140,7 +166,7 @@ final class AssistantInputView: NSView, NSTextViewDelegate {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
-        layer?.backgroundColor = NSColor.textBackgroundColor.cgColor
+        layer?.backgroundColor = plain ? NSColor.clear.cgColor : NSColor.textBackgroundColor.cgColor
         layer?.borderColor = NSColor.separatorColor.cgColor
     }
 

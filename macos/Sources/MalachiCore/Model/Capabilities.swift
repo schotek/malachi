@@ -149,6 +149,20 @@ public enum Capabilities {
         accounts.filter { can($0, .compose) }
     }
 
+    /// The account New Message writes from: the account of the folder the
+    /// main window shows, else the account of its selected message (the
+    /// unified inbox is of no account), when that account composes; nil
+    /// leaves the compose window its first identity.
+    public static func newMessageFrom(_ accounts: [Account], folder: AccountID?, message: AccountID?) -> AccountID? {
+        let list = composeAccounts(accounts)
+        for id in [folder, message] {
+            if let id, list.contains(where: { $0.id == id }) {
+                return id
+            }
+        }
+        return nil
+    }
+
     /// capabilities.CanComposeNew: whether New Message is offered: while
     /// no account is known (the compose window writes from a placeholder
     /// identity until the list arrives) or when some account composes;

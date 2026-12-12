@@ -531,6 +531,13 @@ public enum API {
         public static let name = "board.setDraft"
     }
 
+    /// Links the calendar event the user made of a case's deadline.
+    public enum BoardLinkEvent: RPCMethod {
+        public typealias Params = BoardLinkEventParams
+        public typealias Result = BoardLinkEventResult
+        public static let name = "board.linkEvent"
+    }
+
     /// The triage queue (the MCP bridge's; a client does not call it).
     public enum BoardQueue: RPCMethod {
         public typealias Params = BoardQueueParams
@@ -607,7 +614,7 @@ public enum API {
         ContactSearch.self,
         IssueTransitions.self, IssueTransition.self,
         BoardList.self, BoardGet.self, BoardSetState.self, BoardSetDone.self, BoardRemind.self,
-        BoardArchive.self, BoardTrash.self, BoardUnflag.self, BoardDiscardDraft.self, BoardSetDraft.self, BoardQueue.self, BoardAnnotate.self,
+        BoardArchive.self, BoardTrash.self, BoardUnflag.self, BoardDiscardDraft.self, BoardSetDraft.self, BoardLinkEvent.self, BoardQueue.self, BoardAnnotate.self,
         BoardCommit.self, BoardSetCommitment.self, BoardPreferencesGet.self, BoardSetPreferences.self,
         BoardRunStart.self, BoardRunEnd.self,
     ] + calendarMethods + crmMethods + assistantProfileMethods + assistantMethods + contactsMethods + updateMethods + rulesMethods + signatureMethods
@@ -650,6 +657,10 @@ public enum API {
         /// `AssistantUsageChangedNotification`: an `ai` account's usage of
         /// today changed; the application runs assistant.usage again.
         public static let assistantUsageChanged = "notify.assistantUsageChanged"
+        /// `EventProposalChangedNotification`: an event proposal's items
+        /// changed state; the application's `EventProposalStore` reads it
+        /// again.
+        public static let eventProposalChanged = "notify.eventProposalChanged"
         /// `ContactsChangedNotification`: the contacts of these books
         /// changed; the Contacts window, Preferences → Contacts and the
         /// address chips' lookup read them again.
@@ -672,7 +683,7 @@ public enum API {
         Notify.newMessage, Notify.syncState, Notify.authRequired, Notify.accountsChanged, Notify.messagesChanged,
         Notify.boardChanged, Notify.draftsChanged,
         Notify.calendarChanged, Notify.calendarState, Notify.eventAlert, Notify.invitationsChanged,
-        Notify.assistantProfileChanged, Notify.assistantEvent, Notify.assistantUsageChanged,
+        Notify.assistantProfileChanged, Notify.assistantEvent, Notify.assistantUsageChanged, Notify.eventProposalChanged,
         Notify.contactsChanged,
         Notify.updateChanged,
         Notify.rulesChanged,

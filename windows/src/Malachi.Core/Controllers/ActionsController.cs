@@ -230,8 +230,7 @@ public sealed partial class ActionsController
 
     /// <summary>
     /// Sets the seen flag on message <paramref name="id"/> (actions.go
-    /// <c>markRead</c>; the mark-as-read timer's target). A message read
-    /// already is left alone.
+    /// <c>markRead</c>). A message read already is left alone.
     /// </summary>
     public void MarkRead(MessageId id) => SetSeen([id], true);
 

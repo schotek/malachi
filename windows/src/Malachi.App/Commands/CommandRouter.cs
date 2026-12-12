@@ -37,6 +37,8 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Windows.UI.Core;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 using WinUIKey = Windows.System.VirtualKey;
 using WinUIModifiers = Windows.System.VirtualKeyModifiers;
 
@@ -248,6 +250,16 @@ internal sealed partial class CommandRouter : IDisposable
     // hook): true swallows it.
     private bool OnWebViewKey(WebViewKey key)
     {
+        // Every window of the app shares the UI thread, and a window's
+        // pre-translate handler is handed the keys of a WebView2 in another
+        // window too (measured: a letter typed in a compose window's editor
+        // ran the main window's single-key command and activated it). Only
+        // the keys of a WebView2 inside this window are this router's, as
+        // ThreadKeyboardHook already holds.
+        if (!PInvoke.IsChild((HWND)windowHandle, (HWND)key.Window))
+        {
+            return false;
+        }
         if (!key.IsDown)
         {
             return swallowed.KeyUp(key.VirtualKey, key.Window);

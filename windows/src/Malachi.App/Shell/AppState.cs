@@ -88,6 +88,7 @@ public sealed partial class AppState : IDisposable
         InitializeAssistant();
         InitializeBoard();
         InitializeProfile();
+        InitializeEventProposals();
         InitializeCalendar();
         InitializeContacts();
         InitializeRules();
@@ -307,6 +308,7 @@ public sealed partial class AppState : IDisposable
         CloseAssistant();
         Integration?.Dispose();
         CloseProfile();
+        CloseEventProposals();
         CloseBoard();
         CloseCalendar();
         CloseContacts();

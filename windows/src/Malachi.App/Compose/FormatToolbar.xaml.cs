@@ -34,6 +34,7 @@ namespace Malachi.App.Compose;
 public sealed partial class FormatToolbar : UserControl
 {
     private Color sentColor = Colors.Black;
+    private bool showsImage = true;
 
     /// <summary>A bar for a left-aligned paragraph, nothing on.</summary>
     public FormatToolbar()
@@ -70,6 +71,24 @@ public sealed partial class FormatToolbar : UserControl
     /// <summary>The image button (compose.insert-image).</summary>
     public Action? InsertImageRequested { get; set; }
 
+    /// <summary>
+    /// Whether the bar has its Insert Image button. The compose window's
+    /// floating bar has none: its action card has one (macOS
+    /// FormatToolbar(showsImage:)).
+    /// </summary>
+    public bool ShowsImage
+    {
+        get => showsImage;
+        set
+        {
+            showsImage = value;
+            if (!value)
+            {
+                ImageButton.Visibility = Visibility.Collapsed;
+            }
+        }
+    }
+
     /// <summary>Whether one of the bar's menus or popovers is open (the window's Escape must not close the window then).</summary>
     public bool IsPopupOpen => LinkFlyout.IsOpen || ColorFlyout.IsOpen || BlockMenu.IsOpen || AlignMenu.IsOpen;
 
@@ -102,12 +121,48 @@ public sealed partial class FormatToolbar : UserControl
     }
 
     /// <summary>Insert Link (the editor's Ctrl+K): opens the link popover under its button.</summary>
+    /// <remarks>
+    /// A bar that was only just shown (the compose window's bar comes with
+    /// Ctrl+K) has no layout yet, and a flyout shown at a button that is
+    /// not laid out fails (E_INVALIDARG, which ends the app): the popover
+    /// then waits for the button's layout.
+    /// </remarks>
     public void ShowLinkFlyout()
     {
-        if (!LinkFlyout.IsOpen)
+        if (LinkFlyout.IsOpen || linkFlyoutPending)
+        {
+            return;
+        }
+        if (LinkButtonLaidOut)
         {
             LinkFlyout.ShowAt(LinkButton);
+            return;
         }
+        linkFlyoutPending = true;
+        LinkButton.LayoutUpdated += OnLinkButtonLayoutUpdated;
+    }
+
+    private bool linkFlyoutPending;
+
+    private bool LinkButtonLaidOut => LinkButton.IsLoaded && LinkButton.XamlRoot is not null && LinkButton.ActualWidth > 0;
+
+    // The button has its place: the popover, on the next turn of the queue
+    // (not from inside the layout pass).
+    private void OnLinkButtonLayoutUpdated(object? sender, object e)
+    {
+        if (!LinkButtonLaidOut)
+        {
+            return;
+        }
+        LinkButton.LayoutUpdated -= OnLinkButtonLayoutUpdated;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            linkFlyoutPending = false;
+            if (LinkButtonLaidOut && !LinkFlyout.IsOpen)
+            {
+                LinkFlyout.ShowAt(LinkButton);
+            }
+        });
     }
 
     /// <summary>
@@ -141,7 +196,8 @@ public sealed partial class FormatToolbar : UserControl
         var shown = CommentMode.RestrictedToolbar(items);
         for (var i = 0; i < children.Count; i++)
         {
-            children[i].Visibility = shown[i] ? Visibility.Visible : Visibility.Collapsed;
+            var visible = shown[i] && (showsImage || !ReferenceEquals(children[i], ImageButton));
+            children[i].Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

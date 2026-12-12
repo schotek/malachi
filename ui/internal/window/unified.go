@@ -95,30 +95,50 @@ func (m *mailModel) listCovers(k folderKey) bool {
 // messageListParams is message.list of folder k, first page (cursor "")
 // or the page after cursor.
 func (m *mailModel) messageListParams(k folderKey, cursor string) api.MessageListParams {
-	if isUnifiedKey(k) {
-		return unified.MessageParams(m.listFilter, cursor)
-	}
-	return api.MessageListParams{
+	p := api.MessageListParams{
 		AccountID: k.Account,
 		FolderID:  k.Folder,
 		Page:      api.Page{Limit: api.DefaultPageLimit, Cursor: cursor},
-		Sort:      api.SortDateDesc,
 		Filter:    m.listFilter,
 	}
+	if isUnifiedKey(k) {
+		p = unified.MessageParams(m.listFilter, cursor)
+	}
+	p.Sort = m.listSort(k)
+	return p
 }
 
 // threadListParams is thread.list of folder k, as messageListParams.
 func (m *mailModel) threadListParams(k folderKey, cursor string) api.ThreadListParams {
-	if isUnifiedKey(k) {
-		return unified.ThreadParams(m.listFilter, cursor)
-	}
-	return api.ThreadListParams{
+	p := api.ThreadListParams{
 		AccountID: k.Account,
 		FolderID:  k.Folder,
 		Page:      api.Page{Limit: api.DefaultPageLimit, Cursor: cursor},
-		Sort:      api.SortDateDesc,
 		Filter:    m.listFilter,
 	}
+	if isUnifiedKey(k) {
+		p = unified.ThreadParams(m.listFilter, cursor)
+	}
+	p.Sort = m.listSort(k)
+	return p
+}
+
+// usesDateSections reports whether folder k is listed in date sections
+// with Flagged first: an account's inbox and All Inboxes (whose folder
+// has the inbox role).
+func (m *mailModel) usesDateSections(k folderKey) bool {
+	return m.folderRole(k) == api.RoleInbox
+}
+
+// listSort is the order folder k is listed in: the lists with date
+// sections ask for the flagged rows first, so the Flagged section is
+// whole on the first page instead of filling up as older pages arrive;
+// every other folder newest first.
+func (m *mailModel) listSort(k folderKey) api.SortOrder {
+	if m.usesDateSections(k) {
+		return api.SortFlaggedFirst
+	}
+	return api.SortDateDesc
 }
 
 // membersFolder is the folder thread.get reads conversation tid in: the

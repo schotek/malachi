@@ -86,6 +86,17 @@
       <default>false</default>
       <summary>Window maximized state</summary>
     </key>
+    <!-- The size a message window opens at: the last size the user gave
+         one (never its maximized or full-screen size). Only the message
+         window, not the attached message or preview windows. -->
+    <key name="message-window-width" type="i">
+      <default>1000</default>
+      <summary>Message window width</summary>
+    </key>
+    <key name="message-window-height" type="i">
+      <default>780</default>
+      <summary>Message window height</summary>
+    </key>
     <key name="folder-pane-width" type="i">
       <default>240</default>
       <summary>Width of the folder sidebar</summary>

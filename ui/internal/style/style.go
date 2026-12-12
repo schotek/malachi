@@ -135,6 +135,45 @@ func CSS(textZoomPercent int, monospace, monochromeAvatars bool) string {
 	// text caret still says which field takes typing.
 	b.WriteString("box.compose-headers entry, box.compose-headers entry:focus-within { outline: none; box-shadow: none; }\n")
 	b.WriteString("box.compose-headers button:focus-visible, box.compose-headers dropdown > button:focus-visible { outline: none; }\n")
+	// The compose window's own look (compose/quoted.go buildWindowParts,
+	// compose/card.go): the header fields are plain rows of the page with
+	// hairlines between them, not a card; the formatting bar is a pill that
+	// floats over the end of the editor; the hairline over the quoted
+	// original (the split's separator, a handle) is set in like the rows,
+	// and the row under it says who wrote the original in a quiet, regular
+	// weight.
+	b.WriteString("box.compose-headers.compose-headers-plain > box { padding: 2px 4px; }\n")
+	b.WriteString("box.compose-format-pill { background-color: @popover_bg_color; color: @popover_fg_color; border-radius: 99px; padding: 3px 10px; border: 1px solid alpha(@window_fg_color, 0.15); box-shadow: 0 2px 6px alpha(black, 0.15); }\n")
+	b.WriteString("paned.compose-split > separator { padding-left: 12px; padding-right: 12px; }\n")
+	b.WriteString("button.compose-quote-disclosure { min-height: 0; padding: 3px 6px; font-weight: normal; }\n")
+	b.WriteString("checkbutton.compose-quote-include { font-size: 90%; }\n")
+	// The action card under the editor of a compose window and under the
+	// message of a message window (message_window.blp): rounded, with a
+	// hairline border. The account drop-down in it sits on the card like
+	// the header fields did on theirs; the assistant's preview is tinted
+	// with the accent, its text view on that tint; the Assistant button
+	// wears the accent.
+	b.WriteString("box.action-card { background-color: @card_bg_color; border: 1px solid alpha(@window_fg_color, 0.15); border-radius: 16px; }\n")
+	b.WriteString("box.action-card.message-actions { padding: 8px; }\n")
+	// The quick reply under the reading pane: the card draws the box, the
+	// field inside it has none.
+	b.WriteString("box.action-card.quick-reply-card { padding: 6px 8px; }\n")
+	b.WriteString("scrolledwindow.quick-reply-input textview, scrolledwindow.quick-reply-input textview > text { background: none; }\n")
+	b.WriteString("scrolledwindow.quick-reply-input > scrollbar.vertical slider { min-height: 8px; }\n")
+	b.WriteString("box.action-card dropdown > button { background: none; box-shadow: none; font-weight: normal; }\n")
+	b.WriteString("box.action-card dropdown > button:hover { background: alpha(@window_fg_color, 0.05); }\n")
+	b.WriteString("box.action-card dropdown > button:active, box.action-card dropdown > button:checked { background: alpha(@window_fg_color, 0.1); }\n")
+	b.WriteString("stack.assistant-preview { background-color: alpha(@accent_bg_color, 0.08); border-radius: 8px; }\n")
+	b.WriteString("stack.assistant-preview textview, stack.assistant-preview textview > text { background: none; }\n")
+	b.WriteString("button.assistant-button image { color: @accent_color; }\n")
+	// The message window (message_window.blp): the notes about the message
+	// are quiet rows of the page, their buttons flat links in the accent;
+	// a card that stays a card (the issue, the invitation) is outlined on
+	// the page's own background, rounded like the action card.
+	b.WriteString("box.message-note { padding: 6px 0; }\n")
+	b.WriteString("box.message-note button { min-height: 0; padding: 3px 8px; font-weight: normal; color: @accent_color; }\n")
+	b.WriteString("box.message-note.bulk-warning { padding: 6px 8px; border-radius: 6px; }\n")
+	b.WriteString("box.outline-card { background: none; border: 1px solid alpha(@window_fg_color, 0.15); border-radius: 16px; }\n")
 	// A file drag the editor takes is over it (editor.New): an accent
 	// outline inside its edge. GTK draws the outline after the content, so
 	// it shows over the web page, where a background or inset shadow would
@@ -180,7 +219,11 @@ func CSS(textZoomPercent int, monospace, monochromeAvatars bool) string {
 	b.WriteString("box.assistant-user { background-color: alpha(@accent_bg_color, 0.14); border-radius: 12px; padding: 6px 10px; }\n")
 	b.WriteString("box.assistant-card { background-color: alpha(@window_fg_color, 0.05); border-radius: 12px; padding: 8px 10px; }\n")
 	b.WriteString("textview.assistant-answer, textview.assistant-answer > text { background: none; }\n")
-	b.WriteString("scrolledwindow.assistant-input { border-radius: 8px; box-shadow: inset 0 0 0 1px alpha(@window_fg_color, 0.15); }\n")
+	// The assistant panel's question field is as tall as the reading
+	// pane's quick-reply card beside it (48: a line of 34 and the card's
+	// border and padding), and one line while empty.
+	b.WriteString("scrolledwindow.assistant-input { border-radius: 8px; box-shadow: inset 0 0 0 1px alpha(@window_fg_color, 0.15); padding: 7px 0; min-height: 34px; }\n")
+	b.WriteString("scrolledwindow.assistant-input > scrollbar.vertical slider { min-height: 8px; }\n")
 	b.WriteString("scrolledwindow.assistant-input textview, scrolledwindow.assistant-input textview > text { background: none; }\n")
 	// Sender and recipients above a message (window/addresses.go): pills on
 	// a faint tint, a size down and without the bold weight Adwaita gives
@@ -306,6 +349,17 @@ func CSS(textZoomPercent int, monospace, monochromeAvatars bool) string {
 	// the folder sidebar's unread badge.
 	b.WriteString("row.board-nav-row { min-height: 28px; }\n")
 	b.WriteString("label.board-nav-count { min-width: 8px; min-height: 16px; padding: 0 4px; border-radius: 99px; font-size: 80%; background-color: alpha(@window_fg_color, 0.1); }\n")
+	// The case actions of the board's sliding panel: one joined control
+	// with a hairline border and hairlines between the actions.
+	b.WriteString("box.board-case-group { background-color: @view_bg_color; border: 1px solid alpha(@window_fg_color, 0.15); border-radius: 9px; }\n")
+	b.WriteString("box.board-case-group > separator { min-width: 1px; margin: 7px 0; background-color: alpha(@window_fg_color, 0.15); }\n")
+	b.WriteString("box.board-case-group > button, box.board-case-group > menubutton > button { min-height: 28px; min-width: 22px; padding: 0 10px; border-radius: 0; background: none; box-shadow: none; font-weight: normal; }\n")
+	b.WriteString("box.board-case-group > button:hover, box.board-case-group > menubutton > button:hover { background-color: alpha(@window_fg_color, 0.06); }\n")
+	b.WriteString("box.board-case-group > button:active, box.board-case-group > menubutton > button:active, box.board-case-group > menubutton > button:checked { background-color: alpha(@window_fg_color, 0.13); }\n")
+	b.WriteString("box.board-case-group > :first-child, box.board-case-group > menubutton:first-child > button { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }\n")
+	b.WriteString("box.board-case-group > :last-child, box.board-case-group > menubutton:last-child > button { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }\n")
+	b.WriteString("box.board-case-group label { font-weight: normal; }\n")
+	b.WriteString("button.board-panel-close { color: alpha(@window_fg_color, 0.6); }\n")
 	// A case's message cards in the detail (window/board_detail.go): the
 	// user's own on a faint accent tint, the other party's neutral, plain
 	// text only (CLAUDE.md rule 3 — never HTML on the board).

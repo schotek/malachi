@@ -165,6 +165,15 @@ func (stubAssistant) ProfilePropose(context.Context, api.AssistantProfilePropose
 func (stubAssistant) ProfileResolve(context.Context, api.AssistantProfileResolveParams) (*api.AssistantProfileResolveResult, error) {
 	return nil, api.ErrNotImplemented
 }
+func (stubAssistant) EventPropose(context.Context, api.AssistantEventProposeParams) (*api.AssistantEventProposeResult, error) {
+	return nil, api.ErrNotImplemented
+}
+func (stubAssistant) EventProposalGet(context.Context, api.AssistantEventProposalGetParams) (*api.AssistantEventProposalGetResult, error) {
+	return nil, api.ErrNotImplemented
+}
+func (stubAssistant) EventProposalResolve(context.Context, api.AssistantEventProposalResolveParams) (*api.AssistantEventProposalResolveResult, error) {
+	return nil, api.ErrNotImplemented
+}
 func (stubAssistant) Prompt(context.Context, api.AssistantPromptParams) (*api.PromptResult, error) {
 	return nil, api.ErrNotImplemented
 }
@@ -311,6 +320,9 @@ func (stubBoard) DiscardDraft(context.Context, api.BoardDiscardDraftParams) (*ap
 	return nil, api.ErrNotImplemented
 }
 func (stubBoard) SetDraft(context.Context, api.BoardSetDraftParams) (*api.BoardSetDraftResult, error) {
+	return nil, api.ErrNotImplemented
+}
+func (stubBoard) LinkEvent(context.Context, api.BoardLinkEventParams) (*api.BoardLinkEventResult, error) {
 	return nil, api.ErrNotImplemented
 }
 func (stubBoard) Queue(context.Context, api.BoardQueueParams) (*api.BoardQueueResult, error) {

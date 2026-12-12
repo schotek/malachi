@@ -1,3 +1,40 @@
+Version 0.8.0
+~~~~~~~~~~~~~
+Released: 2026-12-12
+
+Notes:
+ * Malachi Mail has a client of its own for Omarchy: a keyboard-first
+   window that follows the desktop's theme, as a pacman package for x64
+   and arm64.
+ * The Flatpak and the Arch Linux package of the GTK client are no longer
+   built. Linux keeps the .deb and the .rpm, for distributions with
+   libadwaita 1.7 or newer; on Arch and Omarchy the Omarchy client takes
+   their place.
+
+Features:
+ * The assistant in the app can propose calendar events, which you add,
+   edit or dismiss from a card in its panel; a new event can leave days out
+   of a repeating series.
+ * A deadline the Board's triage found can be added to the calendar with
+   Add to Calendar…, from the case's detail, its menu or Today.
+ * The compose window is redesigned: the attachments, the assistant,
+   formatting and Send sit in a card under the text, the quoted original
+   has its own part whose height you can drag, and a new message starts
+   from the account you are looking at.
+ * The quick reply under a message is a card in the same look.
+ * The message window opens larger and remembers the size you give it.
+ * The open assistant panel hides the folders and shares the window with
+   the message; the divider between them can be dragged.
+ * The Board's detail groups Done, Remind…, Archive and Delete together,
+   apart from Reply.
+ * Flagged mail at the top of the inbox and of All Inboxes appears whole
+   at once.
+
+Bugfixes:
+ * Opening a conversation marks every unread message in it read, not only
+   the newest.
+ * On Linux a failed print no longer closes the application.
+
 Version 0.7.0
 ~~~~~~~~~~~~~
 Released: 2026-11-24

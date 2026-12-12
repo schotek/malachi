@@ -60,6 +60,8 @@ type eventEditor struct {
 	attach      *gtk.Button
 	assistant   *gtk.MenuButton
 	grid        *gtk.Grid
+	// except is the row Except of a proposed series (event_editor_except.go).
+	except editorExcept
 
 	title      *gtk.Entry
 	calendar   *gtk.DropDown
@@ -207,6 +209,7 @@ func newEventEditor(w *Window, ctl *calendarctl.EventEditorController) *eventEdi
 	ed.footer = get("ee_footer_note").(*gtk.Label)
 	ed.cancel = get("ee_cancel").(*gtk.Button)
 	ed.primary = get("ee_primary").(*gtk.Button)
+	ed.buildExcept()
 
 	if w.ApplicationWindow != nil {
 		ed.win.SetTransientFor(&w.ApplicationWindow.ApplicationWindow.Window)
@@ -770,6 +773,7 @@ func (ed *eventEditor) render() {
 	if i := slices.Index(c.RepeatChoices(), c.RepeatChoice()); i >= 0 && int(ed.repeat.Selected()) != i {
 		ed.repeat.SetSelected(uint(i))
 	}
+	ed.renderExcept()
 	if ed.alertsAllDay != in.AllDay || ed.alertValues == nil || !slices.Contains(ed.alertValues, c.Alert()) {
 		ed.fillAlerts()
 	}

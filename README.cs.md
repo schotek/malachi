@@ -55,7 +55,8 @@ Hotové balíčky jsou na
 |---|---|
 | macOS 14 a novější, Apple silicon i Intel | obraz disku, podepsaný a notarizovaný Applem |
 | Windows 11, x64 a ARM64 | instalátor, nepotřebuje práva správce |
-| Linux, x64 a arm64 | Flatpak, nebo `.deb` / `.rpm` pro distribuci s libadwaita 1.7 a novější |
+| Linux, x64 a arm64 | `.deb` / `.rpm` pro distribuci s libadwaita 1.7 a novější |
+| Omarchy, x64 a arm64 | balíček pacman klienta pro Omarchy |
 
 Stránka ke stažení poradí, který balíček pro Linux zvolit, co dělat
 s varováním SmartScreen ve Windows, a uvádí kontrolní součty všech
@@ -82,8 +83,11 @@ Zdroje vydání se sestavují na systému, pro který jsou určené:
 - **Linux**: Go 1.25, překladač C, GTK 4, libadwaita 1.7 a novější,
   WebKitGTK 6.0, Blueprint a gsound (nepovinně). Pak `make build`;
   aplikace je `build/malachi` a svého démona `build/malachid` si spustí
-  sama. `make deb`, `make rpm` a `make flatpak` staví balíčky. První
+  sama. `make deb` a `make rpm` staví balíčky. První
   sestavení překládá vazby na GTK a trvá desítky minut.
+- **Omarchy**: Go 1.25, překladač C++, CMake a Qt 6 (`qt6-base`,
+  `qt6-declarative`, `qt6-webengine`). Pak `make omarchy-package` jako
+  běžný uživatel; balíček pacman je v `build/`.
 - **macOS**: macOS 14, Xcode se Swiftem 6 a Go. Pak `make macos`;
   aplikace je `build/Malachi Mail.app`, podepsaná ad hoc pro Mac, na
   kterém vznikla.

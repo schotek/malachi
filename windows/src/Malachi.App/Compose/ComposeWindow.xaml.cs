@@ -9,10 +9,13 @@
 // them). The window's content is a ComposePane (Layout.Window, the window
 // owner), which holds the fields, the editor, the attachments and the draft
 // (Core's ComposeDraftController over the pane's IComposeForm); the window
-// keeps its title bar (the title, Attach, the rewrite, the Draft Menu,
-// Send), the close question, Quit and its commands' keys, wires the pane's
-// assistant bar (ComposeWindow.Write.cs), and hears from the pane through
-// IComposePaneHost. The account list arrives from
+// keeps its title bar (the title, the draft's status line, which it takes
+// from the pane, and the Draft Menu), the close question, Quit and its
+// commands' keys, wires the assistant's row of the pane's action card
+// (ComposeWindow.Write.cs, ComposeWindow.Rewrite.cs), and hears from the
+// pane through IComposePaneHost. Attach, Insert Image, From and Send are in
+// the pane's action card under the editor (macOS: the redesigned compose
+// window); Send's key is still the window's command (Ctrl+Enter). The account list arrives from
 // ComposeController through IComposeWindowHandle and goes to the pane. A
 // comment on an issue is written in the same window, in the pane's comment
 // mode; the window takes away what attaches or saves a draft
@@ -47,14 +50,12 @@ using Malachi.App.Shell;
 using Malachi.Core.Api;
 using Malachi.Core.Compose;
 using Malachi.Core.Controllers;
-using Malachi.Core.I18n;
 using Malachi.Core.IssueTrackers;
 using Malachi.Core.Presentation;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Windows.Graphics;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -124,10 +125,9 @@ public sealed partial class ComposeWindow : Window, IComposeWindowHandle, ICompo
         Tracked = state.Windows.Track(this, WindowKind.Compose, Root, pane.Toasts);
         try
         {
-            var send = Mnemonic.Parse(L10n.T("_Send"));
-            SendLabel.Text = send.Label;
-            SendButton.AccessKey = send.AccessKey ?? "";
-            AutomationProperties.SetName(SendButton, send.Label);
+            // The draft's status line stands in the title bar, before the
+            // Draft Menu (macOS ComposeToolbar(status:)).
+            StatusSlot.Child = pane.TakeStatus();
 
             pane.Host = this;
             pane.EscapePressed += (_, _) => RequestClose();
@@ -185,7 +185,7 @@ public sealed partial class ComposeWindow : Window, IComposeWindowHandle, ICompo
     /// <inheritdoc/>
     void IComposePaneHost.SendEnabledChanged(ComposePane pane, bool enabled)
     {
-        SendButton.IsEnabled = enabled;
+        // The card's Send is the pane's own; the window's command follows.
         Tracked.Commands.Send.Refresh();
     }
 
@@ -271,7 +271,6 @@ public sealed partial class ComposeWindow : Window, IComposeWindowHandle, ICompo
         {
             return;
         }
-        AttachButton.Visibility = Visibility.Collapsed;
         AttachFilesItem.Visibility = Visibility.Collapsed;
         SaveDraftItem.Visibility = Visibility.Collapsed;
         InsertImageItem.Visibility = Jira.CommentAllows(JiraFormat.Image) ? Visibility.Visible : Visibility.Collapsed;
@@ -284,10 +283,7 @@ public sealed partial class ComposeWindow : Window, IComposeWindowHandle, ICompo
 
     private void OnDiscardClick(object sender, RoutedEventArgs e) => pane.Discard();
 
-    // send_button and the menu's Save Draft run the window's commands (a
-    // XamlUICommand would put its own label in place of the button's).
-    private void OnSendClick(object sender, RoutedEventArgs e) => Tracked.Commands.Send.TryExecute();
-
+    // The menu's Save Draft runs the window's command.
     private void OnSaveDraftClick(object sender, RoutedEventArgs e) => Tracked.Commands.SaveDraft.TryExecute();
 
     // Once shown, the keyboard is in To (compose.blp focus-widget); a

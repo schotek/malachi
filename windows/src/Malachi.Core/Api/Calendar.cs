@@ -1448,6 +1448,13 @@ public sealed record EventInput
     public bool? KeepRecurrence { get; init; }
 
     /// <summary>
+    /// <c>event.create</c> of a series only: days without an instance
+    /// (EXDATE), at most <see cref="API.Limits.MaxExcludedDates"/>; null is none.
+    /// </summary>
+    [JsonPropertyName("excludedDates")]
+    public IReadOnlyList<CalendarDate>? ExcludedDates { get; init; }
+
+    /// <summary>
     /// Minutes before start, at most <see cref="API.Limits.MaxEventAlerts"/> values of 0 to
     /// <see cref="API.Limits.MaxAlertMinutes"/>. Null (left out) is the default alert of
     /// <c>calendar.preferences</c>; an empty list is none and is written as <c>[]</c>.
@@ -2040,6 +2047,13 @@ public sealed record EventCreateResult
     /// <summary>How the invitations left.</summary>
     [JsonPropertyName("invitations")]
     public required InvitationsSent Invitations { get; init; }
+
+    /// <summary>
+    /// Excluded dates whose instance the server still has (Graph: the daemon
+    /// deletes them after the create, and a delete may fail); null is none.
+    /// </summary>
+    [JsonPropertyName("excludedFailed")]
+    public IReadOnlyList<CalendarDate>? ExcludedFailed { get; init; }
 }
 
 /// <summary>api.EventUpdateParams: <see cref="Event"/> replaces every member of the scope's target; a null <see cref="SendUpdates"/> is true.</summary>

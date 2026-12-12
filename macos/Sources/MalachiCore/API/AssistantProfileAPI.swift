@@ -222,6 +222,7 @@ extension API {
     /// The assistant profile's methods, which end methods.go's table.
     static let assistantProfileMethods: [any RPCMethod.Type] = [
         AssistantProfileGet.self, AssistantProfileSet.self, AssistantProfilePropose.self, AssistantProfileResolve.self,
+        AssistantEventPropose.self, AssistantEventProposalGet.self, AssistantEventProposalResolve.self,
     ]
 }
 

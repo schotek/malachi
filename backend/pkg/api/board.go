@@ -244,12 +244,30 @@ type BoardAnnotation struct {
 
 // BoardDue is a deadline with the quote it comes from.
 type BoardDue struct {
+	// At is the deadline's moment; a deadline that names a day and no
+	// time (AllDay) is noon UTC of that day, the same calendar day from
+	// UTC-11 to UTC+11.
 	At time.Time `json:"at"`
+	// AllDay: the message names a day, no time; Date is that day. In
+	// board.annotate the daemon checks that At is noon UTC of Date. A
+	// deadline stored before allDay existed reads as allDay when At is
+	// exactly noon UTC.
+	AllDay bool `json:"allDay,omitempty"`
+	Date   Date `json:"date,omitempty"`
+	// Starts: At is when an event begins (a meeting, a party, a session
+	// the user attends), not a moment by which something is due.
+	// Meaningless with AllDay (the daemon stores false then).
+	Starts bool `json:"starts,omitempty"`
 	// Quote is the sentence of the message the deadline comes from, as
 	// found in it: MinBoardQuoteBytes..MaxBoardQuoteBytes. A client always
 	// shows it next to the date.
 	Quote     string    `json:"quote"`
 	MessageID MessageID `json:"messageId"` // a member of the case's thread
+	// EventID is the calendar event the user made of this deadline
+	// (board.linkEvent), while it still exists in the daemon's calendar
+	// cache and the deadline is the one it was made of. Ignored in
+	// board.annotate.
+	EventID EventID `json:"eventId,omitempty"`
 }
 
 // BoardCommitmentState is where a commitment stands.
@@ -640,6 +658,21 @@ type BoardSetDraftParams struct {
 
 type BoardSetDraftResult struct {
 	Case BoardCase `json:"case"` // with Draft
+}
+
+// BoardLinkEventParams records that the user made a calendar event of the
+// case's deadline (board.linkEvent; the New Event window the board opened
+// from the deadline was saved). The case needs an annotation that is not
+// stale and has a deadline; the event must be in the daemon's calendar
+// cache. The link holds for that deadline only: a new deadline from a
+// later triage, or the event gone, and BoardDue.EventID is absent again.
+type BoardLinkEventParams struct {
+	CaseID  BoardCaseID `json:"caseId"`
+	EventID EventID     `json:"eventId"`
+}
+
+type BoardLinkEventResult struct {
+	Case BoardCase `json:"case"` // with Annotation.Due.EventID
 }
 
 // --- triage (the MCP bridge under --allow-triage) ----------------------------

@@ -50,6 +50,10 @@ final class ToolbarCustomization {
     /// first of them starts the toolbar's last section, which is never
     /// saved and takes no item of the user's.
     private let extras: [NSToolbarItem.Identifier]
+    /// Items of the bar's model this window shows elsewhere: never in the
+    /// toolbar nor in the palette (the Board List's case actions, which
+    /// are in the detail's own bar).
+    var excluded: Set<Toolbar.ID> = []
     /// What the window has now; the delegate installs it.
     var features: @MainActor () -> Toolbar.Features = { Toolbar.Features() }
     /// Items the toolbar holds for now only (a search field ⌘F put in), never saved.
@@ -116,7 +120,7 @@ final class ToolbarCustomization {
     /// delegate), on macOS 14 it is left out.
     func defaultIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         let l = toolbar.customizationPaletteIsRunning ? Toolbar.defaultLayout(bar) : layout
-        return Toolbar.present(bar, l, features())
+        return present(l, features())
             .filter { Self.isAvailable || !$0.hidden }
             .map { nativeID($0.id) }
     }
@@ -144,7 +148,12 @@ final class ToolbarCustomization {
         for id in Toolbar.defaultLayout(bar).map(nativeID) where !ids.contains(id) {
             ids.append(id)
         }
-        return ids
+        return ids.filter { modelID($0).map { !excluded.contains($0) } ?? true }
+    }
+
+    /// `Toolbar.present` without the excluded items.
+    private func present(_ l: Toolbar.Layout, _ f: Toolbar.Features) -> [Toolbar.Shown] {
+        Toolbar.present(bar, l, f).filter { !excluded.contains($0.id) }
     }
 
     /// Where `token` (an item the app puts back, a separator) goes into
@@ -308,7 +317,7 @@ final class ToolbarCustomization {
         guard Self.isAvailable, !toolbar.customizationPaletteIsRunning else { return }
         let f = features()
         guard f.hiddenSections.isEmpty, f.hiddenSeparators.isEmpty else { return }
-        let want = Toolbar.present(bar, layout, f).map(\.id)
+        let want = present(layout, f).map(\.id)
         guard Toolbar.normalize(bar, Toolbar.tokens(shownLayout(toolbar))) != Toolbar.normalize(bar, Toolbar.tokens(want))
         else { return }
         while !toolbar.items.isEmpty {

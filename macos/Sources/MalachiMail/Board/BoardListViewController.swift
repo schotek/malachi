@@ -48,6 +48,12 @@ final class BoardListViewController: NSSplitViewController, BoardStyleContent {
     private var syncing = false
     /// Whether the detail is beside the list, as the layout last decided.
     private var showsDetail = true
+
+    /// Where the key R opens Remind…: the detail's bar while the detail is
+    /// beside the list.
+    var remindAnchor: NSView? {
+        showsDetail ? detail.remindAnchor : nil
+    }
     /// The navigation column folded by the width, to come back on widening;
     /// a fold by the user (the toolbar's toggle) stays.
     private var navAutoCollapsed = false

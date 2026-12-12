@@ -26,6 +26,12 @@
 // after the user moved on (left Mail for the board again, selected another
 // case, clicked Show in Mail again) does nothing, not even its toast.
 //
+// A deadline the assistant found goes into the calendar on the user's
+// request (docs/plans/board-deadline-calendar.md): Add to Calendar… opens
+// the New Event window filled from it (EventEditorManager.OpenFromDeadline)
+// and its saved event is linked to the case (IBoardSource.LinkEvent); In
+// Calendar leads to the event with MainWindow.ShowInCalendar.
+//
 // The board's Archive and Delete are on the window's Undo history with
 // Mail's moves (ActionsController.RecordBoardUndo; GTK window/undo.go
 // recordBoardUndo): their toast's Undo button and Ctrl+Z take them back
@@ -117,11 +123,17 @@ public sealed partial class Integration
         CancelReveal();
     }
 
-    /// <summary>The case actions of the main window's board, their ways into the mail installed.</summary>
+    /// <summary>The case actions of the main window's board, their ways into the mail and the calendar installed.</summary>
     public BoardActions MakeBoardActions() => new(BoardController, BoardSamples)
     {
         OnReply = BoardReply,
         OnShowInMail = ShowInMail,
+        // Add to Calendar… of a deadline (the daemon's board only; the samples
+        // say it is for later): New Event filled from it, in a calendar of the
+        // case's account; once saved, the case links the event
+        // (board.linkEvent). Nothing is created before Save.
+        OnAddToCalendar = BoardSamples ? null : AddDeadlineToCalendar,
+        OnShowEvent = BoardSamples ? null : ShowDeadlineEvent,
         CommentsOn = account => Mailbox.Model.Account(account)?.Can(Capability.Comment) == true,
         // As the compose window asks before it discards a message.
         ConfirmDiscard = () => state.Alerts.ConfirmDestructiveAsync(mainWindow, L10n.T("Discard this message?"), "", L10n.T("_Discard")),
@@ -130,6 +142,22 @@ public sealed partial class Integration
             ? state.Alerts.ConfirmDestructiveAsync(mainWindow, Board.Text.TrashQuestion.Heading, subject, Board.Text.TrashQuestion.Label)
             : Task.FromResult(true),
     };
+
+    // Add to Calendar…: New Event filled from the case's deadline; its saved
+    // event is linked to the case through the board's source.
+    private void AddDeadlineToCalendar(Board.Case c)
+    {
+        var source = BoardController.Source;
+        if (Board.DeadlineEvent(c, source.Snapshot.Annotated) is not { } proposed)
+        {
+            return;
+        }
+        var id = c.Id;
+        state.EventEditors.OpenFromDeadline(proposed, c.Account, calendarEvent => source.LinkEvent(calendarEvent, id));
+    }
+
+    // In Calendar's Show in Calendar: the event on the deadline's day.
+    private void ShowDeadlineEvent(CalendarEventId calendarEvent, DateTimeOffset? day) => mainWindow.ShowInCalendar(calendarEvent, null, day);
 
     // The controller over its source, and the notifications the daemon's
     // source follows once started (wireBoardSource).

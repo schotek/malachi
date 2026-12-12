@@ -7,19 +7,26 @@
 // (newMessageWindow: the msg.* group, the star, the outbox banner's retry,
 // the reply buttons, the single-key shortcuts; setSeen; show) and
 // message_view.go openMessageWindow's close-request. One message in its
-// own top-level window, 820×620, not owned by the main window (the user
+// own top-level window at the size the user last gave one (1000×780 at
+// first; WindowFrame.ApplyRemembered), not owned by the main window (the user
 // asked for independent windows): its commands act on its message through
 // the MessageActionRouter and are enabled from the message's live flags;
 // Escape and Ctrl+W close it (the window's CommandRouter, also with the
 // viewer focused), as do Delete, A, J, U and S what they do in the main
 // window. The title follows the subject once the full message is in; the
-// body has the first focus, so the selectable subject is not what has it.
+// body has the first focus. The window is drawn like the compose window
+// (macOS MessageWindowController): its title bar holds the subject and, at
+// its end, the message view's eWay-CRM button, star and More Actions
+// (MessageView.TakeTitleCommands); Archive, Move to Trash, the Assistant's
+// menu, Forward, Reply All and Reply are in the view's action card under
+// the message (MessageView.Window.cs).
 // A late reply after the close is dropped (the view's controller is
 // closed); the registry forgets the window and closes it, with the windows
 // of its attached messages, when the message leaves its folder.
 
 using System;
 using Malachi.App.Assistants;
+using Malachi.App.Controls;
 using Malachi.App.Preferences;
 using Malachi.App.Printing;
 using Malachi.App.Reader;
@@ -32,6 +39,7 @@ using Malachi.Core.Model;
 using Malachi.Core.Presentation;
 using Malachi.Core.Printing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Malachi.App.MessageWindows;
@@ -44,6 +52,7 @@ public sealed partial class MessageWindow : Window, IMessageWindowHandle
     private readonly IDisposable frame;
     private MessageSummary summary;
     private bool focused;
+    private bool closed;
 
     /// <summary>The window of message <paramref name="s"/>; the registry shows it.</summary>
     public MessageWindow(ReaderServices services, MessageSummary s)
@@ -55,10 +64,26 @@ public sealed partial class MessageWindow : Window, IMessageWindowHandle
         key = new MessageWindowKey.Message(s.Id);
         InitializeComponent();
         SetTitle(L10n.T("Message"));
-        frame = WindowFrame.Apply(this, WindowTitleBar, SolidBackground);
+        frame = WindowFrame.ApplyRemembered(this, WindowTitleBar, SolidBackground, services.State.Settings);
         Tracked = services.State.Windows.Track(this, WindowKind.Message, Root, ToastsHost);
         View = new MessageView(ReaderMode.Window, services, Tracked.Commands) { HostWindow = this };
         ViewHost.Content = View;
+        // The star, More Actions and the eWay-CRM button stand in the
+        // title bar; when one of them comes or goes (the eWay-CRM button
+        // follows the message), the bar learns its buttons' places again.
+        var titleCommands = View.TakeTitleCommands();
+        TitleCommandsSlot.Child = titleCommands;
+        TitleBarInsets.Keep(WindowTitleBar, AppWindow);
+        if (titleCommands is FrameworkElement commandsPanel)
+        {
+            commandsPanel.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!closed)
+                {
+                    WindowTitleBar.RecomputeDragRegions();
+                }
+            });
+        }
         WireCommands();
         WireAssistant();
         WireCrm();
@@ -73,6 +98,7 @@ public sealed partial class MessageWindow : Window, IMessageWindowHandle
         };
         Closed += (_, _) =>
         {
+            closed = true;
             services.Windows.Closed(key, this);
             // The only timer that would outlive the window, and the viewer.
             View.Close();
@@ -122,7 +148,7 @@ public sealed partial class MessageWindow : Window, IMessageWindowHandle
         RefreshActions();
     }
 
-    // The eWay-CRM button of this window's command row (macOS
+    // The eWay-CRM button of this window's title bar (macOS
     // MessageWindowController's CRM item, GTK message_window.blp crm_button):
     // its own CrmController over this window's message, redrawn on the
     // application's CRM state and on every render.
@@ -135,8 +161,8 @@ public sealed partial class MessageWindow : Window, IMessageWindowHandle
 
     // assistant.go bindAssistantButton for a message window: the Assistant
     // menu without Summarize Unread, on this window's message (never an
-    // Outbox message), shown while the Assistant is (MessageWindowController
-    // on macOS).
+    // Outbox message), under the Assistant button of the action card, shown
+    // while the Assistant is (MessageActionCard on macOS).
     private void WireAssistant()
     {
         var state = services.State;
@@ -147,7 +173,7 @@ public sealed partial class MessageWindow : Window, IMessageWindowHandle
             ask: a => state.MainWindow?.AssistantActions?.AskAbout(a, View.Reader.Current ?? summary, this),
             setUp: () => PreferencesWindow.Show(state)?.ShowAi());
         button.Flyout = menu.Flyout;
-        button.Label = Assistant.Texts().Assistant;
+        AutomationProperties.SetName(button, Assistant.Texts().Assistant);
         ToolTipService.SetToolTip(button, Assistant.Texts().Assistant);
         void Sync() => button.Visibility = state.Assistant.Shown ? Visibility.Visible : Visibility.Collapsed;
         EventHandler changed = (_, _) => Sync();
@@ -167,8 +193,12 @@ public sealed partial class MessageWindow : Window, IMessageWindowHandle
 
     private void SetTitle(string subject)
     {
-        // The subject is shown as plain text by both.
+        // The subject is shown as plain text by both: the caption (the
+        // taskbar, Alt+Tab) and the bar's own title, whose name for UI
+        // Automation follows it explicitly (a text block's peer keeps its
+        // first text as its name).
         Title = subject;
-        WindowTitleBar.Title = subject;
+        TitleText.Text = subject;
+        AutomationProperties.SetName(TitleText, subject);
     }
 }

@@ -49,6 +49,9 @@ var (
 	// ErrBoardDraftLinked: the case already links another draft that still
 	// exists (SetBoardDraft).
 	ErrBoardDraftLinked = errors.New("store: the case already links a draft")
+	// ErrBoardNoDeadline: the case has no annotation that is not stale
+	// with a deadline (LinkBoardEvent).
+	ErrBoardNoDeadline = errors.New("store: the case has no deadline")
 )
 
 const (

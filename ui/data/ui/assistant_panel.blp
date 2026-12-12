@@ -151,8 +151,8 @@ Adw.ToolbarView assistant_panel {
     Box {
       orientation: vertical;
       spacing: 6;
-      margin-top: 8;
-      margin-bottom: 10;
+      margin-top: 6;
+      margin-bottom: 12;
       margin-start: 12;
       margin-end: 12;
 
@@ -212,7 +212,7 @@ Adw.ToolbarView assistant_panel {
             use-markup: false;
             halign: start;
             valign: start;
-            margin-top: 6;
+            margin-top: 13;
             margin-start: 9;
             ellipsize: end;
             can-target: false;
@@ -225,23 +225,13 @@ Adw.ToolbarView assistant_panel {
 
         Button assistant_send {
           valign: end;
+          margin-bottom: 7;
           use-underline: true;
 
           styles [
             "suggested-action",
           ]
         }
-      }
-
-      Label assistant_footer {
-        use-markup: false;
-        wrap: true;
-        xalign: 0;
-
-        styles [
-          "caption",
-          "dim-label",
-        ]
       }
     }
   };

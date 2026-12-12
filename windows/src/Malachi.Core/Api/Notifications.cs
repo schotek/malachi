@@ -200,6 +200,15 @@ public abstract record DaemonNotification
     public sealed record AssistantUsageChanged(AssistantUsageChangedNotification Payload) : DaemonNotification;
 
     /// <summary>
+    /// <c>notify.eventProposalChanged</c>: an event proposal's items changed
+    /// state (<see cref="EventProposalChangedNotification"/>,
+    /// AssistantEvents.cs); the application's <c>EventProposalStore</c> reads
+    /// it again.
+    /// </summary>
+    /// <param name="Payload">The proposal.</param>
+    public sealed record EventProposalChanged(EventProposalChangedNotification Payload) : DaemonNotification;
+
+    /// <summary>
     /// <c>notify.contactsChanged</c>: the contacts of some books changed
     /// (<see cref="ContactsChangedNotification"/>, ContactsBook.cs); absent
     /// params read as any book.
@@ -279,6 +288,7 @@ public abstract record DaemonNotification
             API.Notify.AssistantProfileChanged => new AssistantProfileChanged(),
             API.Notify.AssistantEvent => new AssistantEvent(Params(method, parameters, ApiJsonContext.Wire.AssistantEvent)),
             API.Notify.AssistantUsageChanged => new AssistantUsageChanged(Params(method, parameters, ApiJsonContext.Wire.AssistantUsageChangedNotification)),
+            API.Notify.EventProposalChanged => new EventProposalChanged(Params(method, parameters, ApiJsonContext.Wire.EventProposalChangedNotification)),
             API.Notify.ContactsChanged => new ContactsChanged(OptionalParams(method, parameters, ApiJsonContext.Wire.ContactsChangedNotification)),
             API.Notify.UpdateChanged => new UpdateChanged(),
             API.Notify.RulesChanged => new RulesChanged(),
@@ -291,7 +301,7 @@ public abstract record DaemonNotification
         method is API.Notify.NewMessage or API.Notify.SyncState or API.Notify.AuthRequired or API.Notify.MessagesChanged
             or API.Notify.BoardChanged or API.Notify.DraftsChanged or API.Notify.CalendarChanged or API.Notify.CalendarState
             or API.Notify.EventAlert or API.Notify.InvitationsChanged or API.Notify.ContactsChanged
-            or API.Notify.AssistantEvent or API.Notify.AssistantUsageChanged;
+            or API.Notify.AssistantEvent or API.Notify.AssistantUsageChanged or API.Notify.EventProposalChanged;
 
     // notify.boardChanged's params are all optional: absent or null = any account.
     private static BoardChangedNotification BoardChangedParams(string method, JsonElement? parameters) =>

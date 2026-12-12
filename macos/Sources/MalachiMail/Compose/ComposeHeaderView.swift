@@ -8,7 +8,10 @@ import MalachiCore
 /// `header_rows`): one line per field, a label of uniform width and the
 /// field beside it, separated by hairlines: From (a pop-up of identities),
 /// To with the Cc/Bcc button, Cc and Bcc (hidden until asked for),
-/// Subject (From left out with `showsFrom: false`). The recipient rows are
+/// Subject (From left out with `showsFrom: false`). `plain` is the compose
+/// window's look: the same rows without the card around them, a hairline
+/// under the last, and the From pop-up left out of the rows altogether (the
+/// window puts it beside Send). The recipient rows are
 /// `RecipientTokenField`s (finished addresses as badges; an unparsable
 /// entry is a red-tinted badge, D8 of the plan) and grow by lines.
 /// Everything typed here is plain text.
@@ -38,7 +41,9 @@ final class ComposeHeaderView: NSBox {
     /// - Parameter showsFrom: whether the From row is there; the inline
     ///   reply of the board has none (it is from-locked, and the case's
     ///   detail names the account). The pop-up still holds the identities.
-    init(showsFrom: Bool = true) {
+    /// - Parameter plain: rows without the card; `fromPopup` is then not in
+    ///   the view at all, for its owner to place.
+    init(showsFrom: Bool = true, plain: Bool = false) {
         let fromLabel = Self.label(L10n.T("From"))
         let toLabel = Self.label(L10n.T("To"))
         let ccLabel = Self.label(L10n.T("Cc"))
@@ -76,8 +81,8 @@ final class ComposeHeaderView: NSBox {
         toLine.alignment = .top
         toLine.translatesAutoresizingMaskIntoConstraints = false
 
-        grid = NSGridView(views: [
-            [fromLabel, fromPopup],
+        var rows: [[NSView]] = [
+            [fromLabel, plain ? NSView() : fromPopup],
             [Self.separator()],
             [toLabelBox, toLine],
             [Self.separator()],
@@ -86,7 +91,11 @@ final class ComposeHeaderView: NSBox {
             [bccLabelBox, bccField],
             [Self.separator()],
             [subjectLabel, subjectContainer],
-        ])
+        ]
+        if plain {
+            rows.append([Self.separator()])
+        }
+        grid = NSGridView(views: rows)
         grid.translatesAutoresizingMaskIntoConstraints = false
         grid.rowSpacing = 0
         grid.columnSpacing = 12
@@ -107,6 +116,13 @@ final class ComposeHeaderView: NSBox {
                 grid.row(at: i).height = Self.rowHeight
             }
         }
+        if plain {
+            // The window's rows are 36 pt, level with the card under the editor.
+            for i in stride(from: 0, to: grid.numberOfRows, by: 2) {
+                grid.row(at: i).topPadding = 3
+                grid.row(at: i).bottomPadding = 3
+            }
+        }
         for i in stride(from: 1, to: grid.numberOfRows, by: 2) {
             grid.row(at: i).height = 1
             grid.row(at: i).mergeCells(in: NSRange(location: 0, length: 2))
@@ -121,10 +137,10 @@ final class ComposeHeaderView: NSBox {
         translatesAutoresizingMaskIntoConstraints = false
         boxType = .custom
         titlePosition = .noTitle
-        cornerRadius = 12
-        borderWidth = 1
+        cornerRadius = plain ? 0 : 12
+        borderWidth = plain ? 0 : 1
         borderColor = Tint.cardBorder
-        fillColor = Tint.cardFill
+        fillColor = plain ? .clear : Tint.cardFill
         contentViewMargins = .zero
         guard let content = contentView else { return }
         content.addSubview(grid)
@@ -135,7 +151,7 @@ final class ComposeHeaderView: NSBox {
             content.trailingAnchor.constraint(equalTo: grid.trailingAnchor, constant: Self.horizontalInset),
         ])
 
-        if !showsFrom {
+        if !showsFrom || plain {
             grid.row(at: 0).isHidden = true
             grid.row(at: 1).isHidden = true
         }

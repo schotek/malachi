@@ -59,6 +59,7 @@ public sealed partial class BoardPage : UserControl
     private ContentControl detailHost;
     private IReadOnlyList<Board.AccountItem> shownAccounts = [];
     private bool syncing;
+    private BoardCaseId? panelCase;
 
     /// <summary>An empty page; <see cref="Attach"/> connects it.</summary>
     public BoardPage()
@@ -344,28 +345,35 @@ public sealed partial class BoardPage : UserControl
     private void UpdatePanel(Board.ViewModel model)
     {
         var shows = model.ShowsPanel && !model.IsEmpty;
+        // The case the panel shows: its row gets the keyboard when it closes.
+        var shown = panelCase;
+        panelCase = shows ? model.Selection : null;
         if (shows == Panel.IsShown)
         {
             return;
         }
         if (!shows && FocusIn(Panel))
         {
-            current?.FocusContent();
+            current?.FocusCase(shown);
         }
         Panel.Fit(ContentHost.ActualWidth);
         Panel.SetShown(shows);
         AutomationProperties.SetName(Panel, model.Detail?.Title ?? "");
     }
 
-    // The panel's Close and Escape: nothing selected, the keyboard back in the style.
+    // The panel's Close and Escape: nothing selected, the keyboard back on
+    // the row of the case the panel showed (macOS closePanel: the table, no
+    // row highlighted), as the last input had it: a click draws no focus
+    // rectangle.
     private void ClosePanel()
     {
         if (Controller is not { } controller || !Panel.IsShown)
         {
             return;
         }
+        var closed = controller.State.Selection;
         controller.Select(null);
-        current?.FocusContent();
+        current?.FocusCase(closed);
     }
 
     private ToggleButton StyleButton(BoardStyle style) => style switch

@@ -89,6 +89,9 @@ final class MessageViewController: NSViewController {
         return bodyTextView
     }
     let header = MessageHeaderView()
+    /// Window mode: what stands under the message (the window's action
+    /// card); set before the view loads.
+    var footer: NSView?
     /// The invitation card above the header (docs/calendar.md §5.7; not
     /// for an attached message), at the header's insets.
     let invitation = InvitationCardPresenter(margins: NSEdgeInsets(
@@ -234,6 +237,31 @@ final class MessageViewController: NSViewController {
         }
         messagePage.addArrangedSubview(headerClamp)
         if mode != .embedded {
+            // The look of the message window and of the reading pane: rows
+            // like the compose window's, and the notes about the message
+            // under them instead of over the page. The pane keeps the
+            // subject over the rows (a window has it in its title bar).
+            if mode == .window {
+                header.useWindowStyle()
+            } else {
+                header.usePaneStyle()
+            }
+            header.issueCard.useOutlineStyle()
+            invitation.view.useOutlineStyle()
+            var notes = [banner, bulkBanner]
+            if mode == .pane {
+                notes.insert(draftBanner, at: 1)
+            }
+            for bar in notes as [NSView] + [remoteBar, picturesBar] {
+                messagePage.addArrangedSubview(bar)
+            }
+            for note in notes {
+                note.useQuietStyle()
+            }
+            remoteBar.useQuietStyle()
+            picturesBar.useQuietStyle()
+        }
+        if mode != .embedded {
             let clamp = ClampView(maximum: 900, tight: 900, child: crmBar)
             clamp.setContentHuggingPriority(.required, for: .vertical)
             clamp.isHidden = true
@@ -318,20 +346,13 @@ final class MessageViewController: NSViewController {
 
         let root = FillStackView()
         root.spacing = 0
-        if mode != .embedded {
-            root.addArrangedSubview(banner)
-        }
-        if mode == .pane {
-            root.addArrangedSubview(draftBanner)
-        }
-        if mode != .embedded {
-            root.addArrangedSubview(bulkBanner)
-        }
-        root.addArrangedSubview(remoteBar)
-        if mode != .embedded {
-            root.addArrangedSubview(picturesBar)
+        if mode == .embedded {
+            root.addArrangedSubview(remoteBar)
         }
         root.addArrangedSubview(pages)
+        if mode == .window, let footer {
+            root.addArrangedSubview(footer)
+        }
         // In the main window the pane runs under the unified toolbar
         // (fullSizeContentView); the content starts below it, at the safe
         // area, like the GTK pane below its header bar. The pane is white

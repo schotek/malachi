@@ -131,7 +131,14 @@ final class IssueCardView: NSView {
 
         let stack = FillStackView(fillingViews: [top, fields])
         stack.spacing = 6
-        CalloutCard.install(stack, in: self, margins: NSEdgeInsets())
+        card = CalloutCard.install(stack, in: self, margins: NSEdgeInsets())
+    }
+
+    private var card: CalloutCard?
+
+    /// The message window's look (`CalloutCard.useOutlineStyle`).
+    func useOutlineStyle() {
+        card?.useOutlineStyle()
     }
 
     /// Shows `card`, or hides the view for none (a mail message).

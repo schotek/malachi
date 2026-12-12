@@ -475,6 +475,12 @@ func (c *Controller) Unflag(id CaseID) {
 	c.source.Unflag(id)
 }
 
+// LinkEvent records that the user made calendar event event of case id's
+// deadline (Add to Calendar…'s New Event was saved).
+func (c *Controller) LinkEvent(id CaseID, event api.EventID) {
+	c.source.LinkEvent(id, event)
+}
+
 // Internals.
 
 // write runs the user's write on case id; when id is selected and the

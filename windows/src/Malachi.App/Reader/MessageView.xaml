@@ -8,10 +8,8 @@ Port of macos/Sources/MalachiMail/MessageView/MessageViewController.swift
 MessageBodyTextView; GTK: the message pane of ui/data/ui/window.blp
 (message_page), message_window.blp and embedded_window.blp, which share
 their object ids (ui/internal/window/message_view.go). One message display
-in three modes (Core's ReaderController, docs/windows-port.md §11.3), from
-the top: the command row of the pane or window (the Adw.HeaderBar: Reply,
-Reply All, Forward at the start; Archive and Trash, then Star, Assistant and
-More at the end, GTK packing [end] from the right), the outbox and draft banners
+in three modes (Core's ReaderController, docs/windows-port.md §11.3). The
+pane and an attached message's window, from the top: the outbox and draft banners
 (InfoBars), the bulk-mail strip (BulkStripView: what the message is and
 the Unsubscribe button), the remote-image bar (a bar of its own, as in GTK: two
 buttons, reachable by Tab), the pictures bar under it (pictures of the
@@ -30,6 +28,20 @@ message window has none. The "•••" row under the body is collapsed with it
 button, so no empty band stands above the bar. Everything shown
 is server data and set as plain text (Text properties only); the viewer
 gets the sanitiser's output only.
+
+A message window (ReaderMode.Window) is drawn like the compose window (macOS
+MessageWindowController, MessageActionCard, CalloutCard's quiet and outline
+styles; MessageView.Window.cs moves the parts): the eWay-CRM button, the
+star and More Actions go into the window's title bar (TitleCommands), whose
+title is the subject, so the subject is not repeated here; the date stands
+at the end of the From row and the address rows are ruled by hairlines; the
+invitation and the issue card are outlined; the notes about the message (the
+outbox, a bulk message, blocked remote images, pictures on the server) stand
+under the header as quiet rows of the header's column (Notes), a hairline
+under each, their buttons as links; and under the message, in the same
+column, the action card: Archive and Move to Trash at its start, the
+Assistant's menu, Forward, Reply All and the accented Reply (Comment for an
+issue) at its end.
 -->
 <UserControl
     x:Class="Malachi.App.Reader.MessageView"
@@ -47,43 +59,7 @@ gets the sanitiser's output only.
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="ms-appx:///Reader/ChipStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <!-- The star is a flat toggle with the main window's look
-                 (MessageCommandBar.xaml, GTK's flat header button in both):
-                 the filled star in the accent colour says it is on, where
-                 WinUI's checked AppBarToggleButton is an accent block. High
-                 contrast keeps WinUI's own. -->
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Default">
-                    <StaticResource x:Key="AppBarToggleButtonBackgroundChecked" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonForegroundChecked" ResourceKey="AccentTextFillColorPrimaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPointerOver" ResourceKey="AccentTextFillColorPrimaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPressed" ResourceKey="AccentTextFillColorSecondaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonForegroundCheckedDisabled" ResourceKey="TextFillColorDisabledBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBorderBrushChecked" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedPressed" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Light">
-                    <StaticResource x:Key="AppBarToggleButtonBackgroundChecked" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonForegroundChecked" ResourceKey="AccentTextFillColorPrimaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPointerOver" ResourceKey="AccentTextFillColorPrimaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPressed" ResourceKey="AccentTextFillColorSecondaryBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonForegroundCheckedDisabled" ResourceKey="TextFillColorDisabledBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBorderBrushChecked" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedPressed" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="HighContrast" />
-            </ResourceDictionary.ThemeDictionaries>
-            <!-- The header bar's buttons: icon only, 40 px, as dense as GTK's. -->
+            <!-- The title bar's buttons of a message window: icon only, 40 px. -->
             <Style x:Key="CommandRowButtonStyle" TargetType="AppBarButton">
                 <Setter Property="Width" Value="40" />
                 <Setter Property="Height" Value="40" />
@@ -93,6 +69,30 @@ gets the sanitiser's output only.
                 <Setter Property="Width" Value="40" />
                 <Setter Property="Height" Value="40" />
                 <Setter Property="LabelPosition" Value="Collapsed" />
+            </Style>
+            <!-- A button of a note about the message in a message window: a
+                 plain link at the end of the row. -->
+            <Style x:Key="NoteLinkButtonStyle" TargetType="Button" BasedOn="{StaticResource TextBlockButtonStyle}">
+                <Setter Property="Padding" Value="4,2,4,2" />
+            </Style>
+            <!-- An icon of the action card under the message. -->
+            <Style x:Key="CardIconButtonStyle" TargetType="Button" BasedOn="{StaticResource SubtleButtonStyle}">
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <!-- A labelled button of the action card (Forward, Reply All). -->
+            <Style x:Key="CardButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="10,0,12,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <!-- The suggested action of the card (Reply, or Comment). -->
+            <Style x:Key="CardAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="12,0,14,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -111,88 +111,69 @@ gets the sanitiser's output only.
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- window.blp message_page's Adw.HeaderBar (message_window.blp's):
-             the buttons follow the window's commands; none in an attached
-             message's window. -->
-        <Grid
-            x:Name="CommandRow"
+        <!-- The commands of a message window's title bar (message_window.blp's
+             header bar: crm_button, star, the message menu). The window
+             takes the panel into its TitleBar (TakeTitleCommands); the pane
+             and an attached message's window have none. -->
+        <Border
+            x:Name="TitleCommandsHolder"
             Grid.Row="0"
-            MinHeight="48"
-            Padding="6,4"
-            ColumnSpacing="4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" Spacing="2">
-                <AppBarButton
-                    x:Name="ReplyButton"
-                    AutomationProperties.AutomationId="ReplyButton"
-                    Label="{l:T Msgid='Reply'}"
-                    Style="{StaticResource CommandRowButtonStyle}"
-                    ToolTipService.ToolTip="{l:T Msgid='Reply'}">
-                    <AppBarButton.Icon>
-                        <!-- Reply, or Comment on an issue (ShowFlags). -->
-                        <FontIcon x:Name="ReplyGlyph" />
-                    </AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton
-                    x:Name="ReplyAllButton"
-                    AutomationProperties.AutomationId="ReplyAllButton"
-                    Label="{l:T Msgid='Reply All'}"
-                    Style="{StaticResource CommandRowButtonStyle}"
-                    ToolTipService.ToolTip="{l:T Msgid='Reply All'}">
-                    <AppBarButton.Icon>
-                        <FontIcon Glyph="{x:Bind res:Icons.Glyph('mail-reply-all')}" />
-                    </AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton
-                    x:Name="ForwardButton"
-                    AutomationProperties.AutomationId="ForwardButton"
-                    Label="{l:T Msgid='Forward'}"
-                    Style="{StaticResource CommandRowButtonStyle}"
-                    ToolTipService.ToolTip="{l:T Msgid='Forward'}">
-                    <AppBarButton.Icon>
-                        <FontIcon Glyph="{x:Bind res:Icons.Glyph('mail-forward')}" />
-                    </AppBarButton.Icon>
-                </AppBarButton>
-            </StackPanel>
+            Visibility="Collapsed">
             <StackPanel
-                Grid.Column="1"
-                HorizontalAlignment="Right"
+                x:Name="TitleCommands"
+                VerticalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="2">
-                <!-- Two groups, Archive and Trash, then Star, the Assistant
-                     and More Actions: the gap is the trash button's margin
-                     (message_window.blp trash_button margin-end). -->
-                <AppBarButton
-                    x:Name="ArchiveButton"
-                    AutomationProperties.AutomationId="ArchiveButton"
-                    Label="{l:T Msgid='Archive'}"
-                    Style="{StaticResource CommandRowButtonStyle}"
-                    ToolTipService.ToolTip="{l:T Msgid='Archive'}">
-                    <AppBarButton.Icon>
-                        <FontIcon Glyph="{x:Bind res:Icons.Glyph('folder-download')}" />
-                    </AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton
-                    x:Name="TrashButton"
-                    Margin="0,0,12,0"
-                    AutomationProperties.AutomationId="TrashButton"
-                    Style="{StaticResource CommandRowButtonStyle}">
-                    <AppBarButton.Icon>
-                        <FontIcon Glyph="{x:Bind res:Icons.Glyph('user-trash')}" />
-                    </AppBarButton.Icon>
-                </AppBarButton>
+                <StackPanel.Resources>
+                    <ResourceDictionary>
+                        <!-- The star is a flat toggle with the main window's look
+                             (MessageCommandBar.xaml, GTK's flat header button in both;
+                             the dictionaries are the panel's own, so they go with it
+                             into the window's title bar):
+                             the filled star in the accent colour says it is on, where
+                             WinUI's checked AppBarToggleButton is an accent block. High
+                             contrast keeps WinUI's own. -->
+                        <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="Default">
+                                <StaticResource x:Key="AppBarToggleButtonBackgroundChecked" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonForegroundChecked" ResourceKey="AccentTextFillColorPrimaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPointerOver" ResourceKey="AccentTextFillColorPrimaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPressed" ResourceKey="AccentTextFillColorSecondaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonForegroundCheckedDisabled" ResourceKey="TextFillColorDisabledBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBorderBrushChecked" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedPressed" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="Light">
+                                <StaticResource x:Key="AppBarToggleButtonBackgroundChecked" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonForegroundChecked" ResourceKey="AccentTextFillColorPrimaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPointerOver" ResourceKey="AccentTextFillColorPrimaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPressed" ResourceKey="AccentTextFillColorSecondaryBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonForegroundCheckedDisabled" ResourceKey="TextFillColorDisabledBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBorderBrushChecked" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedPressed" ResourceKey="SubtleFillColorTransparentBrush" />
+                                <StaticResource x:Key="AppBarToggleButtonBorderBrushCheckedDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="HighContrast" />
+                        </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>
+                </StackPanel.Resources>
                 <!-- The eWay-CRM button (docs/eway.md §2.6 crm_button), a
-                     group of its own between Archive and Trash and the Star
-                     (a toolbar group): Save to eWay-CRM, Saving, or
+                     group of its own before the Star: Save to eWay-CRM, Saving, or
                      In eWay-CRM with its menu; hidden without an eWay-CRM
                      account or for a message that cannot be saved (its
                      window's CrmController, MessageWindow). -->
                 <crm:CrmToolbarButton
                     x:Name="CrmCommand"
-                    Margin="0,0,12,0"
+                    Margin="0,0,8,0"
                     VerticalAlignment="Center" />
                 <!-- GTK's star ToggleButton: its state, icon (starred or
                      not) and label (Star, Unstar) follow the flags. The
@@ -207,18 +188,6 @@ gets the sanitiser's output only.
                         <FontIcon x:Name="StarGlyph" />
                     </AppBarToggleButton.Icon>
                 </AppBarToggleButton>
-                <!-- message_window.blp assistant_button: the Assistant menu of
-                     a message window, shown while the Assistant is (its
-                     flyout, label and visibility from MessageWindow). -->
-                <AppBarButton
-                    x:Name="AssistantButton"
-                    AutomationProperties.AutomationId="AssistantButton"
-                    Style="{StaticResource CommandRowButtonStyle}"
-                    Visibility="Collapsed">
-                    <AppBarButton.Icon>
-                        <FontIcon Glyph="{x:Bind res:Icons.Glyph('malachi-assistant')}" />
-                    </AppBarButton.Icon>
-                </AppBarButton>
                 <AppBarButton
                     x:Name="MoreButton"
                     AutomationProperties.AutomationId="MessageMenuButton"
@@ -248,7 +217,7 @@ gets the sanitiser's output only.
                     </FlyoutBase.AttachedFlyout>
                 </AppBarButton>
             </StackPanel>
-        </Grid>
+        </Border>
 
         <!-- outbox_banner: the delivery state of a message in the outbox
              (outbox.go), Retry for a failed one; the title may carry the
@@ -530,7 +499,9 @@ gets the sanitiser's output only.
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <ScrollViewer
@@ -570,10 +541,17 @@ gets the sanitiser's output only.
 
                             <!-- message_addresses: From, To, Cc; a line without
                                  addresses is hidden (window/addresses.go). -->
+                            <!-- Five rows: From, To and Cc with a hairline's
+                                 row between them. The hairlines show in a
+                                 message window only (MessageView.Window.cs);
+                                 collapsed, their rows are empty, so the rows
+                                 are 6 apart as before (two gaps of 3). A
+                                 message window adds a third column for the
+                                 date, at the end of the From row. -->
                             <Grid
                                 x:Name="AddressGrid"
                                 ColumnSpacing="12"
-                                RowSpacing="6">
+                                RowSpacing="3">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -582,7 +560,25 @@ gets the sanitiser's output only.
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
+                                <Rectangle
+                                    x:Name="ToRule"
+                                    Grid.Row="1"
+                                    Grid.ColumnSpan="3"
+                                    Height="1"
+                                    Margin="0,5,0,5"
+                                    Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                    Visibility="Collapsed" />
+                                <Rectangle
+                                    x:Name="CcRule"
+                                    Grid.Row="3"
+                                    Grid.ColumnSpan="3"
+                                    Height="1"
+                                    Margin="0,5,0,5"
+                                    Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                    Visibility="Collapsed" />
                                 <TextBlock
                                     x:Name="FromLabel"
                                     MinHeight="24"
@@ -598,7 +594,7 @@ gets the sanitiser's output only.
                                     LineSpacing="4" />
                                 <TextBlock
                                     x:Name="ToLabel"
-                                    Grid.Row="1"
+                                    Grid.Row="2"
                                     MinHeight="24"
                                     VerticalAlignment="Top"
                                     Padding="0,4,0,0"
@@ -607,7 +603,7 @@ gets the sanitiser's output only.
                                     Visibility="Collapsed" />
                                 <local:WrapBox
                                     x:Name="ToChips"
-                                    Grid.Row="1"
+                                    Grid.Row="2"
                                     Grid.Column="1"
                                     AutomationProperties.Name="{l:T Msgid='To'}"
                                     ChildSpacing="4"
@@ -615,7 +611,7 @@ gets the sanitiser's output only.
                                     Visibility="Collapsed" />
                                 <TextBlock
                                     x:Name="CcLabel"
-                                    Grid.Row="2"
+                                    Grid.Row="4"
                                     MinHeight="24"
                                     VerticalAlignment="Top"
                                     Padding="0,4,0,0"
@@ -624,7 +620,7 @@ gets the sanitiser's output only.
                                     Visibility="Collapsed" />
                                 <local:WrapBox
                                     x:Name="CcChips"
-                                    Grid.Row="2"
+                                    Grid.Row="4"
                                     Grid.Column="1"
                                     AutomationProperties.Name="{l:T Msgid='Cc'}"
                                     ChildSpacing="4"
@@ -674,10 +670,51 @@ gets the sanitiser's output only.
                     <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
                 </Border>
 
+                <!-- The notes about the message in a message window (macOS
+                     CalloutCard.useQuietStyle): rows of the page in the
+                     header's column, their text level with From and To, a
+                     hairline under each, their buttons plain links. The
+                     outbox's row is here; MessageView.Window.cs moves the
+                     bulk strip, the remote-image bar and the pictures bar in
+                     under it. Collapsed in the pane and in an attached
+                     message's window, which keep their banners and bars. -->
+                <StackPanel
+                    x:Name="Notes"
+                    Grid.Row="2"
+                    MaxWidth="900"
+                    Padding="24,0,24,0"
+                    HorizontalAlignment="Stretch"
+                    Visibility="Collapsed">
+                    <Border
+                        x:Name="OutboxNote"
+                        Padding="0,9,0,9"
+                        AutomationProperties.AutomationId="OutboxNote"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                        BorderThickness="0,0,0,1"
+                        Visibility="{x:Bind local:ReaderBind.Visible(Reader.OutboxVisible), Mode=OneWay}">
+                        <local:BarPanel LineSpacing="6" Spacing="12">
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="OutboxNoteLabel"
+                                Style="{StaticResource BodyLabelStyle}"
+                                Text="{x:Bind Reader.OutboxTitle, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                            <Button
+                                x:Name="OutboxNoteRetry"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AutomationId="OutboxNoteRetry"
+                                Click="OnRetry"
+                                Content="{x:Bind Reader.OutboxButton, Mode=OneWay}"
+                                Style="{StaticResource NoteLinkButtonStyle}"
+                                Visibility="{x:Bind local:ReaderBind.VisibleIfText(Reader.OutboxButton), Mode=OneWay}" />
+                        </local:BarPanel>
+                    </Border>
+                </StackPanel>
+
                 <!-- body_stack and quoted_row: the body area takes no more
                      room than its body needs while that fits, the "•••"
                      right under it (BodyFitPanel, message_view_fit.go). -->
-                <local:BodyFitPanel x:Name="BodyFitArea" Grid.Row="2">
+                <local:BodyFitPanel x:Name="BodyFitArea" Grid.Row="3">
                     <!-- body_stack: "text", "loading", "html". -->
                     <Grid x:Name="BodyArea">
                         <ScrollViewer
@@ -730,6 +767,122 @@ gets the sanitiser's output only.
                         <local:QuotedTextButton x:Name="QuotedButton" Click="OnQuotedClick" />
                     </Border>
                 </local:BodyFitPanel>
+
+                <!-- The action card under the message of a message window
+                     (macOS MessageActionCard), in the header's column:
+                     Archive and Move to Trash at its start; the Assistant's
+                     menu, Forward, Reply All and Reply, the suggested
+                     action, at its end. The buttons follow the window's
+                     commands; an action the account lacks is not there, and
+                     with neither Archive nor Trash the card hugs its buttons
+                     at the column's end (Core's MessageActionCard). In a
+                     narrow window Forward and Reply All are their icons
+                     alone. Collapsed in the pane and in an attached
+                     message's window. -->
+                <Border
+                    x:Name="ActionCardHost"
+                    Grid.Row="4"
+                    MaxWidth="900"
+                    Padding="24,6,24,14"
+                    HorizontalAlignment="Stretch"
+                    SizeChanged="OnActionCardSizeChanged"
+                    Visibility="Collapsed">
+                    <Border
+                        x:Name="ActionCard"
+                        Padding="8"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.AutomationId="MessageActionCard"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12">
+                        <Grid ColumnSpacing="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button
+                                x:Name="ArchiveButton"
+                                AutomationProperties.AutomationId="ArchiveButton"
+                                AutomationProperties.Name="{l:T Msgid='Archive'}"
+                                Style="{StaticResource CardIconButtonStyle}"
+                                ToolTipService.ToolTip="{l:T Msgid='Archive'}">
+                                <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('folder-download')}" />
+                            </Button>
+                            <!-- Its name and tooltip say what it does
+                                 (Move to Trash, or Cancel Sending; ShowFlags). -->
+                            <Button
+                                x:Name="TrashButton"
+                                Grid.Column="1"
+                                AutomationProperties.AutomationId="TrashButton"
+                                Style="{StaticResource CardIconButtonStyle}">
+                                <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('user-trash')}" />
+                            </Button>
+                            <!-- message_window.blp assistant_button: the
+                                 Assistant menu of a message window, shown
+                                 while the Assistant is (its flyout, name
+                                 and visibility from MessageWindow). -->
+                            <Button
+                                x:Name="AssistantButton"
+                                Grid.Column="3"
+                                Margin="0,0,4,0"
+                                AutomationProperties.AutomationId="AssistantButton"
+                                Style="{StaticResource CardIconButtonStyle}"
+                                Visibility="Collapsed">
+                                <FontIcon
+                                    FontSize="18"
+                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                    Glyph="{x:Bind res:Icons.Glyph('malachi-assistant')}" />
+                            </Button>
+                            <Button
+                                x:Name="ForwardButton"
+                                Grid.Column="4"
+                                AutomationProperties.AutomationId="ForwardButton"
+                                AutomationProperties.Name="{l:T Msgid='Forward'}"
+                                Style="{StaticResource CardButtonStyle}"
+                                ToolTipService.ToolTip="{l:T Msgid='Forward'}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('mail-forward')}" />
+                                    <TextBlock
+                                        x:Name="ForwardLabel"
+                                        VerticalAlignment="Center"
+                                        Text="{l:T Msgid='Forward'}" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                x:Name="ReplyAllButton"
+                                Grid.Column="5"
+                                AutomationProperties.AutomationId="ReplyAllButton"
+                                AutomationProperties.Name="{l:T Msgid='Reply All'}"
+                                Style="{StaticResource CardButtonStyle}"
+                                ToolTipService.ToolTip="{l:T Msgid='Reply All'}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('mail-reply-all')}" />
+                                    <TextBlock
+                                        x:Name="ReplyAllLabel"
+                                        VerticalAlignment="Center"
+                                        Text="{l:T Msgid='Reply All'}" />
+                                </StackPanel>
+                            </Button>
+                            <!-- Reply, or Comment on an issue (ShowFlags). -->
+                            <Button
+                                x:Name="ReplyButton"
+                                Grid.Column="6"
+                                AutomationProperties.AutomationId="ReplyButton"
+                                Style="{StaticResource CardAccentButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon x:Name="ReplyGlyph" FontSize="16" />
+                                    <TextBlock x:Name="ReplyLabel" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+                </Border>
             </Grid>
         </Grid>
     </Grid>

@@ -201,7 +201,7 @@ func (w *Window) showSelectionPage(n int) {
 	w.messageStack.SetVisibleChildName(selectionPageName)
 	w.outboxBanner.SetRevealed(false)
 	w.draftBanner.SetRevealed(false)
-	w.scheduleMarkRead("")
+	w.scheduleMarkRead()
 	w.setMessageActionsSensitive(true)
 }
 

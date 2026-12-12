@@ -565,28 +565,32 @@ func (w *Window) moveListTo(list []api.MessageSummary, target api.FolderID, kind
 	})
 }
 
-// scheduleMarkRead arms the mark-as-read timer for the newly selected
-// message id, cancelling any pending one. An empty id only cancels.
-func (w *Window) scheduleMarkRead(id api.MessageID) {
+// scheduleMarkRead arms the mark-as-read timer for what was newly selected,
+// a message or the unread members of a conversation, cancelling any pending
+// one. Without ids it only cancels; one that is read already, or unknown to
+// the list, is left out, and one message.flag marks the rest.
+func (w *Window) scheduleMarkRead(ids ...api.MessageID) {
 	if w.markReadSource != 0 {
 		glib.SourceRemove(w.markReadSource)
 		w.markReadSource = 0
 	}
-	w.markReadID = id
-	s, _, ok := w.model.message(id)
-	if id == "" || !ok || hasFlag(s.Flags, api.FlagSeen) {
+	var unread []api.MessageID
+	for _, id := range ids {
+		if s, _, ok := w.model.message(id); ok && !hasFlag(s.Flags, api.FlagSeen) {
+			unread = append(unread, id)
+		}
+	}
+	if len(unread) == 0 {
 		return
 	}
 	delay := w.settings.MarkReadDelay()
 	if delay <= 0 {
-		w.markRead(id)
+		w.setSeenIDs(unread, true)
 		return
 	}
 	w.markReadSource = glib.TimeoutSecondsAdd(uint(delay), func() bool {
 		w.markReadSource = 0
-		if w.markReadID == id {
-			w.markRead(id)
-		}
+		w.setSeenIDs(unread, true)
 		return false
 	})
 }

@@ -94,6 +94,7 @@ func main() {
 		assist.AttachBoardTriage(rpc, func() *window.Window { return mainWin })
 		assist.AttachBoardReply(rpc, func() *window.Window { return mainWin })
 		assist.AttachProfile(rpc)
+		assist.AttachEventProposals(rpc)
 		mgr = compose.NewManager(app, rpc, log, prefs)
 		// New Message needs an account that writes mail
 		// (capabilities.CanComposeNew): a Jira account only comments.
@@ -265,7 +266,15 @@ const (
 
 func addActions(app *adw.Application, rpc *client.Client, log *slog.Logger, store func() *settings.Store, assist func() *window.Assistant, show func(), composer func() *compose.Manager, cal func() calendardata.DataSource, openNotified func(api.AccountID, api.MessageID), requestQuit func(), mainWindow func() *window.Window) *gio.SimpleAction {
 	newMessage := gio.NewSimpleAction("compose", nil)
-	newMessage.ConnectActivate(func(*glib.Variant) { composer().Open(compose.Params{}) })
+	newMessage.ConnectActivate(func(*glib.Variant) {
+		// From the account of the folder the main window shows (in the
+		// unified inbox the selected message's); otherwise the first.
+		var p compose.Params
+		if w := mainWindow(); w != nil {
+			p.AccountID = w.NewMessageAccount()
+		}
+		composer().Open(p)
+	})
 	app.AddAction(newMessage)
 	app.SetAccelsForAction("app.compose", []string{"<Control>n"})
 

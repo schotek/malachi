@@ -45,6 +45,19 @@ func IsExecutable(path string) bool {
 	return expected != 0 && f.Machine == expected && (f.Type == elf.ET_EXEC || f.Type == elf.ET_DYN)
 }
 
+// knownCodexPaths are the places Codex's native binary is installed to
+// before PATH is searched: PATH often holds only shell shims (the Arch
+// package's /usr/bin/codex, Omarchy's agent-account dispatcher), which
+// IsExecutable refuses.
+func knownCodexPaths(home string) []string {
+	return []string{
+		filepath.Join(home, ".local", "bin", "codex"),
+		"/usr/lib/chatgpt/resources/codex",
+		// The Arch package openai-codex (/usr/bin/codex execs it).
+		"/usr/lib/openai-codex/bin/codex",
+	}
+}
+
 // Locate treats an explicit selection as authoritative, even if it is invalid.
 func Locate(saved string) string {
 	if saved != "" {
@@ -54,7 +67,7 @@ func Locate(saved string) string {
 		return ""
 	}
 	home, _ := os.UserHomeDir()
-	paths := []string{filepath.Join(home, ".local", "bin", "codex"), "/usr/lib/chatgpt/resources/codex"}
+	paths := knownCodexPaths(home)
 	for _, part := range filepath.SplitList(os.Getenv("PATH")) {
 		if filepath.IsAbs(part) {
 			paths = append(paths, filepath.Join(part, "codex"))

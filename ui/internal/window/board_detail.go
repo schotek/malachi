@@ -85,6 +85,9 @@ func (p *boardPage) renderDetailHeader(d board.Detail) {
 	}
 	comment := p.w.boardCaseComments(d)
 	p.replyButton.SetLabel(jira.ReplyLabel(comment, i18n.Tr))
+	if p.panel != nil {
+		p.panel.renderActions(d.IsDone, comment)
+	}
 }
 
 // wireDetailHeader sets what the detail header's buttons never change:
@@ -294,6 +297,9 @@ func (p *boardPage) renderDetailDue(d board.Detail) {
 		quote.AddCSSClass("caption")
 		quote.AddCSSClass("dim-label")
 		p.dueBox.Append(quote)
+	}
+	if row := p.deadlineDetailRow(d); row != nil {
+		p.dueBox.Append(row)
 	}
 }
 

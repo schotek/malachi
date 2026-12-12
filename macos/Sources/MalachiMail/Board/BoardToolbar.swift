@@ -57,10 +57,10 @@ final class BoardToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
     static let flowItems: [NSToolbarItem.Identifier] = [
         MainToolbar.ID.mode, ID.boardStyle, MainToolbar.ID.contacts, .flexibleSpace, ID.boardAccount, ID.boardTriage,
     ]
-    /// The List's detail section.
-    static let detailItems: [NSToolbarItem.Identifier] = [
-        ID.detailSeparator, ID.boardDone, ID.boardRemind, ID.boardArchive, ID.boardTrash, .flexibleSpace, ID.boardReply,
-    ]
+    /// The List's detail section: only its separator, on the divider. The
+    /// case's actions are in the detail's own bar
+    /// (`BoardDetailViewController`), as in the panel.
+    static let detailItems: [NSToolbarItem.Identifier] = [ID.detailSeparator]
     /// The List: the navigation's section, the list's, the detail's.
     static let listItems: [NSToolbarItem.Identifier] = [
         // The toggle after the separator, as in Mail's and the Calendar's.
@@ -121,6 +121,9 @@ final class BoardToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
                 bar: list ? .boardList : .boardFlow, settings: settings,
                 separators: list ? [.list: .sidebarTrackingSeparator, .detail: ID.detailSeparator] : [:])
             c.features = { [weak self] in self?.features(list: list) ?? Toolbar.Features() }
+            if list {
+                c.excluded = [.boardDone, .boardRemind, .boardArchive, .boardTrash, .boardReply]
+            }
             c.onPaletteEnd = { [weak self] tb in self?.onPaletteEnd?(tb) }
             customizations[id] = c
             c.attach(tb)

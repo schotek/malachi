@@ -64,7 +64,25 @@ enum BoardCaseMenu {
         }
         show.isEnabled = actions.canShowInMail(id)
         menu.addItem(show)
+        addDeadlineItems(to: menu, for: id, actions: actions)
         return menu
+    }
+
+    /// The deadline's items after a separator: Add Deadline to Calendar…
+    /// while it offers that, Show in Calendar once its event exists;
+    /// nothing for a case without a deadline.
+    static func addDeadlineItems(to menu: NSMenu, for id: Board.CaseID, actions: BoardActions) {
+        if actions.canAddToCalendar(id) {
+            menu.addItem(.separator())
+            menu.addItem(BoardMenuAction.item(Board.Text.addDeadlineToCalendar) {
+                actions.addToCalendar(id)
+            })
+        } else if actions.canShowDeadlineEvent(id) {
+            menu.addItem(.separator())
+            menu.addItem(BoardMenuAction.item(Board.Text.showInCalendar) {
+                actions.showDeadlineEvent(id)
+            })
+        }
     }
 
     /// The four states with a checkmark on the case's current one; for the

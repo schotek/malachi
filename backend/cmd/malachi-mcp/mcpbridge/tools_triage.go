@@ -67,10 +67,16 @@ const triageStates = "States: hot = needs the user now (something due today or o
 	"Omit state when unsure: the daemon's rule state (ruleState) then stands, and the user's own state (userState) always wins over yours."
 
 // triageQuoteRules are the verbatim rules the daemon enforces.
-const triageQuoteRules = "Deadlines: only a date or time a message states explicitly; never infer, estimate or invent one. " +
-	"dueQuote is the sentence that states it, copied character for character from the text of dueMessageId as list_triage_queue showed it " +
+const triageQuoteRules = "Deadlines: look in every case for a date the user could put in their calendar: a day or time by which they have to do, answer, send or pay something, " +
+	"or on which something they take part in happens (a meeting, a call, a visit, a delivery, a handover, the end of an offer). " +
+	"Record it when a sentence of a message names it as a date (\"9. 10.\", \"October 9 at 3 pm\") or relatively (\"by Friday\", \"tomorrow morning\", \"by the end of next week\", \"do konce měsíce\"): " +
+	"resolve a relative one against the date of the message that says it (a week ends on its Friday, a month on its last day). " +
+	"Of several take the nearest one that is still ahead and is the user's to keep. " +
+	"Leave the deadline out when no sentence names a day (\"soon\", \"as soon as possible\", \"sometime next month\") or when you would have to guess it; never invent one. " +
+	"dueQuote is the sentence that names it, copied character for character from the text of dueMessageId as list_triage_queue showed it " +
 	"(10 to 300 bytes, at least 10 characters that are not spaces; no ellipsis, no paraphrase, no translation); " +
-	"dueAt is the date it names, resolved against that message's date and within a day before to 400 days after it. " +
+	"dueAt is the date it names or resolves to, a bare date when the sentence gives no time, within a day before to 400 days after that message's date. " +
+	"Set dueStarts when dueAt is the time an event the user attends begins (\"the party is on 22. 12. from 19:00\", a meeting at 10); leave it false for a deadline by which something is due (\"send it by 19:00\"). " +
 	"Commitments: only what the user promised in their own mail messages (mine: true in a case with no issue key; a comment of the user's on an issue is mine: true too but never takes a commitment), quoted verbatim from the user's own words above any quoted history or signature; " +
 	"never from another person's message, and a request someone made of the user is a task, not a commitment."
 
@@ -809,9 +815,10 @@ type annotateCaseIn struct {
 	Summary      string   `json:"summary,omitempty" jsonschema:"one to three sentences, at most 2000 bytes; line breaks are kept"`
 	Why          string   `json:"why,omitempty" jsonschema:"one line, at most 400 bytes: why the case is in its state"`
 	Tasks        []string `json:"tasks,omitempty" jsonschema:"the user's concrete next steps, at most 10 lines of at most 300 bytes each"`
-	DueAt        string   `json:"dueAt,omitempty" jsonschema:"the deadline a message states: RFC 3339 (2026-10-09T15:00:00+02:00) or a date (2026-10-09); needs dueQuote and dueMessageId"`
+	DueAt        string   `json:"dueAt,omitempty" jsonschema:"the deadline or date of an event a sentence of a message names, also relatively (by Friday): RFC 3339 (2026-10-09T15:00:00+02:00) or a date (2026-10-09); needs dueQuote and dueMessageId"`
 	DueQuote     string   `json:"dueQuote,omitempty" jsonschema:"the sentence stating the deadline, copied verbatim from the text of dueMessageId, 10 to 300 bytes"`
 	DueMessageID string   `json:"dueMessageId,omitempty" jsonschema:"messageId of the case's message that states the deadline"`
+	DueStarts    bool     `json:"dueStarts,omitempty" jsonschema:"true when dueAt is the start of an event the user attends (a meeting, a party, an appointment); false (default) when it is a deadline by which something must be done, answered, sent or paid; ignored with a date"`
 	DraftID      string   `json:"draftId,omitempty" jsonschema:"draftId of a reply draft create_draft made in this session for this case"`
 }
 
@@ -841,6 +848,12 @@ func (b *bridge) annotateCase(ctx context.Context, req *mcp.CallToolRequest, in 
 			return toolErrorf("dueAt: %v", err), nil, nil
 		}
 		p.Due = &api.BoardDue{At: at, Quote: in.DueQuote, MessageID: api.MessageID(in.DueMessageID)}
+		if day, ok := dueDay(in.DueAt); ok {
+			p.Due.AllDay, p.Due.Date = true, day
+		} else {
+			// A date has no start time: dueStarts only with a moment.
+			p.Due.Starts = in.DueStarts
+		}
 	default:
 		return toolErrorf("a deadline needs all of dueAt, dueQuote and dueMessageId; without a sentence that states it, leave all three out"), nil, nil
 	}
@@ -880,7 +893,11 @@ func (b *bridge) annotateCase(ctx context.Context, req *mcp.CallToolRequest, in 
 		s.WriteString("; the user's own state wins over yours")
 	}
 	if a := c.Annotation; a != nil && a.Due != nil {
-		fmt.Fprintf(&s, "; deadline %s", formatTime(a.Due.At))
+		what := "deadline"
+		if a.Due.Starts {
+			what = "starts"
+		}
+		fmt.Fprintf(&s, "; %s %s", what, formatTime(a.Due.At))
 	}
 	switch {
 	case res.DraftNotLinked && b.boardDraft():
@@ -1001,6 +1018,17 @@ func parseDueAt(s string) (time.Time, error) {
 		return d.Add(12 * time.Hour), nil
 	}
 	return time.Time{}, errors.New("use RFC 3339 (2026-10-09T15:00:00+02:00) or a date (2026-10-09)")
+}
+
+// dueDay is the day of a deadline given as a bare date (parseDueAt then
+// takes it as noon UTC): the daemon stores it as a deadline of a day, no
+// time.
+func dueDay(s string) (api.Date, bool) {
+	s = strings.TrimSpace(s)
+	if _, err := time.Parse(time.DateOnly, s); err != nil {
+		return "", false
+	}
+	return api.Date(s), true
 }
 
 // clientSource names the assistant for the daemon's `source`: the MCP

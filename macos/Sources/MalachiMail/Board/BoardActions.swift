@@ -26,6 +26,12 @@ final class BoardActions {
     var onReply: (@MainActor (AccountID, Board.ReplyTarget) -> Void)?
     /// Switch to Mail and show the case's conversation.
     var onShowInMail: (@MainActor (Board.Case) -> Void)?
+    /// Opens New Event filled from the case's deadline (the window links
+    /// the event once saved); nil offers no Add to Calendar….
+    var onAddToCalendar: (@MainActor (Board.Case) -> Void)?
+    /// Shows the event in Calendar on the deadline's day (the deadline's
+    /// In Calendar).
+    var onShowEvent: (@MainActor (EventID, Date?) -> Void)?
     /// Asks before Discard deletes the draft; nil asks nothing.
     var confirmDiscard: (@MainActor () async -> Bool)?
     /// Asks before Delete with the case's subject (when Move to Trash
@@ -88,6 +94,21 @@ final class BoardActions {
     func canShowInMail(_ id: Board.CaseID) -> Bool {
         guard let c = boardCase(id) else { return false }
         return samples || ((c.reply != nil || c.latestMessage != nil) && onShowInMail != nil)
+    }
+
+    /// Add to Calendar… for the case's deadline (`Board.deadlineOffered`:
+    /// one that counts, no event of it yet, not done); the samples offer
+    /// it and say it is for later.
+    func canAddToCalendar(_ id: Board.CaseID) -> Bool {
+        guard let c = boardCase(id) else { return false }
+        return Board.deadlineOffered(c, annotated: controller.source.snapshot.annotated)
+            && (samples || onAddToCalendar != nil)
+    }
+
+    /// Show in Calendar for the event made of the case's deadline.
+    func canShowDeadlineEvent(_ id: Board.CaseID) -> Bool {
+        guard let c = boardCase(id) else { return false }
+        return Board.deadlineLinked(c, annotated: controller.source.snapshot.annotated) != nil && onShowEvent != nil
     }
 
     func isSnoozed(_ id: Board.CaseID) -> Bool {
@@ -179,6 +200,25 @@ final class BoardActions {
             return
         }
         onShowInMail(c)
+    }
+
+    /// Add to Calendar…: New Event filled from the case's deadline. Nothing
+    /// is created until that window is saved.
+    func addToCalendar(_ id: Board.CaseID) {
+        guard canAddToCalendar(id), let c = boardCase(id) else { return }
+        guard !samples, let onAddToCalendar else {
+            onToast?(Board.Text.later)
+            return
+        }
+        onAddToCalendar(c)
+    }
+
+    /// Show in Calendar: the event made of the case's deadline.
+    func showDeadlineEvent(_ id: Board.CaseID) {
+        guard let c = boardCase(id),
+              let event = Board.deadlineLinked(c, annotated: controller.source.snapshot.annotated)
+        else { return }
+        onShowEvent?(event, c.annotation?.due)
     }
 
     // MARK: Suggest Reply

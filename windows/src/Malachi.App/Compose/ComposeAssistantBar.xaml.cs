@@ -2,19 +2,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Port of macos/Sources/MalachiMail/Compose/ComposeAssistantBar.swift
-// (onRequest, onCancel, onApply, setProvider, setMode, show, toggle,
-// renderDisclosure, request, cancel, replace); GTK: ui/data/ui/
-// compose_extras.blp (assistant_bar) and ui/internal/assistant
-// compose_write.go (WriteTexts, WriteBarTitle). A compact, collapsible
-// assistant at the bottom of the compose window: generated text is
+// (onRequest, onCancel, onApply, onQuick, quickButton, setProvider, setMode,
+// setHasText, focusInstruction, show, render, pulse, goClicked, tryAgain,
+// request, cancel, replace, ComposeAssistantSkeleton); no GTK counterpart
+// yet. The assistant's row of the compose window's action card: a field for
+// an instruction between the Assistant button and the arrow that sends it,
+// and over them the preview of what the assistant wrote. Generated text is
 // previewed and goes into the editor only by an explicit Replace. The
-// window wires it (ComposeWindow.Write.cs) and renders its
-// ComposeWriteController's state through Show.
+// window wires it (ComposeWindow.Write.cs, ComposeWindow.Rewrite.cs) and
+// renders its ComposeWriteController's state through Show. The rules (what
+// the field asks for, whether an empty one is refused, what a stop, a
+// failure and Try Again do) are Core's ComposeAssistantRow; this view draws
+// that state and reports the clicks.
 //
-// Windows differences: the disclosure's state is the button's help text
-// ("Expanded" / "Collapsed"), as the date groups of the message list say
-// it (macOS sets it as the accessibility value); the mnemonics of Cancel
-// and Discard are stripped, as the rewrite's Discard is.
+// Windows differences: TextBox.TextChanged also comes for the row's own
+// changes of the field, after the setter returned, so typing is what
+// differs from the state's text; the mnemonic of Discard is stripped, as
+// the rewrite's Discard is.
 
 using System;
 using Malachi.App.Resources;
@@ -29,111 +33,173 @@ using WinUIKey = Windows.System.VirtualKey;
 
 namespace Malachi.App.Compose;
 
-/// <summary>The assistant's bar of a compose window (ComposeAssistantBar).</summary>
+/// <summary>The assistant's row of a compose window's action card (ComposeAssistantBar).</summary>
 public sealed partial class ComposeAssistantBar : UserControl
 {
-    // The contents are shown (the disclosure).
-    private bool expanded = true;
+    private readonly ComposeAssistantRow row = new();
 
-    // The finished answer Replace puts into the editor ("" while running or
-    // without one).
-    private string answer = "";
+    // The storyboard of the working state runs.
+    private bool pulsing;
 
-    /// <summary>A bar for a new message, naming Claude, with nothing asked.</summary>
+    /// <summary>A row for a new message, naming Claude, with nothing asked.</summary>
     public ComposeAssistantBar()
     {
         InitializeComponent();
+        var assistant = Assistant.Texts().Assistant;
+        ToolTipService.SetToolTip(QuickButton, assistant);
+        AutomationProperties.SetName(QuickButton, assistant);
         // compose/write.go: assistant.ComposeTexts(tr).Replace.
         var replace = Assistant.ComposeTexts().Replace;
         ReplaceButton.Content = replace;
         AutomationProperties.SetName(ReplaceButton, replace);
-        SetMode(AssistantWriteMode.New);
-        SetProvider(chatGpt: false);
-        RenderDisclosure();
-        Show("", running: false);
+        var retry = Assistant.PanelTexts().TryAgain;
+        RetryButton.Content = retry;
+        AutomationProperties.SetName(RetryButton, retry);
+        var discard = Mnemonic.Strip(L10n.T("_Discard"));
+        DiscardButton.Content = discard;
+        AutomationProperties.SetName(DiscardButton, discard);
+        SetProvider(Assistant.ClaudeBrand);
+        Render();
     }
 
-    /// <summary>Write, or Enter in the field, with the instruction typed there (onRequest).</summary>
+    /// <summary>The arrow, Enter in the field or Try Again, with the instruction to send (onRequest).</summary>
     public event EventHandler<string>? WriteRequested;
 
-    /// <summary>Cancel or Discard (onCancel); the bar has cleared itself.</summary>
+    /// <summary>Stop or Discard (onCancel); the row has cleared itself.</summary>
     public event EventHandler? CancelRequested;
 
-    /// <summary>Replace with the finished answer (onApply); the bar has cleared itself.</summary>
+    /// <summary>Replace with the finished answer (onApply); the row has cleared itself.</summary>
     public event EventHandler<string>? ApplyRequested;
 
-    /// <summary>setProvider: names the provider in effect after "Assistant".</summary>
-    public void SetProvider(bool chatGpt) => SetProvider(chatGpt ? Assistant.ChatGptBrand : Assistant.ClaudeBrand);
+    /// <summary>The Assistant button at the start of the row (onQuick).</summary>
+    public event EventHandler? QuickRequested;
+
+    /// <summary>The Assistant button (the rewrite's flyout points at it).</summary>
+    public FrameworkElement QuickAnchor => QuickButton;
+
+    /// <summary>Whether the assistant works for the row.</summary>
+    public bool IsRunning => row.Running;
 
     /// <summary>
-    /// setProvider(brand:): names <paramref name="brand"/> after "Assistant",
-    /// a brand or the name of an AI provider account (GTK WriteBarTitleFor).
+    /// setProvider(brand:): names the provider in effect beside the field,
+    /// a brand or the name of an AI provider account; its tooltip is the
+    /// title the bar used to carry (WriteBarTitleFor).
     /// </summary>
     public void SetProvider(string brand)
     {
-        var title = Assistant.WriteBarTitleFor(brand);
-        TitleText.Text = title;
-        AutomationProperties.SetName(Disclosure, title);
+        ArgumentNullException.ThrowIfNull(brand);
+        Brand.Text = brand;
+        ToolTipService.SetToolTip(Brand, Assistant.WriteBarTitleFor(brand));
     }
 
-    /// <summary>setMode: the button and the field's placeholder for a window of <paramref name="mode"/>.</summary>
+    /// <summary>setMode: the kind of window the row writes for.</summary>
     public void SetMode(AssistantWriteMode mode)
     {
-        var texts = Assistant.WriteTexts(mode);
-        WriteButton.Content = texts.Write;
-        AutomationProperties.SetName(WriteButton, texts.Write);
-        Instruction.PlaceholderText = texts.Instruction;
-        AutomationProperties.SetName(Instruction, texts.Instruction);
+        row.Mode = mode;
+        Render();
     }
+
+    /// <summary>setHasText: whether the message has text of the user's own; the field then asks how to change it.</summary>
+    public void SetHasText(bool on)
+    {
+        if (row.SetHasText(on))
+        {
+            Render();
+        }
+    }
+
+    /// <summary>focusInstruction: the keyboard to the field.</summary>
+    public void FocusInstruction() => Instruction.Focus(FocusState.Programmatic);
 
     /// <summary>
     /// show: the answer so far (<paramref name="running"/>) or the finished
-    /// one in the preview, <paramref name="failure"/> in the error line;
-    /// Cancel while running, Discard and Replace once there is an answer;
-    /// the field and Write wait while running.
+    /// one in the preview, <paramref name="failure"/> in the line under the
+    /// field. While running the field says that the assistant is writing
+    /// and the arrow is Stop; the buttons come with the finished text; a
+    /// run that ended without one puts the instruction back.
     /// </summary>
     public void Show(string text, bool running, string failure = "")
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(failure);
-        answer = running ? "" : text;
-        if (Preview.Text != text)
+        row.Show(text, running, failure);
+        Render();
+    }
+
+    // render: the state as the row shows it.
+    private void Render()
+    {
+        if (!string.Equals(Instruction.Text, row.Instruction, StringComparison.Ordinal))
         {
-            Preview.Text = text;
+            Instruction.Text = row.Instruction;
         }
-        Preview.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ErrorText.Text = failure;
-        ErrorText.Visibility = failure.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ResultButtons.Visibility = !running && text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        ReplaceButton.IsEnabled = !running && text.Length > 0;
-        var dismiss = running ? Mnemonic.Strip(L10n.T("_Cancel")) : Mnemonic.Strip(L10n.T("_Discard"));
-        DiscardButton.Content = dismiss;
-        AutomationProperties.SetName(DiscardButton, dismiss);
-        Instruction.IsEnabled = !running;
-        WriteButton.IsEnabled = !running;
-        Spinner.IsActive = running;
-        Spinner.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        var placeholder = row.Placeholder;
+        Instruction.PlaceholderText = placeholder;
+        AutomationProperties.SetName(Instruction, placeholder);
+        Instruction.IsEnabled = row.InstructionEnabled;
+        ToolTipService.SetToolTip(Instruction, row.InstructionToolTip);
+
+        var go = row.GoLabel;
+        ToolTipService.SetToolTip(GoButton, go);
+        AutomationProperties.SetName(GoButton, go);
+        GoGlyph.Glyph = Icons.Glyph(row.GoStops ? "media-playback-stop" : "go-up");
+        var style = (Style)Resources[row.GoDimmed ? "GoPlainStyle" : "GoAccentStyle"];
+        if (!ReferenceEquals(GoButton.Style, style))
+        {
+            GoButton.Style = style;
+        }
+
+        PreviewArea.Visibility = row.PreviewOpen ? Visibility.Visible : Visibility.Collapsed;
+        Skeleton.Visibility = row.PreviewWaiting ? Visibility.Visible : Visibility.Collapsed;
+        if (!string.Equals(Preview.Text, row.Preview, StringComparison.Ordinal))
+        {
+            Preview.Text = row.Preview;
+            if (row.Running && row.Preview.Length > 0)
+            {
+                // The text as it comes: its end stays in view.
+                Preview.Select(row.Preview.Length, 0);
+            }
+        }
+        Preview.Visibility = row.PreviewOpen && !row.PreviewWaiting ? Visibility.Visible : Visibility.Collapsed;
+        ResultButtons.Visibility = row.ResultShown ? Visibility.Visible : Visibility.Collapsed;
+        ErrorText.Text = row.Hint;
+        ErrorText.Visibility = row.Hint.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SetPulse(row.Running);
     }
 
-    // renderDisclosure: the contents shown or not, the chevron, the state.
-    private void RenderDisclosure()
+    // pulse: the Assistant button's glyph and the placeholder's lines
+    // breathe while the assistant works.
+    private void SetPulse(bool on)
     {
-        Contents.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
-        DisclosureIcon.Glyph = Icons.Glyph(expanded ? "pan-down-symbolic" : "pan-end-symbolic");
-        AutomationProperties.SetHelpText(Disclosure, expanded ? L10n.T("Expanded") : L10n.T("Collapsed"));
+        if (on == pulsing)
+        {
+            return;
+        }
+        pulsing = on;
+        if (on)
+        {
+            Pulse.Begin();
+        }
+        else
+        {
+            Pulse.Stop();
+        }
     }
 
-    // toggle
-    private void OnDisclosureClick(object sender, RoutedEventArgs e)
+    // Typing in the field (not the row's own change of it).
+    private void OnInstructionTextChanged(object sender, TextChangedEventArgs e)
     {
-        expanded = !expanded;
-        RenderDisclosure();
+        if (string.Equals(Instruction.Text, row.Instruction, StringComparison.Ordinal))
+        {
+            return;
+        }
+        row.InstructionChanged(Instruction.Text);
+        Render();
     }
 
-    // request: Write, while it is enabled.
-    private void OnWriteClick(object sender, RoutedEventArgs e) => Request();
-
-    // The field's Enter is Write (the macOS field's action).
+    // The field's Enter sends the instruction (the macOS field's action).
+    // Read on its way down, as the link entry of the formatting bar reads
+    // it: the TextBox takes Enter before its KeyDown is raised.
     private void OnInstructionKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key != WinUIKey.Enter)
@@ -144,30 +210,66 @@ public sealed partial class ComposeAssistantBar : UserControl
         Request();
     }
 
-    private void Request()
+    // goClicked: the arrow, or Stop while the assistant works.
+    private void OnGoClick(object sender, RoutedEventArgs e)
     {
-        if (WriteButton.IsEnabled)
+        if (row.GoStops)
         {
-            WriteRequested?.Invoke(this, Instruction.Text);
+            Cancel();
+        }
+        else
+        {
+            Request();
         }
     }
 
-    // cancel: Cancel or Discard.
-    private void OnDiscardClick(object sender, RoutedEventArgs e)
+    // request: an instruction that is needed and missing is said under the
+    // field, and the field takes the keyboard.
+    private void Request()
+    {
+        if (row.Running)
+        {
+            return;
+        }
+        var instruction = row.Request();
+        Render();
+        if (instruction is null)
+        {
+            FocusInstruction();
+            return;
+        }
+        WriteRequested?.Invoke(this, instruction);
+    }
+
+    // tryAgain: the same instruction once more.
+    private void OnRetryClick(object sender, RoutedEventArgs e)
+    {
+        if (row.Retry() is { } instruction)
+        {
+            WriteRequested?.Invoke(this, instruction);
+        }
+    }
+
+    private void OnQuickClick(object sender, RoutedEventArgs e) => QuickRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnDiscardClick(object sender, RoutedEventArgs e) => Cancel();
+
+    // cancel: Stop or Discard.
+    private void Cancel()
     {
         CancelRequested?.Invoke(this, EventArgs.Empty);
-        Show("", running: false);
+        row.Dismiss();
+        Render();
     }
 
     // replace: the finished answer to the editor.
     private void OnReplaceClick(object sender, RoutedEventArgs e)
     {
-        if (answer.Length == 0)
+        if (row.Replace() is not { } answer)
         {
             return;
         }
-        var text = answer;
-        ApplyRequested?.Invoke(this, text);
-        Show("", running: false);
+        Render();
+        ApplyRequested?.Invoke(this, answer);
     }
 }

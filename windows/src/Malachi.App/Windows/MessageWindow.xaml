@@ -6,10 +6,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Port of macos/Sources/MalachiMail/Windows/MessageWindowController.swift;
 GTK: ui/data/ui/message_window.blp (ui/internal/window/message_window.go).
 One message in its own window, opened by a double click or Enter on a row
-of the list: the title bar with the subject (window_title), and the
-message view in its window mode with its command row (the header bar's
-buttons of message_window.blp), the outbox banner, the remote-image bar,
-the headers and the body, under the window's own toast overlay.
+of the list, drawn like the compose window (macOS MessageWindowController):
+the title bar with the subject (window_title; shortened at its end, and the
+window's "MessageSubject" for UI Automation, since the content does not
+repeat it) and, at its end, the eWay-CRM button, the star and More Actions
+(the message view's TitleCommands, which the window takes); and the message
+view in its window mode: the ruled headers with the date at the end of the
+From row, the notes about the message as quiet rows under them, the body,
+and the action card under it (Archive, Move to Trash, the Assistant, Forward,
+Reply All, Reply), under the window's own toast overlay.
 -->
 <Window
     x:Class="Malachi.App.MessageWindows.MessageWindow"
@@ -29,19 +34,50 @@ the headers and the body, under the window's own toast overlay.
             Grid.RowSpan="2"
             Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
             Visibility="Collapsed" />
-        <!-- The message view's layer, under the title bar too (the view
-             draws none in a window of its own). -->
+        <!-- The page's sheet, under the title bar too (the view draws none
+             in a window of its own): the bar, the headers, the body and the
+             action card are one surface, as the compose window's. -->
         <Border
             x:Name="LayerBackground"
             Grid.RowSpan="2"
-            Background="{ThemeResource LayerFillColorDefaultBrush}" />
+            Background="{ThemeResource PageSheetBrush}" />
         <TitleBar
             x:Name="WindowTitleBar"
             IsBackButtonVisible="False"
             IsPaneToggleButtonVisible="False">
+            <TitleBar.Resources>
+                <!-- The title fills the middle from where the TitleBar's own
+                     title would start, and is shortened at its end (as the
+                     compose window's, ComposeWindow.xaml). -->
+                <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
+                <!-- More Actions stands right at the caption buttons: the
+                     title is the place to drag the window by. -->
+                <x:Double x:Key="TitleBarMinDragRegionWidth">0</x:Double>
+            </TitleBar.Resources>
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/Malachi.ico" />
             </TitleBar.IconSource>
+            <!-- window_title: the subject in the bar's middle column, which
+                 shrinks, rather than TitleBar.Title, whose column never
+                 shortens and pushes the end buttons under the window's own.
+                 Plain text from the message. -->
+            <TitleBar.Content>
+                <TextBlock
+                    x:Name="TitleText"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="MessageSubject"
+                    Foreground="{ThemeResource TitleBarForegroundBrush}"
+                    FontSize="14"
+                    MaxLines="1"
+                    Style="{StaticResource Title2LabelStyle}"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="NoWrap" />
+            </TitleBar.Content>
+            <!-- [end] the eWay-CRM button, the star and More Actions: the
+                 message view's own panel (MessageView.TakeTitleCommands). -->
+            <TitleBar.RightHeader>
+                <Border x:Name="TitleCommandsSlot" VerticalAlignment="Center" />
+            </TitleBar.RightHeader>
         </TitleBar>
         <Grid Grid.Row="1">
             <ContentControl

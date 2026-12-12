@@ -91,7 +91,19 @@ final class RemoteBarView: NSView {
         spinner.setContentHuggingPriority(.required, for: .horizontal)
         stack.alignment = .centerY
         stack.spacing = CalloutCard.spacing
-        CalloutCard.install(stack, in: self)
+        card = CalloutCard.install(stack, in: self)
+    }
+
+    private var card: CalloutCard?
+
+    /// The message window's look (`CalloutCard.useQuietStyle`); the
+    /// buttons are plain links at the end of the row.
+    func useQuietStyle() {
+        card?.useQuietStyle()
+        for b in [loadButton, trustButton] {
+            b.isBordered = false
+            b.contentTintColor = .controlAccentColor
+        }
     }
 
     @available(*, unavailable)

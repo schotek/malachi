@@ -731,6 +731,16 @@ public sealed record MessageBodyResult
     /// <summary><see cref="QuotedFolded"/> as Go reads it: absent is false.</summary>
     [JsonIgnore]
     public bool IsQuotedFolded => QuotedFolded == true;
+
+    /// <summary>
+    /// Asked with <see cref="MessageBodyParams.TrimQuoted"/> and
+    /// <see cref="MessageBodyParams.FoldQuoted"/>: the quoted history cut off
+    /// a body shown as text, plain text like <see cref="Text"/>, for the view
+    /// to show under it in place. Absent when nothing was cut and for a body
+    /// whose <see cref="Html"/> shows.
+    /// </summary>
+    [JsonPropertyName("quotedText")]
+    public string? QuotedText { get; init; }
 }
 
 /// <summary>

@@ -1,0 +1,473 @@
+# Ukrainian translation of the Omarchy client of Malachi Mail.
+# Copyright (C) 2026 Vladislav Janeček
+# This file is distributed under the same license as the malachi package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: malachi-omarchy\n"
+"Report-Msgid-Bugs-To: https://github.com/schotek/malachi/issues\n"
+"POT-Creation-Date: 2026-12-07 12:00+0100\n"
+"PO-Revision-Date: 2026-12-07 12:00+0100\n"
+"Last-Translator: Vladislav Janeček\n"
+"Language-Team: Ukrainian\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:23
+msgid "Select more"
+msgstr "Розширити виділення"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:24
+msgid "Select or not"
+msgstr "Виділити або зняти виділення"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:25
+msgid "Select all"
+msgstr "Виділити все"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:26 omarchy/src/app/keytable.cpp:191
+msgid "A page down, a page up"
+msgstr "На сторінку вниз, на сторінку вгору"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. Enter goes on, Esc goes back.
+#: omarchy/src/app/keytable.cpp:27
+msgid "Go on, go back"
+msgstr "Далі, назад"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. "Enter" is the name of the key.
+#: omarchy/src/app/keytable.cpp:33 omarchy/src/app/keytable.cpp:200
+msgid "Do what the question asks; Enter cancels it"
+msgstr "Підтвердити запитання; Enter його скасовує"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:46
+msgid "Edit the draft"
+msgstr "Редагувати чернетку"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. Outbox is the folder.
+#: omarchy/src/app/keytable.cpp:47
+msgid "Send again (Outbox)"
+msgstr "Надіслати знову (Вихідні)"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:60
+msgid "Fold or unfold every card"
+msgstr "Згорнути або розгорнути всі картки"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:61
+msgid "The conversation as a chat or as cards"
+msgstr "Розмова як чат або як картки"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:62
+msgid "Open an attachment"
+msgstr "Відкрити вкладення"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:68
+msgid "Write a quick reply"
+msgstr "Написати швидку відповідь"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. Reply and Reply All are the names of the two actions.
+#: omarchy/src/app/keytable.cpp:70
+msgid "Reply or Reply All"
+msgstr "Відповісти або Відповісти всім"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:78
+msgid "Folder menu"
+msgstr "Меню папки"
+
+#. TRANSLATORS: The sheet of keyboard shortcuts (opened with ?), its heading and the hint that opens it.
+#: omarchy/src/app/Main.qml:715 omarchy/src/app/Main.qml:724
+#: omarchy/src/app/keytable.cpp:83 omarchy/src/app/keytable.cpp:119
+#: omarchy/src/app/keytable.cpp:154 omarchy/src/app/keytable.cpp:172
+#: omarchy/src/app/keytable.cpp:192 omarchy/src/app/qml/ComposeWindow.qml:707
+#: omarchy/src/app/qml/HelpSheet.qml:77
+#: omarchy/src/app/qml/PreferencesWindow.qml:346
+#: omarchy/src/app/qml/WizardWindow.qml:566
+msgid "Shortcuts"
+msgstr "Клавіатурні скорочення"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. The banner is the bar that says an account needs attention ("Sign in again").
+#: omarchy/src/app/keytable.cpp:89
+msgid "The banner's action"
+msgstr "Дія банера"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:92
+msgid "Accounts and their state"
+msgstr "Облікові записи та їхній стан"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:101
+msgid "Remove an attachment"
+msgstr "Вилучити вкладення"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. A comment on a service-desk issue.
+#: omarchy/src/app/keytable.cpp:106
+msgid "A reply to the customer or an internal note"
+msgstr "Відповідь клієнтові або внутрішня примітка"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:107
+msgid "Choose who it is from"
+msgstr "Вибрати відправника"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. The keyboard moves to the recipients' fields.
+#: omarchy/src/app/keytable.cpp:108
+msgid "To the recipients"
+msgstr "Перейти до одержувачів"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. The keyboard moves to the text of the message.
+#: omarchy/src/app/keytable.cpp:109
+msgid "To the text"
+msgstr "Перейти до тексту"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:111
+msgid "Show or hide the quoted message"
+msgstr "Показати або сховати цитоване повідомлення"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/composemanager.cpp:279
+msgid "Include the quoted message or not"
+msgstr "Додати цитоване повідомлення чи ні"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. Discard is the name of the action.
+#: omarchy/src/app/keytable.cpp:113
+msgid "Discard, when closing asks"
+msgstr "Відкинути, коли закриття запитує"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. "Enter" is the name of the key.
+#: omarchy/src/app/keytable.cpp:118
+msgid "Discard, with its question open; Enter cancels it"
+msgstr "Відкинути, коли відкрито запитання; Enter його скасовує"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:122
+msgid "In a menu or a question"
+msgstr "У меню або запитанні"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. The names of the buttons of the account assistant.
+#: omarchy/src/app/keytable.cpp:136
+msgid "Next, Test Connection, Add"
+msgstr "Далі, Перевірити з'єднання, Додати"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:137
+msgid "Back, or close"
+msgstr "Назад або закрити"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. Online Accounts is the page of GNOME Settings.
+#: omarchy/src/app/keytable.cpp:138
+msgid "Open the browser or Online Accounts"
+msgstr "Відкрити браузер або Облікові записи в мережі"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:140
+msgid "The other way: the browser, an app password"
+msgstr "Інший спосіб: браузер, пароль застосунку"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. An account of the desktop's Online Accounts.
+#: omarchy/src/app/keytable.cpp:141
+msgid "An account of this computer"
+msgstr "Обліковий запис цього комп'ютера"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:143
+msgid "What else to sync from the account"
+msgstr "Що ще синхронізувати з облікового запису"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:144
+msgid "Edit the servers, or sign in again"
+msgstr "Редагувати сервери або увійти знову"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:145
+msgid "Add the account anyway"
+msgstr "Однаково додати обліковий запис"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:146
+msgid "Trust the refused certificate"
+msgstr "Довіряти відхиленому сертифікату"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:151
+msgid "Trust the certificate, with its question open"
+msgstr "Довіряти сертифікату, коли відкрито запитання"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:153
+msgid "Forget a pinned certificate"
+msgstr "Забути закріплений сертифікат"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:156 omarchy/src/app/keytable.cpp:198
+msgid "In a menu"
+msgstr "У меню"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. A page of Preferences.
+#: omarchy/src/app/keytable.cpp:160
+msgid "Another page"
+msgstr "Інша сторінка"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. Moving between the rows of Preferences.
+#: omarchy/src/app/keytable.cpp:161
+msgid "Rows"
+msgstr "Рядки"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:162
+msgid "Change a choice or a number"
+msgstr "Змінити вибір або число"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:163
+msgid "Switch on or off"
+msgstr "Увімкнути або вимкнути"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:164
+msgid "Switch, or edit the account"
+msgstr "Перемкнути або редагувати обліковий запис"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:165
+msgid "Pause or resume the account"
+msgstr "Призупинити або відновити обліковий запис"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. Up or down in the list of accounts, or of mail rules (the order they run in).
+#: omarchy/src/app/keytable.cpp:166
+msgid "Move the account or the rule"
+msgstr "Перемістити обліковий запис або правило"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:167
+msgid "Remove the account or the sender"
+msgstr "Вилучити обліковий запис або відправника"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:170
+msgid "Edit the suggested note"
+msgstr "Редагувати запропоновану нотатку"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. "Enter" is the name of the key.
+#: omarchy/src/app/keytable.cpp:171
+msgid "Remove the account, with its question open; Enter cancels it"
+msgstr "Вилучити обліковий запис, коли відкрито запитання; Enter його скасовує"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does. The check box of the question of removing an account.
+#: omarchy/src/app/keytable.cpp:175
+msgid "Also delete the mail on this computer"
+msgstr "Також видалити пошту на цьому комп'ютері"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?): what the key does.
+#: omarchy/src/app/keytable.cpp:196
+msgid "Cancel the question"
+msgstr "Скасувати запитання"
+
+#. TRANSLATORS: Moving around the window: the keys of moving between rows and folders (a section of the shortcuts), and the tooltip of the icon of j k in a picker.
+#: omarchy/src/app/mailapp.cpp:1190 omarchy/src/app/qml/Picker.qml:240
+msgid "Move"
+msgstr "Навігація"
+
+#. TRANSLATORS: A section of the sheet of keyboard shortcuts: the bar under a message for a short reply.
+#: omarchy/src/app/mailapp.cpp:1197
+msgid "Quick reply"
+msgstr "Швидка відповідь"
+
+#. TRANSLATORS: Preferences: moves the selected account up or down in the list.
+#: omarchy/src/app/qml/PreferencesWindow.qml:321
+msgctxt "account"
+msgid "Move"
+msgstr "Перемістити"
+
+#. TRANSLATORS: Preferences → Rules: moves the selected mail rule up or down in the order the rules run in.
+#: omarchy/src/app/qml/PreferencesWindow.qml
+msgctxt "rule"
+msgid "Move"
+msgstr "Перемістити"
+
+#. TRANSLATORS: Preferences: the hint of the key that switches the selected row.
+#: omarchy/src/app/qml/PreferencesWindow.qml:287
+msgid "On or off"
+msgstr "Увімкнути/вимкнути"
+
+#. TRANSLATORS: The hint of the arrow keys that change a choice.
+#: omarchy/src/app/qml/ActionStyleQuestion.qml:267
+#: omarchy/src/app/qml/PreferencesWindow.qml:295
+msgid "Change"
+msgstr "Змінити"
+
+#. TRANSLATORS: Preferences → Calendar: the hint of the arrow keys that move between the working days.
+#: omarchy/src/app/qml/PreferencesWindow.qml:395
+msgid "Another day"
+msgstr "Інший день"
+
+#. TRANSLATORS: Preferences: the hint of the key that pauses or resumes an account.
+#: omarchy/src/app/qml/PreferencesWindow.qml:313
+msgid "Pause or resume"
+msgstr "Призупинити або відновити"
+
+#. TRANSLATORS: Preferences: the hint of the keys that turn to another page.
+#: omarchy/src/app/qml/PreferencesWindow.qml:339
+msgid "Pages"
+msgstr "Сторінки"
+
+#. TRANSLATORS: The button of an assistant that goes to the previous step.
+#: omarchy/src/app/qml/ChoiceField.qml:57
+#: omarchy/src/app/qml/JiraWizardWindow.qml:416
+#: omarchy/src/app/qml/WizardWindow.qml:739
+msgid "Back"
+msgstr "Назад"
+
+#. TRANSLATORS: The hint of the Tab key in a form.
+#: omarchy/src/app/qml/JiraAccountWindow.qml:508
+#: omarchy/src/app/qml/JiraWizardWindow.qml:405
+msgid "Next field"
+msgstr "Наступне поле"
+
+#. TRANSLATORS: A picker (a short list to choose from): the button that takes the highlighted row.
+#: omarchy/src/app/qml/Picker.qml:250
+msgid "Pick"
+msgstr "Вибрати"
+
+#. TRANSLATORS: The heading of the question the app asks at its first start.
+#: omarchy/src/app/qml/ActionStyleQuestion.qml:141
+msgid "Show actions as icons or as text?"
+msgstr "Показувати дії значками чи текстом?"
+
+#. TRANSLATORS: The sentence under the question of the first start. "?" is the key that opens the shortcuts; Preferences and General are the window and its page.
+#: omarchy/src/app/qml/ActionStyleQuestion.qml:150
+msgid "Either way every action keeps its key, and the shortcuts are under ?. You can change this at any time in Preferences → General."
+msgstr "У будь-якому разі кожна дія зберігає свою клавішу, а клавіатурні скорочення — під ?. Змінити це можна будь-коли в розділі Налаштування → Загальні."
+
+#: omarchy/src/app/messagewindows.cpp:406
+msgid "The message window could not be opened"
+msgstr "Не вдалося відкрити вікно повідомлення"
+
+#: omarchy/src/app/composemanager.cpp:89 omarchy/src/app/composemanager.cpp:456
+msgid "The compose window could not be opened"
+msgstr "Не вдалося відкрити вікно створення листа"
+
+#. TRANSLATORS: Closing the window waits until the quick reply has left.
+#: omarchy/src/app/mailapp.cpp:1367
+msgid "Waiting for the reply to be sent…"
+msgstr "Очікування надсилання відповіді…"
+
+#: omarchy/src/app/mailapp.cpp:552
+msgid "This kind of account is edited in another client for now"
+msgstr "Поки що такий обліковий запис редагується в іншому клієнті"
+
+#. TRANSLATORS: The status line. MALACHI_SOCKET is the name of an environment variable.
+#: omarchy/src/app/mailapp.cpp:760
+msgid "Backend unavailable: the socket path is too long (set MALACHI_SOCKET to a shorter path)"
+msgstr "Бекенд недоступний: шлях до сокета задовгий (задайте в MALACHI_SOCKET коротший шлях)"
+
+#: omarchy/src/app/qml/WizardWindow.qml:273
+msgid "GNOME Settings is not installed on this computer: Online Accounts cannot be opened from here."
+msgstr "Налаштування GNOME не встановлено на цьому комп'ютері: Облікові записи в мережі не можна відкрити звідси."
+
+#: omarchy/src/app/qml/ComposeWindow.qml:491
+msgid "The editor is not available"
+msgstr "Редактор недоступний"
+
+#: omarchy/src/core/composesession.cpp:808
+msgid "Only pictures can be inserted (PNG, JPEG, GIF, WebP)"
+msgstr "Можна вставляти лише зображення (PNG, JPEG, GIF, WebP)"
+
+#. TRANSLATORS: Preferences, Security: the group that lists the senders whose images load.
+#: omarchy/src/core/preferencesmodel.cpp:520
+msgid "Known Senders"
+msgstr "Відомі відправники"
+
+#. TRANSLATORS: Load Remote Images is the preference above, From Known Senders one of its choices: use their translations.
+#: omarchy/src/core/preferencesmodel.cpp:522
+msgid "Images in mail from these senders load when Load Remote Images is From Known Senders."
+msgstr "Зображення в листах від цих відправників завантажуються, коли «Завантажувати віддалені зображення» має значення «Від відомих відправників»."
+
+#. TRANSLATORS: Why a sender is known.
+#: omarchy/src/core/preferencesmodel.cpp:542
+msgid "You wrote to this address"
+msgstr "Ви писали на цю адресу"
+
+#. TRANSLATORS: Why a sender is known.
+#: omarchy/src/core/preferencesmodel.cpp:544
+msgid "Added by you"
+msgstr "Додано вами"
+
+#: omarchy/src/core/preferencesmodel.cpp:550
+msgid "No known senders yet"
+msgstr "Відомих відправників поки немає"
+
+#. TRANSLATORS: What failed, the start of an error ("Loading the message").
+#: omarchy/src/core/daemonprefs.cpp:348
+msgid "Loading the known senders"
+msgstr "Завантаження відомих відправників"
+
+#. TRANSLATORS: What failed, the start of an error ("Removing the star").
+#: omarchy/src/core/daemonprefs.cpp:374
+msgid "Removing the sender"
+msgstr "Вилучення відправника"
+
+#: omarchy/src/core/preferencesmodel.cpp
+msgid "Use System Font for All Messages"
+msgstr "Системний шрифт для всіх листів"
+
+#: omarchy/src/core/preferencesmodel.cpp
+msgid "Show every message in Omarchy's font, whatever fonts it asks for"
+msgstr "Показувати кожен лист шрифтом Omarchy, незалежно від того, які шрифти він задає"
+
+#. TRANSLATORS: the account assistant's button after the server refused the sign-in.
+#: omarchy/src/core/accountwizard.h
+msgid "Change _Password"
+msgstr "Змінити _пароль"
+
+#. TRANSLATORS: the account assistant's results after the server refused the sign-in, under "The server rejected the user name or password".
+#: omarchy/src/core/accountwizard.cpp
+msgid "Change the password, or the user name under Edit Servers."
+msgstr "Змініть пароль або ім’я користувача в «Редагувати сервери»."
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts of the compose window: the keyboard goes to the field of the assistant's row, where the user types what the assistant should write.
+#: omarchy/src/app/keytable.cpp
+msgid "To the assistant's field"
+msgstr "До поля асистента"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts of the compose window: Alt+1 to Alt+4 run one of the assistant's ready-made rewrites (More Polite, Shorter, Fix Mistakes, Translate to English).
+#: omarchy/src/app/keytable.cpp
+msgid "A ready-made rewrite"
+msgstr "Готове переписування"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts of the Contacts window: J and K move between the address books of its sidebar.
+#: omarchy/src/app/keytable.cpp
+msgid "Address books"
+msgstr "Адресні книги"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts of the Contacts window, and the hint of its key: the contact's rows as a menu; an email address is written to, a phone number copied, a website opened.
+#: omarchy/src/app/keytable.cpp
+#: omarchy/src/app/qml/ContactsWindow.qml
+msgid "Write to, copy or open a row"
+msgstr "Написати на рядок, скопіювати чи відкрити його"
+
+#. TRANSLATORS: A line of the sheet of keyboard shortcuts (?), and the title of its picker: the addresses of the message's header (From, To, Cc), one of which is picked for its menu (Copy Address, New Message, Show Contact or Add to Contacts…).
+#: omarchy/src/app/keytable.cpp
+#: omarchy/src/app/Main.qml
+#: omarchy/src/app/qml/MessageWindow.qml
+msgid "Addresses of the message"
+msgstr "Адреси повідомлення"
+
+#. TRANSLATORS: A toast after Print (Ctrl+P, Print… of a message's menu): the print dialog, the PDF of the document or the printing itself failed.
+#: omarchy/src/app/printbridge.cpp
+msgid "The document could not be printed."
+msgstr "Не вдалося надрукувати документ."

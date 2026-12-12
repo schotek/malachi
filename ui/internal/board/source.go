@@ -132,6 +132,10 @@ type DataSource interface {
 	// Unflag removes the star from the messages that keep the case hot
 	// (Detail.CanUnstar); the rules then decide where the case goes.
 	Unflag(id CaseID)
+	// LinkEvent records that the user made calendar event event of the
+	// case's deadline (the New Event window opened from it was saved): the
+	// deadline then shows In Calendar.
+	LinkEvent(id CaseID, event api.EventID)
 	// LoadMessages loads the case's conversation into Case.Messages unless
 	// it is there for the case's current version already.
 	LoadMessages(id CaseID)
@@ -291,6 +295,20 @@ func (m *InMemorySource) DiscardStoredDraft(id CaseID, _ api.DraftID, _ api.Acco
 	if done != nil {
 		done(nil)
 	}
+}
+
+// LinkEvent implements DataSource: the deadline shows In Calendar (the
+// tests'; the samples never open New Event).
+func (m *InMemorySource) LinkEvent(id CaseID, event api.EventID) {
+	c, ok := m.snapshot.Case(id)
+	if !ok || c.Annotation == nil || c.Annotation.Due == nil {
+		return
+	}
+	m.update(id, func(c *Case) {
+		a := *c.Annotation
+		a.DueEvent = event
+		c.Annotation = &a
+	})
 }
 
 // Unflag implements DataSource: the samples have no message to unflag, a

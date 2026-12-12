@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Port of macos/Sources/MalachiMail/Compose/ComposePane.swift (Options, End,
-// init, finish, cleanup, buildInlineContent, footerRow, editorReported,
+// init, finish, cleanup, buildContent's window parts, makeActionCard,
+// toggleFormatting, buildInlineContent, footerRow, editorReported,
 // applyEditorHeight, wireRows, wireDraft, updateTitle, ComposeForm,
 // ComposeWindowHandle's edits and setAccounts, the compose actions); GTK:
 // ui/internal/compose/pane.go (Pane, NewPane, setAccounts, account,
@@ -22,14 +23,19 @@
 // SuggestionsController, the header's rules ComposeHeaderRules. The pane
 // talks back to what hosts it only through IComposePaneHost.
 //
-// Two layouts (Options.Layout): Window is the compose window's content as
-// it always was (the window keeps its title bar, the Draft Menu, the close
-// question, Escape, Quit, the assistant's rewrite and its commands' keys,
-// and runs the pane's Send, Save Draft, Attach, Insert Image and Discard),
-// with a new reply's or forward's prepared original apart from the editor
+// Two layouts (Options.Layout): Window is the compose window's content
+// (the window keeps its title bar with the status line and the Draft Menu,
+// the close question, Escape, Quit, the assistant's rewrite and its
+// commands' keys): the header fields as plain rows, the editor with the
+// formatting bar floating over its end while the card's Formatting toggle
+// is on, a new reply's or forward's prepared original apart from the editor
 // (ComposeBodyLayout, ComposePane.Quote.cs: the draft's body is the
-// editor's and, when included, the original) and the assistant's bar,
-// which the window wires (AssistantBar, ComposeWindow.Write.cs);
+// editor's and, when included, the original), and the action card under
+// them (BuildWindow): the attachment tiles, the assistant's row, which the
+// window wires (AssistantBar, ComposeWindow.Write.cs), and Formatting,
+// Attach, Insert Image, From and Send. From names each identity by its
+// address there (ComposeHeaderRules.FromAddress), the whole identity as the
+// item's tooltip;
 // Inline is a reply edited in place in the board's case detail: no From row
 // (the reply is from-locked; the detail shows the account, and the account
 // is always the params' own), the editor in its sized mode (EditorChannel
@@ -97,6 +103,9 @@ public sealed partial class ComposePane : UserControl, IComposeForm
     // account the pane was opened for.
     private AccountId? chosenAccount;
 
+    // The pane's own changes of the From drop-down, which are no choice.
+    private bool settingFrom;
+
     // compose.send's enabled state (setSendEnabled).
     private bool sendEnabled = true;
 
@@ -108,6 +117,10 @@ public sealed partial class ComposePane : UserControl, IComposeForm
 
     // The widgets were released (Close, FinishAsync, Abandon).
     private bool tornDown;
+
+    // The room the document keeps under its last line while the formatting
+    // bar floats over the end of the editor (macOS toggleFormatting's 56).
+    private const double FormatBarRoom = 56;
 
     // Inline: the document height the editor last reported (null until it
     // did), the host's visible height, and the editor's applied height.
@@ -147,10 +160,16 @@ public sealed partial class ComposePane : UserControl, IComposeForm
         editor = new ComposeWebView(sized: IsInline);
         try
         {
-            quoted = BodyLayout.HasQuote ? new ComposeWebView(CidRegistry.Shared, readOnly: true) : null;
+            // Sized: the original reports its document's height, for the
+            // height of its panel (QuotedPanel.Height).
+            quoted = BodyLayout.HasQuote ? new ComposeWebView(CidRegistry.Shared, sized: true, readOnly: true) : null;
             if (IsInline)
             {
                 BuildInline();
+            }
+            else
+            {
+                BuildWindow();
             }
 
             // The editor's callbacks first, as in compose.go: Ready and the
@@ -188,6 +207,7 @@ public sealed partial class ComposePane : UserControl, IComposeForm
             // Text-only phase (draft.go richText): no formatting to offer, no
             // inline images, and the user is told what will go out.
             FormatBar.Visibility = ComposeDraftController.RichText ? Visibility.Visible : Visibility.Collapsed;
+            FormatToggle.Visibility = FormatBar.Visibility;
             PlainTextHint.Visibility = ComposeDraftController.RichText ? Visibility.Collapsed : Visibility.Visible;
             ApplyCommentMode();
         }
@@ -264,7 +284,7 @@ public sealed partial class ComposePane : UserControl, IComposeForm
     /// </summary>
     public ComposeBodyLayout BodyLayout { get; }
 
-    /// <summary>The window layout's assistant bar; the window shows and wires it.</summary>
+    /// <summary>The assistant's row of the window layout's action card; the window shows and wires it.</summary>
     public ComposeAssistantBar AssistantBar => AssistantBarView;
 
     /// <summary>The subject row's text.</summary>
@@ -295,7 +315,7 @@ public sealed partial class ComposePane : UserControl, IComposeForm
     /// Whether a popup of the pane is open: Escape and Ctrl+W close it, not
     /// the window (macOS popupsHidden).
     /// </summary>
-    public bool PopupOpen => suggestions.Any(s => s.IsVisible) || FormatBar.IsPopupOpen || Header.IsFromOpen;
+    public bool PopupOpen => suggestions.Any(s => s.IsVisible) || FormatBar.IsPopupOpen || FromBox.IsDropDownOpen;
 
     /// <summary>
     /// Whether the keyboard is in the pane: its editor's page, its recipient
@@ -388,7 +408,8 @@ public sealed partial class ComposePane : UserControl, IComposeForm
                         State = new SyncState { AccountId = own, Status = SyncStatus.Idle },
                     };
             }
-            var i = Header.SelectedAccountIndex;
+            // from.Selected(), 0 when none is.
+            var i = Math.Max(FromBox.SelectedIndex, 0);
             if (i < accounts.Count)
             {
                 return accounts[i];
@@ -497,6 +518,7 @@ public sealed partial class ComposePane : UserControl, IComposeForm
     {
         sendEnabled = enabled;
         FooterSend.IsEnabled = enabled;
+        CardSend.IsEnabled = enabled;
         Host?.SendEnabledChanged(this, enabled);
     }
 
@@ -518,10 +540,12 @@ public sealed partial class ComposePane : UserControl, IComposeForm
     }
 
     /// <summary>
-    /// compose.go <c>setAccounts</c>: fills the From row, keeping the
-    /// identity the user picked while it is listed; until they pick, the
-    /// account the pane was opened for. The row takes a choice only with
-    /// more than one identity, and never for a reply or a forward.
+    /// compose.go <c>setAccounts</c>: fills the From drop-down of the action
+    /// card, keeping the identity the user picked while it is listed; until
+    /// they pick, the account the pane was opened for. It takes a choice
+    /// only with more than one identity, and never for a reply or a forward.
+    /// Beside Send there is room for the address alone: the whole identity
+    /// is each item's tooltip, and the drop-down's own is the one selected.
     /// </summary>
     public void SetAccounts(IReadOnlyList<Account> accounts, bool placeholder)
     {
@@ -532,10 +556,25 @@ public sealed partial class ComposePane : UserControl, IComposeForm
         }
         this.accounts = accounts;
         var (index, found) = ComposeHeaderRules.FromSelection(accounts, chosenAccount, parameters.AccountId);
-        Header.SetAccounts(
-            [.. accounts.Select(ComposeHeaderRules.FromLabel)],
-            index,
-            ComposeHeaderRules.FromEnabled(accounts.Count, ComposeHeaderRules.FromLocked(parameters), found));
+        settingFrom = true;
+        try
+        {
+            FromBox.Items.Clear();
+            foreach (var a in accounts)
+            {
+                // The account's own text, as plain text.
+                var item = new ComboBoxItem { Content = ComposeHeaderRules.FromAddress(a) };
+                ToolTipService.SetToolTip(item, ComposeHeaderRules.FromLabel(a));
+                FromBox.Items.Add(item);
+            }
+            FromBox.SelectedIndex = index >= 0 && index < accounts.Count ? index : -1;
+            FromBox.IsEnabled = ComposeHeaderRules.FromEnabled(accounts.Count, ComposeHeaderRules.FromLocked(parameters), found);
+        }
+        finally
+        {
+            settingFrom = false;
+        }
+        ShowFromToolTip();
         if (placeholder && !IsComment)
         {
             SetStatus(L10n.T("Using placeholder account"));
@@ -543,7 +582,7 @@ public sealed partial class ComposePane : UserControl, IComposeForm
         else
         {
             // The real accounts replaced the placeholder: the status line no
-            // longer says it uses one (GTK and macOS leave it until the next
+            // longer says it uses one (as macOS; GTK leaves it until the next
             // edit).
             draft.RefreshStatus();
         }
@@ -742,26 +781,72 @@ public sealed partial class ComposePane : UserControl, IComposeForm
         quoted?.Close();
     }
 
-    // The inline layout (buildInlineContent): the header without From, no
-    // margins at the sides, the editor its own height, the footer in place
-    // of the status line, the toasts the host's, and the pane's own keys.
+    // The window layout (buildContent, makeActionCard): the header's rows
+    // plain, Send named and keyed as the title bar's was, and the bar over
+    // the editor without its image button, which the card has.
+    private void BuildWindow()
+    {
+        Header.Plain = true;
+        FormatBar.ShowsImage = false;
+        var send = Mnemonic.Parse(L10n.T("_Send"));
+        CardSendLabel.Text = send.Label;
+        CardSend.AccessKey = send.AccessKey ?? "";
+        AutomationProperties.SetName(CardSend, send.Label);
+        CardImage.IsEnabled = ComposeDraftController.RichText;
+        // What the card, the rows over the editor and the pane itself take
+        // is what the original and the editor share (ApplyQuoteHeight).
+        PaneRoot.SizeChanged += (_, _) => ApplyQuoteHeight();
+        ActionCard.SizeChanged += (_, _) => ApplyQuoteHeight();
+        Header.SizeChanged += (_, _) => ApplyQuoteHeight();
+        EditorSlot.SizeChanged += (_, _) =>
+        {
+            if (FormatToggle.IsChecked == true && !IsInline)
+            {
+                FormatPill.Visibility = EditorSlot.ActualHeight >= FormatBarRoom ? Visibility.Visible : Visibility.Collapsed;
+            }
+        };
+    }
+
+    /// <summary>
+    /// The window layout's status line, for the window's title bar (macOS
+    /// ComposeToolbar(status:)): the pane lets go of it and keeps writing
+    /// to it (SetStatus).
+    /// </summary>
+    public TextBlock TakeStatus()
+    {
+        StatusHolder.Child = null;
+        return StatusText;
+    }
+
+    // The inline layout (buildInlineContent): the header on its card (it
+    // has no From line), no margins at the sides, the attachment tiles and
+    // the formatting bar in rows of their own over the editor, the editor
+    // its own height, the footer in place of the action card and the status
+    // line, the toasts the host's, and the pane's own keys.
     private void BuildInline()
     {
-        Header.ShowsFrom = false;
+        PageBackground.Visibility = Visibility.Collapsed;
         Header.Margin = new Thickness(0, 0, 0, 6);
         CommentHeader.Margin = new Thickness(0, 0, 0, 6);
-        FormatBar.Margin = new Thickness(0);
         PlainTextHint.Margin = new Thickness(0, 4, 0, 4);
+        // The tiles and the bar leave the window layout's card and pill.
+        ChipsCardSlot.Child = null;
         Chips.Margin = new Thickness(0, 0, 0, 6);
+        ChipsInlineSlot.Child = Chips;
+        FormatPill.Child = null;
+        FormatBar.Margin = new Thickness(0);
+        FormatInlineSlot.Child = FormatBar;
         EditorRow.Height = GridLength.Auto;
         EditorSlot.MinHeight = 0;
         // The window layout's parts: the body stays whole, the board has
-        // its own way to ask the assistant.
+        // its own way to ask the assistant, and the footer has the buttons.
         QuoteSection.Visibility = Visibility.Collapsed;
+        FormatPill.Visibility = Visibility.Collapsed;
+        ActionCard.Visibility = Visibility.Collapsed;
         AssistantBarView.Visibility = Visibility.Collapsed;
         PaneToasts.Visibility = Visibility.Collapsed;
 
-        PaneRoot.Children.Remove(StatusText);
+        StatusHolder.Child = null;
         StatusText.Margin = new Thickness(0);
         FooterStatusSlot.Child = StatusText;
         FooterDiscard.Content = Mnemonic.Strip(L10n.T("_Discard"));
@@ -820,6 +905,72 @@ public sealed partial class ComposePane : UserControl, IComposeForm
         appliedHeight = h.Height;
         EditorSlot.Height = h.Height;
         Host?.HeightChanged(this);
+    }
+
+    // toggleFormatting: the card's Formatting toggle shows the bar over the
+    // end of the editor, or takes it away; while it shows, the document
+    // keeps room under its last line, so the bar covers no text.
+    private void OnFormatToggleClick(object sender, RoutedEventArgs e) => ApplyFormatToggle();
+
+    private void ApplyFormatToggle()
+    {
+        var on = FormatToggle.IsChecked == true && !IsInline;
+        // No bar over an editor too short to hold it (a small window with
+        // the assistant's preview open): it would show as a sliver.
+        FormatPill.Visibility = on && EditorSlot.ActualHeight >= FormatBarRoom ? Visibility.Visible : Visibility.Collapsed;
+        editor.SetBottomPadding(on ? FormatBarRoom : 0);
+        if (!on)
+        {
+            FormatBar.HidePopups();
+        }
+    }
+
+    // Insert Link (the editor's Ctrl+K): the link popover under its button
+    // of the formatting bar. In the window layout the bar shows first (its
+    // toggle turns on), and the popover once the bar is laid out.
+    private void ShowLinkFlyout()
+    {
+        if (IsInline || FormatToggle.IsChecked == true)
+        {
+            FormatBar.ShowLinkFlyout();
+            return;
+        }
+        if (FormatToggle.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+        FormatToggle.IsChecked = true;
+        ApplyFormatToggle();
+        // The bar waits for its own layout (FormatToolbar.ShowLinkFlyout).
+        FormatBar.ShowLinkFlyout();
+    }
+
+    private void OnCardAttachClick(object sender, RoutedEventArgs e) => AttachFiles();
+
+    private void OnCardImageClick(object sender, RoutedEventArgs e) => InsertImage();
+
+    private void OnCardSendClick(object sender, RoutedEventArgs e) => Send();
+
+    // The From drop-down's "selected" notification: the user's choice only.
+    private void OnFromSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (settingFrom || FromBox.SelectedIndex < 0 || Gone)
+        {
+            return;
+        }
+        ShowFromToolTip();
+        chosenAccount = Account.Id;
+        draft.MarkDirty();
+        // Another identity means other address books: what is shown was
+        // asked on behalf of the previous one.
+        HideSuggestions();
+    }
+
+    // The drop-down shows an address; its tooltip is the whole identity.
+    private void ShowFromToolTip()
+    {
+        var i = FromBox.SelectedIndex;
+        ToolTipService.SetToolTip(FromBox, i >= 0 && i < accounts.Count ? ComposeHeaderRules.FromLabel(accounts[i]) : null);
     }
 
     private void OnFooterAttachClick(object sender, RoutedEventArgs e) => AttachFiles();
@@ -896,14 +1047,6 @@ public sealed partial class ComposePane : UserControl, IComposeForm
             }
             UpdateTitle();
             draft.MarkDirty();
-        };
-        Header.FromChanged += (_, _) =>
-        {
-            chosenAccount = Account.Id;
-            draft.MarkDirty();
-            // Another identity means other address books: what is shown was
-            // asked on behalf of the previous one.
-            HideSuggestions();
         };
     }
 

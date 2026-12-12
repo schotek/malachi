@@ -73,7 +73,17 @@ final class BannerView: NSView {
         stack.distribution = .fill
         stack.alignment = .centerY
         stack.spacing = CalloutCard.spacing
-        CalloutCard.install(stack, in: self)
+        card = CalloutCard.install(stack, in: self)
+    }
+
+    private var card: CalloutCard?
+
+    /// The message window's look (`CalloutCard.useQuietStyle`); the button
+    /// is a plain link at the end of the row.
+    func useQuietStyle() {
+        card?.useQuietStyle()
+        button.isBordered = false
+        button.contentTintColor = .controlAccentColor
     }
 
     /// The symbol at the start and its colour.

@@ -86,6 +86,7 @@ final class BoardTodayViewController: NSViewController, BoardStyleContent, NSTab
         scroll.automaticallyAdjustsContentInsets = false
 
         side.onSelect = { [weak self] id in self?.controller.select(id) }
+        side.actions = actions
         wireCalendarStrip()
 
         let container = BoardTodayContainer(main: scroll, side: side)
@@ -738,6 +739,9 @@ private final class BoardFlippedView: NSView {
 @MainActor
 private final class BoardTodaySideView: NSScrollView {
     var onSelect: ((Board.CaseID) -> Void)?
+    /// Add to Calendar… and Show in Calendar of a deadline, and its
+    /// context menu (the case's, `BoardCaseMenu`).
+    weak var actions: BoardActions?
 
     private let doc = BoardFlippedView()
     private let outer: CGFloat = BoardTodayMetrics.padding
@@ -784,8 +788,22 @@ private final class BoardTodaySideView: NSScrollView {
                 caption.isSelectable = false
                 deadlines.add(caption, spacingBefore: 4)
                 for item in group.items {
-                    let button = BoardDueItemView(item)
+                    let calendar: BoardDueItemView.CalendarButton? =
+                        item.event != nil ? .linked
+                        : (item.offered && actions?.canAddToCalendar(item.caseID) == true) ? .offered : nil
+                    let button = BoardDueItemView(item, calendar: calendar)
                     button.onClick = { [weak self] id in self?.onSelect?(id) }
+                    button.onCalendar = { [weak self] id in
+                        guard let actions = self?.actions else { return }
+                        if actions.canShowDeadlineEvent(id) {
+                            actions.showDeadlineEvent(id)
+                        } else {
+                            actions.addToCalendar(id)
+                        }
+                    }
+                    button.contextMenu = { [weak self] id in
+                        self?.actions.map { BoardCaseMenu.contextMenu(for: id, actions: $0) }
+                    }
                     dueItems.append(button)
                     deadlines.add(button, spacingBefore: 2)
                 }
@@ -940,25 +958,59 @@ private final class BoardTodayCard: NSView {
 /// the trailing padding. Placed by frames.
 @MainActor
 private final class BoardDueItemView: NSButton {
+    /// The calendar button at the trailing edge: Add to Calendar… (shown
+    /// while the pointer is over the row), or the event made of the
+    /// deadline (always shown, Show in Calendar).
+    enum CalendarButton {
+        case offered, linked
+    }
+
     var onClick: ((Board.CaseID) -> Void)?
+    /// The calendar button was clicked.
+    var onCalendar: ((Board.CaseID) -> Void)?
+    /// The row's context menu (the case's).
+    var contextMenu: ((Board.CaseID) -> NSMenu?)?
 
     private static let inset: CGFloat = 6
     private static let vertical: CGFloat = 4
+    private static let calendarSide: CGFloat = 22
 
     private let id: Board.CaseID
     private let chip: PillLabel
     private let lines: [NSTextField]
     /// The assistant's mark before the title (the first line).
     private let mark: NSTextField?
+    private let calendarKind: CalendarButton?
+    private let calendarButton: NSButton?
     private var hovered = false {
         didSet {
             if hovered != oldValue {
                 needsDisplay = true
+                calendarButton?.isHidden = calendarKind == .offered && !hovered
             }
         }
     }
 
-    init(_ item: Board.DueItem) {
+    init(_ item: Board.DueItem, calendar: CalendarButton? = nil) {
+        calendarKind = calendar
+        if let calendar {
+            let linked = calendar == .linked
+            let title = linked ? Board.Text.showInCalendar : Board.Text.addToCalendar
+            let b = NSButton(
+                image: Icon.symbol(linked ? "calendar.badge.checkmark" : "calendar.badge.plus", size: .regular, description: title),
+                target: nil, action: nil)
+            b.isBordered = false
+            b.bezelStyle = .inline
+            b.contentTintColor = linked ? .systemGreen : .linkColor
+            b.toolTip = linked ? Board.Text.inCalendar : title
+            b.setAccessibilityLabel(linked ? Board.Text.inCalendar + ". " + title : title)
+            b.isHidden = !linked
+            b.refusesFirstResponder = true
+            b.translatesAutoresizingMaskIntoConstraints = true
+            calendarButton = b
+        } else {
+            calendarButton = nil
+        }
         id = item.caseID
         chip = BoardTag.due(item.label)
         let titleFont = NSFont.systemFont(ofSize: Typo.bodySize, weight: .semibold)
@@ -987,6 +1039,11 @@ private final class BoardDueItemView: NSButton {
         if let mark {
             mark.translatesAutoresizingMaskIntoConstraints = true
             addSubview(mark)
+        }
+        if let calendarButton {
+            calendarButton.target = self
+            calendarButton.action = #selector(calendarPressed)
+            addSubview(calendarButton)
         }
         setAccessibilityLabel(
             [item.spokenTitle, Board.Text.spokenDue(item.label), item.person].filter { !$0.isEmpty }
@@ -1026,6 +1083,9 @@ private final class BoardDueItemView: NSButton {
 
     private var textX: CGFloat { Self.inset + max(chipColumn, chipWidth) + BoardMetrics.itemGap }
 
+    /// What the calendar button takes off the text's trailing edge.
+    private var calendarWidth: CGFloat { calendarButton == nil ? 0 : Self.calendarSide + BoardMetrics.itemGap }
+
     /// How far the first line starts after `textX`: the mark and its gap.
     private var markWidth: CGFloat {
         mark.map { ceil($0.intrinsicContentSize.width) + BoardAssistantMark.gap } ?? 0
@@ -1040,7 +1100,7 @@ private final class BoardDueItemView: NSButton {
 
     /// The height at `width`.
     func height(width: CGFloat) -> CGFloat {
-        let textWidth = max(0, width - textX - Self.inset)
+        let textWidth = max(0, width - textX - Self.inset - calendarWidth)
         let heights = lineHeights(width: textWidth)
         let text = heights.reduce(0, +) + BoardMetrics.lineGap * CGFloat(max(0, heights.count - 1))
         return max(text, chip.intrinsicContentSize.height) + 2 * Self.vertical
@@ -1048,9 +1108,15 @@ private final class BoardDueItemView: NSButton {
 
     override func layout() {
         super.layout()
-        let textWidth = max(0, bounds.width - textX - Self.inset)
+        let textWidth = max(0, bounds.width - textX - Self.inset - calendarWidth)
         let heights = lineHeights(width: textWidth)
         let chipSize = chip.intrinsicContentSize
+        if let calendarButton {
+            let side = Self.calendarSide
+            let firstH = heights.first ?? side
+            calendarButton.frame = NSRect(
+                x: bounds.width - Self.inset - side, y: Self.vertical + max(0, (firstH - side) / 2), width: side, height: side)
+        }
         var y = Self.vertical
         for (i, (line, h)) in zip(lines, heights).enumerated() {
             let shift = i == 0 ? markWidth : 0
@@ -1071,8 +1137,20 @@ private final class BoardDueItemView: NSButton {
         onClick?(id)
     }
 
+    @objc private func calendarPressed() {
+        onCalendar?(id)
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
-        bounds.contains(convert(point, from: superview)) ? self : nil
+        let local = convert(point, from: superview)
+        if let calendarButton, !calendarButton.isHidden, calendarButton.frame.contains(local) {
+            return calendarButton
+        }
+        return bounds.contains(local) ? self : nil
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        contextMenu?(id) ?? super.menu(for: event)
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

@@ -3,7 +3,8 @@
 
 // Port of macos/Sources/MalachiCore/Model/Capabilities.swift; GTK:
 // ui/internal/capabilities/capabilities.go (Can, Supported, Available,
-// ForwardAccounts, ForwardFrom, ComposeAccounts, CanComposeNew).
+// ForwardAccounts, ForwardFrom, ComposeAccounts, CanComposeNew); Swift-first:
+// newMessageFrom.
 //
 // Which message actions the client offers for an account
 // (Account.Capabilities, docs/api.md): a mail account (imap, graph) can do
@@ -126,6 +127,27 @@ public static class Capabilities
     /// </summary>
     public static IReadOnlyList<Account> ComposeAccounts(IEnumerable<Account> accounts) =>
         [.. accounts.Where(a => Can(a, Capability.Compose))];
+
+    /// <summary>
+    /// newMessageFrom: the account New Message writes from: the account of
+    /// the folder the main window shows (<paramref name="folder"/>), else
+    /// the account of its selected message (<paramref name="message"/>; the
+    /// unified inbox is of no account), when that account composes; null
+    /// leaves the compose window its first identity.
+    /// </summary>
+    public static AccountId? NewMessageFrom(IEnumerable<Account> accounts, AccountId? folder, AccountId? message)
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        var list = ComposeAccounts(accounts);
+        foreach (var id in new[] { folder, message })
+        {
+            if (id is { } known && list.Any(a => a.Id == known))
+            {
+                return known;
+            }
+        }
+        return null;
+    }
 
     /// <summary>
     /// capabilities.CanComposeNew: whether New Message is offered: while no

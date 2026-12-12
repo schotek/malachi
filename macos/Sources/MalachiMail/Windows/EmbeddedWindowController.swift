@@ -17,7 +17,8 @@ import os
 /// belongs in that message's view.
 @MainActor
 final class EmbeddedWindowController: NSWindowController, NSWindowDelegate, ToastHosting {
-    static let defaultSize = MessageWindowController.defaultSize
+    /// The message window's original size; unlike it, never remembered.
+    static let defaultSize = NSSize(width: 820, height: 620)
     static let minimumSize = MessageWindowController.minimumSize
 
     let state: AppState

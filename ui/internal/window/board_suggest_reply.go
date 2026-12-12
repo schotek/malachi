@@ -220,7 +220,7 @@ func (p *boardPage) renderSuggestReply(d board.Detail) bool {
 				if v.Running {
 					s.stop.GrabFocus()
 				} else {
-					p.replyButton.GrabFocus()
+					p.panel.reply.GrabFocus()
 				}
 			}
 			s.field.SetSensitive(v.Enabled)

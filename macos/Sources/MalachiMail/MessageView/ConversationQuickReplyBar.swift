@@ -81,7 +81,7 @@ final class ConversationQuickReplyBar: NSViewController {
     private let assistantButton = NSButton()
     private let openButton = NSButton()
     private let sendButton = NSButton()
-    private let separator = NSBox()
+    private let card = NSBox()
     private var clamp: ClampView!
 
     /// Active while the bar shows: its height is its content's.
@@ -109,9 +109,14 @@ final class ConversationQuickReplyBar: NSViewController {
         var enabled: Bool
     }
 
-    /// Above and below the row.
-    private static let paddingV: CGFloat = 8
+    /// Above and below the row, inside the card.
+    private static let paddingV = AssistantInputView.cardPadding
     private static let gap: CGFloat = 8
+    /// The card's sides to its row, and the room over and under the card
+    /// (the action card of a message window: `MessageActionCard`).
+    private static let cardInset: CGFloat = 8
+    private static let cardTop: CGFloat = 6
+    private static let cardBottom = AssistantInputView.cardBottom
 
     init(controller: QuickReplyController) {
         self.controller = controller
@@ -130,25 +135,39 @@ final class ConversationQuickReplyBar: NSViewController {
         root.translatesAutoresizingMaskIntoConstraints = false
         root.clipsToBounds = true
 
-        separator.boxType = .separator
-        separator.translatesAutoresizingMaskIntoConstraints = false
-        root.addSubview(separator)
-
+        // A card on the page, as the action card of the compose window and
+        // of a message window: no rule over it, the page's own background
+        // inside a hairline.
         let widest = CGFloat(ConversationLayout.Metrics.maxWidth)
         clamp = ClampView(maximum: widest, tight: widest)
         let column = NSView()
         column.translatesAutoresizingMaskIntoConstraints = false
-        buildRow(in: column)
+        card.boxType = .custom
+        card.titlePosition = .noTitle
+        card.cornerRadius = 16
+        card.borderWidth = 1
+        card.borderColor = Tint.cardBorder
+        card.fillColor = Tint.cardFill
+        card.contentViewMargins = .zero
+        card.translatesAutoresizingMaskIntoConstraints = false
+        column.addSubview(card)
+        let inset = MessageHeaderView.inset
+        NSLayoutConstraint.activate([
+            card.topAnchor.constraint(equalTo: column.topAnchor, constant: Self.cardTop),
+            card.bottomAnchor.constraint(equalTo: column.bottomAnchor, constant: -Self.cardBottom),
+            card.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: inset),
+            card.trailingAnchor.constraint(equalTo: column.trailingAnchor, constant: -inset),
+        ])
+        if let content = card.contentView {
+            buildRow(in: content)
+        }
         clamp.setChild(column)
         root.addSubview(clamp)
 
         contentBottom = clamp.bottomAnchor.constraint(equalTo: root.bottomAnchor)
         collapsed = root.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
-            separator.topAnchor.constraint(equalTo: root.topAnchor),
-            separator.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-            separator.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            clamp.topAnchor.constraint(equalTo: separator.bottomAnchor),
+            clamp.topAnchor.constraint(equalTo: root.topAnchor),
             clamp.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             clamp.trailingAnchor.constraint(equalTo: root.trailingAnchor),
         ])
@@ -161,7 +180,8 @@ final class ConversationQuickReplyBar: NSViewController {
     private func buildRow(in column: NSView) {
         // The mode button: a pull-down whose first item is its face.
         modeButton.translatesAutoresizingMaskIntoConstraints = false
-        modeButton.bezelStyle = .push
+        modeButton.isBordered = false
+        modeButton.contentTintColor = .secondaryLabelColor
         modeButton.autoenablesItems = false
         modeButton.setContentHuggingPriority(.required, for: .horizontal)
         modeButton.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -181,6 +201,8 @@ final class ConversationQuickReplyBar: NSViewController {
         commentBox.isHidden = true
 
         input.returnSends = false
+        // The card draws the box; the field has none of its own.
+        input.plain = true
         input.onTextChange = { [weak self] in
             guard let self else { return }
             self.controller.setText(self.input.text)
@@ -204,6 +226,17 @@ final class ConversationQuickReplyBar: NSViewController {
         // As the compose window's Send: tinted with the accent colour, its
         // key the menu bar's ⌘↩ (no key equivalent of its own, which would
         // send from anywhere in the window).
+        sendButton.isBordered = true
+        sendButton.bezelStyle = .rounded
+        sendButton.controlSize = .large
+        if #available(macOS 26.0, *) {
+            sendButton.borderShape = .capsule
+        }
+        sendButton.contentTintColor = nil
+        sendButton.image = AssistantInputView.sendImage(
+            Icon.symbol("paperplane.fill", size: .toolbar, description: sendLabel))
+        sendButton.imageScaling = .scaleNone
+        sendButton.widthAnchor.constraint(equalToConstant: AssistantInputView.sendWidth).isActive = true
         sendButton.bezelColor = .controlAccentColor
         sendButton.keyEquivalent = ""
         sendButton.target = self
@@ -212,7 +245,7 @@ final class ConversationQuickReplyBar: NSViewController {
         for v in [modeButton, commentBox, input, assistantButton, openButton, sendButton] as [NSView] {
             column.addSubview(v)
         }
-        let inset = ConversationMetrics.sideInset
+        let inset = Self.cardInset
         // The buttons sit on the field's last line: centred on a line's
         // height above its bottom, so that a field grown to five lines
         // keeps them by the caret, as messaging apps do.
@@ -270,8 +303,11 @@ final class ConversationQuickReplyBar: NSViewController {
 
     private func configure(_ b: NSButton, _ image: NSImage, _ label: String, _ action: Selector) {
         b.translatesAutoresizingMaskIntoConstraints = false
-        b.bezelStyle = .push
-        b.image = image
+        // A glyph of the card, as the compose window's card buttons; Send
+        // gets its capsule after this.
+        b.isBordered = false
+        b.contentTintColor = .secondaryLabelColor
+        b.image = image.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 17, weight: .regular)) ?? image
         b.imagePosition = .imageOnly
         b.imageScaling = .scaleProportionallyDown
         b.title = ""

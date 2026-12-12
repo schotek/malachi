@@ -255,6 +255,7 @@ type bridge struct {
 	// (loadStartupProfile); nil when it was not read.
 	startProfile *profileSnapshot
 	proposals    sessionProposals
+	events       sessionEventProposals
 	// version is reported as the server's (initialize.serverInfo).
 	version string
 	// extract reads a document's text in a worker process; nil: no
@@ -298,6 +299,7 @@ func (b *bridge) mcpServer() *mcp.Server {
 	calendarTools := b.cfg.replyOnly == "" && b.cfg.triageRun == ""
 	if calendarTools {
 		b.registerCalendarReadTools(srv)
+		b.registerEventProposalTool(srv)
 		b.registerContactsReadTools(srv)
 		b.registerRulesReadTools(srv)
 	}

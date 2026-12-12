@@ -437,6 +437,10 @@ public static class API
     public static readonly RpcMethod<BoardSetDraftParams, BoardSetDraftResult> BoardSetDraft =
         new("board.setDraft", RpcTimeouts.Default, Wire.BoardSetDraftParams, Wire.BoardSetDraftResult);
 
+    /// <summary><c>board.linkEvent</c>: links the calendar event the user made of a case's deadline.</summary>
+    public static readonly RpcMethod<BoardLinkEventParams, BoardLinkEventResult> BoardLinkEvent =
+        new("board.linkEvent", RpcTimeouts.Default, Wire.BoardLinkEventParams, Wire.BoardLinkEventResult);
+
     /// <summary><c>board.queue</c>: the cases an assistant should triage, with their text (the MCP bridge's).</summary>
     public static readonly RpcMethod<BoardQueueParams, BoardQueueResult> BoardQueue =
         new("board.queue", RpcTimeouts.Default, Wire.BoardQueueParams, Wire.BoardQueueResult);
@@ -602,6 +606,24 @@ public static class API
     /// <summary><c>assistant.profileResolve</c>: accepts or dismisses a pending proposal.</summary>
     public static readonly RpcMethod<AssistantProfileResolveParams, AssistantProfileResolveResult> AssistantProfileResolve =
         new("assistant.profileResolve", RpcTimeouts.Default, Wire.AssistantProfileResolveParams, Wire.AssistantProfileResolveResult);
+
+    // Events an assistant proposed (docs/api.md §4.18; AssistantEvents.cs)
+
+    /// <summary><c>assistant.eventPropose</c>: checks and keeps a proposal (the bridge's; clients do not call it).</summary>
+    public static readonly RpcMethod<AssistantEventProposeParams, AssistantEventProposeResult> AssistantEventPropose =
+        new("assistant.eventPropose", RpcTimeouts.Default, Wire.AssistantEventProposeParams, Wire.AssistantEventProposeResult);
+
+    /// <summary><c>assistant.eventProposalGet</c>: a proposal.</summary>
+    public static readonly RpcMethod<AssistantEventProposalGetParams, AssistantEventProposalGetResult> AssistantEventProposalGet =
+        new("assistant.eventProposalGet", RpcTimeouts.Default, Wire.AssistantEventProposalGetParams, Wire.AssistantEventProposalGetResult);
+
+    /// <summary>
+    /// <c>assistant.eventProposalResolve</c>: accepts (creating the events one
+    /// by one, server-first, 45 s each), dismisses or marks items edited.
+    /// </summary>
+    public static readonly RpcMethod<AssistantEventProposalResolveParams, AssistantEventProposalResolveResult> AssistantEventProposalResolve =
+        new("assistant.eventProposalResolve", TimeSpan.FromSeconds(15 + (45 * Limits.MaxEventProposalItems)),
+            Wire.AssistantEventProposalResolveParams, Wire.AssistantEventProposalResolveResult);
 
     // The daemon's assistant over ai accounts (docs/api.md §4.18; Ai.cs)
 
@@ -775,7 +797,7 @@ public static class API
         ContactSearch,
         IssueTransitions, IssueTransition,
         BoardList, BoardGet, BoardSetState, BoardSetDone, BoardRemind,
-        BoardArchive, BoardTrash, BoardUnflag, BoardDiscardDraft, BoardSetDraft, BoardQueue, BoardAnnotate,
+        BoardArchive, BoardTrash, BoardUnflag, BoardDiscardDraft, BoardSetDraft, BoardLinkEvent, BoardQueue, BoardAnnotate,
         BoardCommit, BoardSetCommitment, BoardPreferences, BoardSetPreferences,
         BoardRunStart, BoardRunEnd,
         AccountDiscoverCalDAV, AccountListCalDAVCalendars,
@@ -787,6 +809,7 @@ public static class API
         AccountDetectEway,
         CrmLookup, CrmSearch, CrmSave, CrmRemove,
         AssistantProfileGet, AssistantProfileSet, AssistantProfilePropose, AssistantProfileResolve,
+        AssistantEventPropose, AssistantEventProposalGet, AssistantEventProposalResolve,
         AssistantPrompt, AssistantSessionStart, AssistantSessionSend, AssistantSessionStop,
         AssistantProviderModels, AssistantUsage,
         AddressBookList, AddressBookSet,
@@ -856,6 +879,13 @@ public static class API
         public const string AssistantUsageChanged = "notify.assistantUsageChanged";
 
         /// <summary>
+        /// api.NotifyEventProposalChanged (<see cref="EventProposalChangedNotification"/>):
+        /// an event proposal's items changed state; the application's
+        /// <c>EventProposalStore</c> reads it again.
+        /// </summary>
+        public const string EventProposalChanged = "notify.eventProposalChanged";
+
+        /// <summary>
         /// api.NotifyContactsChanged (<see cref="ContactsChangedNotification"/>):
         /// the contacts of these books changed; the Contacts window,
         /// Preferences → Contacts and the address chips' lookup read them again.
@@ -882,7 +912,7 @@ public static class API
         Notify.NewMessage, Notify.SyncState, Notify.AuthRequired, Notify.AccountsChanged, Notify.MessagesChanged,
         Notify.BoardChanged, Notify.DraftsChanged,
         Notify.CalendarChanged, Notify.CalendarState, Notify.EventAlert, Notify.InvitationsChanged,
-        Notify.AssistantProfileChanged, Notify.AssistantEvent, Notify.AssistantUsageChanged,
+        Notify.AssistantProfileChanged, Notify.AssistantEvent, Notify.AssistantUsageChanged, Notify.EventProposalChanged,
         Notify.ContactsChanged,
         Notify.UpdateChanged,
         Notify.RulesChanged,
@@ -1146,6 +1176,21 @@ public static class API
 
         /// <summary>api.MaxProfileProposals: the pending proposals; the oldest goes.</summary>
         public const int MaxProfileProposals = 20;
+
+        /// <summary>api.MaxExcludedDates: <see cref="EventInput.ExcludedDates"/>.</summary>
+        public const int MaxExcludedDates = 100;
+
+        /// <summary>api.MaxEventProposalItems: <see cref="EventProposal.Items"/>.</summary>
+        public const int MaxEventProposalItems = 10;
+
+        /// <summary>api.MaxEventProposals: the kept proposals; the oldest goes.</summary>
+        public const int MaxEventProposals = 20;
+
+        /// <summary>api.MaxEventProposalNote: <see cref="EventProposal.Note"/>, characters after cleaning.</summary>
+        public const int MaxEventProposalNote = 300;
+
+        /// <summary>api.MaxEventProposalOccurrences: the instances of one item (a series must end).</summary>
+        public const int MaxEventProposalOccurrences = 200;
 
         // ai.go (docs/api.md §4.18); exceeding an input limit is
         // invalidArgument. Its durations are AssistantLimits.

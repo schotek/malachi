@@ -522,6 +522,12 @@ public static partial class Board
         /// <summary>The conversation could not be loaded: the note offers <see cref="Text.TryAgain"/>.</summary>
         public bool MessagesRetry { get; init; }
 
+        /// <summary>The deadline offers Add to Calendar… (<see cref="DeadlineOffered"/>).</summary>
+        public bool DueOffered { get; init; }
+
+        /// <summary>The event the user made of the deadline: In Calendar, with Show in Calendar.</summary>
+        public CalendarEventId? DueEvent { get; init; }
+
         /// <summary>Whether both show the same, the lists compared in order.</summary>
         public bool Equals(Detail? other) =>
             other is not null && Id == other.Id && AccountId == other.AccountId && Thread == other.Thread
@@ -540,7 +546,7 @@ public static partial class Board
             && CanDelete == other.CanDelete
             && ConversationTitle == other.ConversationTitle && SameList(Messages, other.Messages)
             && MessagesLoading == other.MessagesLoading && MessagesNote == other.MessagesNote
-            && MessagesRetry == other.MessagesRetry;
+            && MessagesRetry == other.MessagesRetry && DueOffered == other.DueOffered && DueEvent == other.DueEvent;
 
         /// <inheritdoc/>
         public override int GetHashCode() => HashCode.Combine(Id, State, Title, Messages.Count);
@@ -569,6 +575,12 @@ public static partial class Board
 
         /// <summary>The sentence the deadline comes from.</summary>
         public required string Quote { get; init; }
+
+        /// <summary>The deadline offers Add to Calendar… (<see cref="DeadlineOffered"/>).</summary>
+        public bool Offered { get; init; }
+
+        /// <summary>The event the user made of the deadline (In Calendar); Swift's <c>event</c>.</summary>
+        public CalendarEventId? DueEvent { get; init; }
     }
 
     /// <summary>A group of the Today page's deadlines.</summary>

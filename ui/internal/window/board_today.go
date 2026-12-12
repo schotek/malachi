@@ -204,7 +204,7 @@ func (t *boardToday) renderDue(today board.TodayPage) {
 			if group.Kind == board.DueOverdue {
 				button.AddCSSClass("board-due-overdue")
 			}
-			t.dueBox.Append(button)
+			t.dueBox.Append(t.dueRow(item, button))
 		}
 	}
 }

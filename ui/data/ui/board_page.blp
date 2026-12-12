@@ -255,7 +255,10 @@ Adw.BreakpointBin board_page_root {
                     child: Adw.ToolbarView board_detail_tree {
                       [top]
                       Adw.HeaderBar board_detail_header {
-                        // Window controls belong to board_header above.
+                        // The customizable items of the List's detail section
+                        // (toolbar_board.go) still live here, but the bar is not
+                        // shown: board_panel_header below has the actions.
+                        visible: false;
                         show-start-title-buttons: false;
                         show-end-title-buttons: false;
                         show-title: false;
@@ -282,6 +285,100 @@ Adw.BreakpointBin board_page_root {
 
                         [end]
                         Button board_reply_button {
+                          styles [
+                            "suggested-action",
+                          ]
+                        }
+                      }
+
+                      // The detail's bar in every style: Close behind a line
+                      // (the sliding panel only), what acts on the case (Done,
+                      // Remind…, Archive, Delete) as one joined group, Reply at
+                      // the end (board_panel.go).
+                      [top]
+                      Adw.HeaderBar board_panel_header {
+                        show-start-title-buttons: false;
+                        show-end-title-buttons: false;
+                        show-title: false;
+
+                        [start]
+                        Button board_panel_close {
+                          icon-name: "window-close-symbolic";
+
+                          styles [
+                            "board-panel-close",
+                          ]
+                        }
+
+                        [start]
+                        Separator board_panel_divider {
+                          orientation: vertical;
+                          margin-top: 9;
+                          margin-bottom: 9;
+                          margin-start: 2;
+                          margin-end: 2;
+                        }
+
+                        // The group may be narrower than its actions for a frame: the
+                        // scrolled window keeps the bar's minimum at nothing, so a narrow
+                        // panel sets the bar's width and board_panel.go then lets Delete,
+                        // Archive and Remind… give way.
+                        [start]
+                        ScrolledWindow board_panel_case_scroll {
+                          hscrollbar-policy: external;
+                          vscrollbar-policy: never;
+                          propagate-natural-width: true;
+                          valign: center;
+
+                  child: Box board_panel_case_group {
+                            valign: center;
+
+                            styles [
+                              "board-case-group",
+                            ]
+
+                            Button board_panel_done {
+                              child: Adw.ButtonContent board_panel_done_content {
+                                icon-name: "object-select-symbolic";
+                              };
+                            }
+
+                            Separator board_panel_remind_line {
+                              orientation: vertical;
+                            }
+
+                            MenuButton board_panel_remind {
+                              always-show-arrow: false;
+
+                              child: Adw.ButtonContent board_panel_remind_content {
+                                icon-name: "alarm-symbolic";
+                              };
+                            }
+
+                            Separator board_panel_archive_line {
+                              orientation: vertical;
+                            }
+
+                            Button board_panel_archive {
+                              icon-name: "folder-download-symbolic";
+                            }
+
+                            Separator board_panel_trash_line {
+                              orientation: vertical;
+                            }
+
+                            Button board_panel_trash {
+                              icon-name: "user-trash-symbolic";
+                            }
+                          };
+                        }
+
+                        [end]
+                        Button board_panel_reply {
+                          child: Adw.ButtonContent board_panel_reply_content {
+                            icon-name: "mail-reply-sender-symbolic";
+                          };
+
                           styles [
                             "suggested-action",
                           ]
@@ -518,20 +615,10 @@ Adw.BreakpointBin board_page_root {
       }
     };
 
-    // The panel's own chrome: a title (the case's state, or Board) and
-    // Close, over the ONE detail widget tree board_panel.go moves in here
-    // from board_detail_page while the panel shows (Columns, Today).
-    sidebar: Adw.ToolbarView board_panel_content {
-      [top]
-      Adw.HeaderBar board_panel_header {
-        show-start-title-buttons: false;
-        show-end-title-buttons: false;
-        title-widget: Adw.WindowTitle board_panel_title {};
-
-        [end]
-        Button board_panel_close {}
-      }
-    };
+    // The sliding panel: only a place for the ONE detail widget tree
+    // board_panel.go moves in here from board_detail_page while the panel
+    // shows (Columns, Today); the tree brings its own bar.
+    sidebar: Adw.ToolbarView board_panel_content {};
   };
   };
 }

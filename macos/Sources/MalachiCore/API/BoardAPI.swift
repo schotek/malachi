@@ -263,17 +263,35 @@ public struct BoardDraft: Codable, Sendable, Equatable {
 /// api.BoardDue: a deadline with the quote it comes from. Also the `due` of
 /// `BoardAnnotateParams`; the daemon verifies the quote against the message.
 public struct BoardDue: Codable, Sendable, Equatable {
+    /// A deadline of a day (`allDay`) is noon UTC of `date`.
     public var at: Date
+    /// The message names a day and no time; `date` is that day.
+    @DefaultFalse public var allDay: Bool
+    public var date: CalendarDay?
+    /// `at` is when an event the user attends begins (a meeting, a party),
+    /// not a moment by which something is due. Meaningless with `allDay`
+    /// (the daemon stores false then).
+    @DefaultFalse public var starts: Bool
     /// The sentence of the message the deadline comes from; a client always
     /// shows it next to the date.
     public var quote: String
     /// A member of the case's thread.
     public var messageId: MessageID
+    /// The calendar event the user made of this deadline
+    /// (`board.linkEvent`), while it exists; ignored by `board.annotate`.
+    public var eventId: EventID?
 
-    public init(at: Date, quote: String, messageId: MessageID) {
+    public init(
+        at: Date, allDay: Bool = false, date: CalendarDay? = nil, starts: Bool = false, quote: String,
+        messageId: MessageID, eventId: EventID? = nil
+    ) {
         self.at = at
+        self.allDay = allDay
+        self.date = date
+        self.starts = starts
         self.quote = quote
         self.messageId = messageId
+        self.eventId = eventId
     }
 }
 
@@ -977,6 +995,27 @@ public struct BoardSetDraftParams: Codable, Sendable, Equatable {
 
 /// api.BoardSetDraftResult: the case with `draft`.
 public struct BoardSetDraftResult: Codable, Sendable, Equatable {
+    public var `case`: BoardCase
+
+    public init(case: BoardCase) {
+        self.case = `case`
+    }
+}
+
+/// api.BoardLinkEventParams: the user made calendar event `eventId` of the
+/// case's deadline (the New Event window opened from it was saved).
+public struct BoardLinkEventParams: Codable, Sendable, Equatable {
+    public var caseId: BoardCaseID
+    public var eventId: EventID
+
+    public init(caseId: BoardCaseID, eventId: EventID) {
+        self.caseId = caseId
+        self.eventId = eventId
+    }
+}
+
+/// api.BoardLinkEventResult: the case with `annotation.due.eventId`.
+public struct BoardLinkEventResult: Codable, Sendable, Equatable {
     public var `case`: BoardCase
 
     public init(case: BoardCase) {

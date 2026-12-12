@@ -5,9 +5,17 @@ using Adw 1;
 // Stand-alone message window, opened by double-clicking (or Enter on) a row
 // in the message list. Object IDs are looked up from
 // ui/internal/window/message_window.go; keep them in sync.
+//
+// It is drawn like the compose window (compose.blp): the header bar holds
+// the subject, the star and More Actions (and eWay-CRM's button); the
+// address rows are ruled, with the date at the end of the From row; the
+// notes about the message are quiet rows under them; and the actions are
+// in a card under the message (action_card), Reply as the suggested one.
 Adw.Window message_window {
-  default-width: 820;
-  default-height: 620;
+  // The gschema's message-window-width and -height; the window opens at
+  // the size the user last gave one (message_window_size.go).
+  default-width: 1000;
+  default-height: 780;
   width-request: 360;
   height-request: 294;
   focus-widget: message_scroller;
@@ -19,6 +27,10 @@ Adw.Window message_window {
 
     setters {
       crm_slot.visible: false;
+      // The card's Forward and Reply All are their icons alone (their
+      // tooltips say which is which).
+      forward_content.label: "";
+      reply_all_content.label: "";
     }
   }
 
@@ -39,40 +51,17 @@ Adw.Window message_window {
         title: _("Message");
       };
 
-      [start]
-      Button reply_button {
-        icon-name: "mail-reply-sender-symbolic";
-        tooltip-text: _("Reply");
-      }
-
-      [start]
-      Button reply_all_button {
-        icon-name: "mail-reply-all-symbolic";
-        tooltip-text: _("Reply All");
-      }
-
-      [start]
-      Button forward_button {
-        icon-name: "mail-forward-symbolic";
-        tooltip-text: _("Forward");
-      }
-
       // [end] packs right to left: the first child is rightmost. The
-      // buttons are wired from Go (no win.* actions in this window); the
-      // menu items use the window-local "msg" action group.
+      // star is wired from Go (no win.* actions in this window); the menu
+      // items use the window-local "msg" action group. Archive, Trash,
+      // the Assistant, Forward, Reply All and Reply are in action_card
+      // under the message.
 
       [end]
       MenuButton message_menu {
         icon-name: "view-more-symbolic";
         tooltip-text: _("More Actions");
         menu-model: message_menu_model;
-      }
-
-      // The Assistant (ui/internal/assistant): icon, tooltip, menu and
-      // visibility come from Go (window/assistant.go).
-      [end]
-      MenuButton assistant_button {
-        visible: false;
       }
 
       [end]
@@ -82,7 +71,7 @@ Adw.Window message_window {
       }
 
       // eWay-CRM (window/crm_actions.go, ui/internal/crm): a group of its
-      // own between Archive/Trash and the Star. crm_button saves (its
+      // own before the Star. crm_button saves (its
       // spinner while a save runs), crm_menu_button once saved opens Open
       // in eWay-CRM, Edit Links… and Remove from eWay-CRM; icons, tooltips,
       // menu and visibility come from Go, the gaps on both sides are the
@@ -125,62 +114,6 @@ Adw.Window message_window {
             }
           };
         }
-      }
-
-      // Archive and Trash, then eWay-CRM's group, then Star, the Assistant and More
-      // Actions: the gap is the trash button's margin. Mark as Junk has no
-      // button (More Actions and the J shortcut).
-      [end]
-      Button trash_button {
-        icon-name: "user-trash-symbolic";
-        tooltip-text: _("Move to Trash");
-        margin-end: 12;
-      }
-
-      [end]
-      Button archive_button {
-        icon-name: "folder-download-symbolic";
-        tooltip-text: _("Archive");
-      }
-    }
-
-    // Delivery state of a message in the outbox (title and button set from
-    // Go, see window/outbox.go); hidden otherwise.
-    [top]
-    Adw.Banner outbox_banner {
-      revealed: false;
-    }
-
-    // Bulk mail strip (window/bulk.go, ui/internal/bulkmail): what kind of
-    // bulk message this is, and the button that unsubscribes. A warning
-    // style in the junk folder. Plain text only.
-    [top]
-    Box bulk_bar {
-      orientation: horizontal;
-      spacing: 12;
-      visible: false;
-
-      styles [
-        "toolbar",
-        "remote-bar",
-        "bulk-bar",
-      ]
-
-      Image bulk_icon {
-        icon-name: "mail-send-symbolic";
-        valign: center;
-      }
-
-      Label bulk_label {
-        xalign: 0;
-        wrap: true;
-        wrap-mode: word_char;
-        hexpand: true;
-      }
-
-      Button bulk_action {
-        use-underline: true;
-        visible: false;
       }
     }
 
@@ -245,79 +178,19 @@ Adw.Window message_window {
       }
     }
 
-    // Remote images the sanitiser removed (window/remote.go): the count and
-    // the two ways of loading them; the spinner while they load.
-    [top]
-    Box remote_bar {
-      orientation: horizontal;
-      spacing: 12;
-      visible: false;
-
-      styles [
-        "toolbar",
-        "remote-bar",
-      ]
-
-      Adw.Spinner remote_spinner {
-        visible: false;
-        valign: center;
-      }
-
-      Label remote_label {
-        xalign: 0;
-        wrap: true;
-        hexpand: true;
-      }
-
-      Button remote_load {
-        label: _("Load _Images");
-        use-underline: true;
-      }
-
-      Button remote_trust {
-        label: _("Always From This _Sender");
-        use-underline: true;
-        tooltip-text: _("Load remote images now and whenever this sender writes");
-      }
-    }
-
-    // Pictures the HTML shows that are kept on the mail server only
-    // (window/remote.go): the count and the button that downloads them; the
-    // spinner while they download. Under remote_bar when both apply.
-    [top]
-    Box pictures_bar {
-      orientation: horizontal;
-      spacing: 12;
-      visible: false;
-
-      styles [
-        "toolbar",
-        "remote-bar",
-      ]
-
-      Adw.Spinner pictures_spinner {
-        visible: false;
-        valign: center;
-      }
-
-      Label pictures_label {
-        xalign: 0;
-        wrap: true;
-        hexpand: true;
-      }
-
-      Button pictures_download {
-        label: _("_Download Pictures");
-        use-underline: true;
-      }
-    }
-
     // The headers stay put; the body below scrolls on its own (a WebKit
     // view scrolls itself and would have no height inside a scrolled
     // window).
     content: Adw.ToastOverlay toast_overlay {
+      // One sheet of the view's background from the bar to the window's
+      // end, as the compose window: the headers, the body and the room
+      // around the action card.
       child: Box {
         orientation: vertical;
+
+        styles [
+          "view",
+        ]
 
         Adw.Clamp {
           maximum-size: 900;
@@ -327,40 +200,40 @@ Adw.Window message_window {
 
           child: Box {
             orientation: vertical;
-            spacing: 12;
             margin-start: 24;
             margin-end: 24;
-            margin-top: 24;
+            margin-top: 12;
 
             // The invitation card of a message with a calendar part
             // (window/invitation_card.go), built from Go; hidden without one,
-            // the slot with it (message_view.go).
+            // the slot with it (message_view.go). Outlined in this window
+            // (message_window.go).
             Box invitation_card_slot {
               orientation: vertical;
+              margin-bottom: 12;
             }
 
             // The issue card of a Jira message (window/issue_card.go), built
-            // from Go; hidden for mail, the slot with it (message_view.go), so
-            // that it takes no spacing above the subject.
+            // from Go; hidden for mail, the slot with it (message_view.go).
             Box issue_card_slot {
               orientation: vertical;
+              margin-bottom: 12;
             }
 
+            // The subject is the window's title; the label stays for the
+            // message view (message_view.go), never shown.
             Label message_subject {
-              xalign: 0;
-              wrap: true;
-              selectable: true;
-
-              styles [
-                "title-2",
-              ]
+              visible: false;
             }
 
             // Sender and recipients as chips, built from Go
-            // (window/addresses.go); a row without addresses is hidden.
+            // (window/addresses.go); a row without addresses is hidden,
+            // and so is the hairline over it. The date stands at the end
+            // of the From row.
             Grid message_addresses {
               column-spacing: 12;
-              row-spacing: 6;
+              row-spacing: 8;
+              margin-bottom: 8;
 
               Label message_from_label {
                 label: _("From");
@@ -389,6 +262,31 @@ Adw.Window message_window {
                 }
               }
 
+              Label message_date {
+                xalign: 1;
+                valign: start;
+
+                layout {
+                  column: 2;
+                  row: 0;
+                }
+
+                styles [
+                  "dim-label",
+                  "address-label",
+                ]
+              }
+
+              Separator {
+                visible: bind message_to_label.visible;
+
+                layout {
+                  column: 0;
+                  row: 1;
+                  column-span: 3;
+                }
+              }
+
               Label message_to_label {
                 label: _("To");
                 xalign: 0;
@@ -397,7 +295,7 @@ Adw.Window message_window {
 
                 layout {
                   column: 0;
-                  row: 1;
+                  row: 2;
                 }
 
                 styles [
@@ -414,7 +312,18 @@ Adw.Window message_window {
 
                 layout {
                   column: 1;
-                  row: 1;
+                  row: 2;
+                  column-span: 2;
+                }
+              }
+
+              Separator {
+                visible: bind message_cc_label.visible;
+
+                layout {
+                  column: 0;
+                  row: 3;
+                  column-span: 3;
                 }
               }
 
@@ -426,7 +335,7 @@ Adw.Window message_window {
 
                 layout {
                   column: 0;
-                  row: 2;
+                  row: 4;
                 }
 
                 styles [
@@ -443,18 +352,10 @@ Adw.Window message_window {
 
                 layout {
                   column: 1;
-                  row: 2;
+                  row: 4;
+                  column-span: 2;
                 }
               }
-            }
-
-            Label message_date {
-              xalign: 0;
-
-              styles [
-                "caption",
-                "dim-label",
-              ]
             }
 
             // Attachment chips, built from Go (window/attachments.go);
@@ -462,6 +363,7 @@ Adw.Window message_window {
             Adw.WrapBox message_attachments {
               child-spacing: 6;
               line-spacing: 6;
+              margin-bottom: 8;
               visible: false;
             }
 
@@ -469,6 +371,7 @@ Adw.Window message_window {
             Label body_hint {
               xalign: 0;
               wrap: true;
+              margin-bottom: 8;
               visible: false;
 
               styles [
@@ -478,6 +381,171 @@ Adw.Window message_window {
             }
 
             Separator {}
+
+            // The notes about the message: quiet rows of the page in the
+            // headers' column, their text level with From and To, a
+            // hairline under each, their buttons flat links (.message-note
+            // in ui/internal/style). Plain text only.
+            //
+            // Delivery state of a message in the outbox (text and button
+            // set from Go, see window/outbox.go); hidden otherwise.
+            Box outbox_note {
+              spacing: 12;
+              visible: false;
+
+              styles [
+                "message-note",
+              ]
+
+              Label outbox_label {
+                xalign: 0;
+                wrap: true;
+                wrap-mode: word_char;
+                hexpand: true;
+                valign: center;
+                use-markup: false;
+              }
+
+              Button outbox_action {
+                valign: center;
+                visible: false;
+
+                styles [
+                  "flat",
+                ]
+              }
+            }
+
+            Separator {
+              visible: bind outbox_note.visible;
+            }
+
+            // Bulk mail (window/bulk.go, ui/internal/bulkmail): what kind
+            // of bulk message this is, and the button that unsubscribes. A
+            // warning tint in the junk folder.
+            Box bulk_bar {
+              spacing: 12;
+              visible: false;
+
+              styles [
+                "message-note",
+                "bulk-bar",
+              ]
+
+              Image bulk_icon {
+                icon-name: "mail-send-symbolic";
+                valign: center;
+              }
+
+              Label bulk_label {
+                xalign: 0;
+                wrap: true;
+                wrap-mode: word_char;
+                hexpand: true;
+                valign: center;
+              }
+
+              Button bulk_action {
+                use-underline: true;
+                valign: center;
+                visible: false;
+
+                styles [
+                  "flat",
+                ]
+              }
+            }
+
+            Separator {
+              visible: bind bulk_bar.visible;
+            }
+
+            // Remote images the sanitiser removed (window/remote.go): the
+            // count and the two ways of loading them; the spinner while
+            // they load.
+            Box remote_bar {
+              spacing: 12;
+              visible: false;
+
+              styles [
+                "message-note",
+              ]
+
+              Adw.Spinner remote_spinner {
+                visible: false;
+                valign: center;
+              }
+
+              Label remote_label {
+                xalign: 0;
+                wrap: true;
+                hexpand: true;
+                valign: center;
+              }
+
+              Button remote_load {
+                label: _("Load _Images");
+                use-underline: true;
+                valign: center;
+
+                styles [
+                  "flat",
+                ]
+              }
+
+              Button remote_trust {
+                label: _("Always From This _Sender");
+                use-underline: true;
+                valign: center;
+                tooltip-text: _("Load remote images now and whenever this sender writes");
+
+                styles [
+                  "flat",
+                ]
+              }
+            }
+
+            Separator {
+              visible: bind remote_bar.visible;
+            }
+
+            // Pictures the HTML shows that are kept on the mail server only
+            // (window/remote.go): the count and the button that downloads
+            // them; the spinner while they download.
+            Box pictures_bar {
+              spacing: 12;
+              visible: false;
+
+              styles [
+                "message-note",
+              ]
+
+              Adw.Spinner pictures_spinner {
+                visible: false;
+                valign: center;
+              }
+
+              Label pictures_label {
+                xalign: 0;
+                wrap: true;
+                hexpand: true;
+                valign: center;
+              }
+
+              Button pictures_download {
+                label: _("_Download Pictures");
+                use-underline: true;
+                valign: center;
+
+                styles [
+                  "flat",
+                ]
+              }
+            }
+
+            Separator {
+              visible: bind pictures_bar.visible;
+            }
           };
         }
 
@@ -596,6 +664,99 @@ Adw.Window message_window {
         Box body_filler {
           vexpand: true;
           visible: false;
+        }
+
+        // The card under the message, in the headers' column: Archive and
+        // Trash at its start; the Assistant's menu, Forward, Reply All and
+        // Reply (the suggested action; Comment for an issue) at its end.
+        // An action the message's account lacks is hidden from Go
+        // (message_window.go); with neither Archive nor Trash the card
+        // hugs its buttons at the column's end. The buttons are wired from
+        // Go; the Assistant's icon, tooltip, menu and visibility come from
+        // window/assistant.go.
+        Adw.Clamp {
+          maximum-size: 900;
+          tightening-threshold: 900;
+
+          child: Box action_card {
+            spacing: 6;
+            margin-start: 24;
+            margin-end: 24;
+            margin-top: 6;
+            margin-bottom: 14;
+
+            styles [
+              "action-card",
+              "message-actions",
+            ]
+
+            Button archive_button {
+              icon-name: "folder-download-symbolic";
+              tooltip-text: _("Archive");
+              valign: center;
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button trash_button {
+              icon-name: "user-trash-symbolic";
+              tooltip-text: _("Move to Trash");
+              valign: center;
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Box action_card_spacer {
+              hexpand: true;
+            }
+
+            MenuButton assistant_button {
+              visible: false;
+              valign: center;
+
+              styles [
+                "flat",
+              ]
+            }
+
+            Button forward_button {
+              tooltip-text: _("Forward");
+              valign: center;
+
+              child: Adw.ButtonContent forward_content {
+                icon-name: "mail-forward-symbolic";
+                label: _("Forward");
+              };
+            }
+
+            Button reply_all_button {
+              tooltip-text: _("Reply All");
+              valign: center;
+
+              child: Adw.ButtonContent reply_all_content {
+                icon-name: "mail-reply-all-symbolic";
+                label: _("Reply All");
+              };
+            }
+
+            Button reply_button {
+              tooltip-text: _("Reply");
+              valign: center;
+
+              child: Adw.ButtonContent reply_content {
+                icon-name: "mail-reply-sender-symbolic";
+                label: _("Reply");
+              };
+
+              styles [
+                "suggested-action",
+              ]
+            }
+          };
         }
       };
     };

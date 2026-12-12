@@ -103,10 +103,12 @@ type transcriptRow struct {
 // assistantPanel is the panel's widgets and its controller.
 type assistantPanel struct {
 	runtimeGeneration int
-	footer            *gtk.Label
-	w                 *Window
-	ctl               *assistantpanel.Controller
-	split             *adw.OverlaySplitView
+	// proposalSourceObserved: the event proposal cards observe the
+	// window's calendar source (assistant_panel_event_proposal.go).
+	proposalSourceObserved bool
+	w                      *Window
+	ctl                    *assistantpanel.Controller
+	split                  *adw.OverlaySplitView
 	// home is the panel's place in Mail (assistant_split, its
 	// assistant_panel_bin) and root its widget, which the Calendar
 	// borrows (calendar_assistant_move.go, D28); split is the split the
@@ -222,8 +224,12 @@ func newAssistantPanel(w *Window, b *gtk.Builder) *assistantPanel {
 	cancel := pb.GetObject("assistant_pending_cancel").Cast().(*gtk.Button)
 	cancel.SetTooltipText(strings.ReplaceAll(i18n.T("_Cancel"), "_", ""))
 	cancel.ConnectClicked(p.ctl.CancelPending)
-	p.footer = pb.GetObject("assistant_footer").Cast().(*gtk.Label)
-	p.footer.SetText(panel.Footer)
+	// Where the mail goes is the field's tooltip, as on macOS and Windows.
+	p.input.SetTooltipText(panel.Footer)
+	scroller := pb.GetObject("assistant_input_scroller").Cast().(*gtk.ScrolledWindow)
+	settle := settleFieldScroll(scroller, p.input)
+	scroller.VAdjustment().ConnectChanged(settle)
+	scroller.VAdjustment().ConnectValueChanged(settle)
 	p.runtimeGeneration = as.RuntimeGeneration()
 	p.send.ConnectClicked(p.sendOrStop)
 	p.bindInput()
@@ -238,6 +244,7 @@ func newAssistantPanel(w *Window, b *gtk.Builder) *assistantPanel {
 	p.updateState()
 	w.watchCalendarForAssistant(p)
 	p.bindProfile(pb.GetObject("assistant_profile").Cast().(*gtk.Button))
+	p.bindEventProposals()
 	return p
 }
 
@@ -255,12 +262,12 @@ func (p *assistantPanel) syncShown() {
 	}
 	switch a := p.w.assist; a.source() {
 	case assistant.SourceChatGPT:
-		p.footer.SetText(assistant.ChatGPTText(tr).Footer)
+		p.input.SetTooltipText(assistant.ChatGPTText(tr).Footer)
 	case assistant.SourceAccount:
 		acc, _ := a.apiAccount()
-		p.footer.SetText(apiFooter(acc))
+		p.input.SetTooltipText(apiFooter(acc))
 	default:
-		p.footer.SetText(assistant.PanelTexts(tr).Footer)
+		p.input.SetTooltipText(assistant.PanelTexts(tr).Footer)
 	}
 	if !p.w.assist.panelShown() {
 		p.split.SetShowSidebar(false)
@@ -619,6 +626,8 @@ func (p *assistantPanel) makeRow(it assistantpanel.Item) *transcriptRow {
 		r = calendarCardRow(func() { p.ctl.OpenCalendarItem(id) })
 	case assistantpanel.ContentProposal:
 		r = p.proposalRow(it.Content.Proposal)
+	case assistantpanel.ContentEventProposal:
+		r = p.eventProposalRow(it.Content.Proposal)
 	default: // ContentError, ContentNote
 		r = lineRow(func() { p.ctl.Retry(id) }, func(o assistantpanel.Offer) { p.offered(id, o) })
 	}

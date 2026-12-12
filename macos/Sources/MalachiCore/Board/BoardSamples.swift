@@ -124,6 +124,7 @@ extension Board {
                     summary: "Chris needs the updated Q4 figures for the board meeting tomorrow.",
                     why: "Chris asked you directly and the meeting is tomorrow.", due: s.at(1, 12),
                     dueQuote: "The board meets tomorrow at noon.",
+                    dueStarts: true,  // the meeting begins then
                     tasks: ["Update the travel line", "Send the sheet to Chris"]),
                 messages: [
                     CaseMessage(

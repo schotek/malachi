@@ -349,22 +349,21 @@ public static partial class Conversation
         return output;
     }
 
-    // markRead: the newest message card (or answer to an invitation) that is
-    // neither queued in the outbox nor a sent card when it is unread, else
-    // null.
-    private static MessageId? MarkRead(List<ConversationItem> items)
+    // markRead: the unread message cards (and answers to an invitation) that
+    // are neither queued in the outbox nor sent cards, in the order of items.
+    private static List<MessageId> MarkRead(List<ConversationItem> items)
     {
-        for (var i = items.Count - 1; i >= 0; i--)
+        var output = new List<MessageId>();
+        foreach (var it in items)
         {
-            var it = items[i];
             var reply = it.Kind == ConversationItemKind.Event && IsInvitationReply(it.Message);
-            if ((it.Kind != ConversationItemKind.Message && !reply) || it.Sent || it.Message!.Outbox is not null)
+            if ((it.Kind != ConversationItemKind.Message && !reply) || !it.Unread || it.Sent || it.Message!.Outbox is not null)
             {
                 continue;
             }
-            return it.Unread ? it.Message.Id : (MessageId?)null;
+            output.Add(it.Message.Id);
         }
-        return null;
+        return output;
     }
 
     /// <summary>

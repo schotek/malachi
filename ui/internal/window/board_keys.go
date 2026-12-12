@@ -294,13 +294,15 @@ func (p *boardPage) boardKey(action board.KeyAction) bool {
 }
 
 // popupRemind opens Remind…'s popover. On a narrow List the detail was
-// pushed just now and the button is not mapped yet, so a popover popped up
-// at once would have no place to point at: it opens from the button's own
+// pushed just now and the bar is not mapped yet, so a popover popped up
+// at once would have no place to point at: it opens from Done's
 // "map" instead, once, on the next idle so that the button has its size.
 func (p *boardPage) popupRemind() {
-	b := p.remindButton
-	if b.Mapped() {
-		b.Popup()
+	pn := p.panel
+	b := pn.done
+	if pn.done.Mapped() {
+		// Under its button, or under Done while it gave way.
+		pn.popupRemind()
 		return
 	}
 	// A map that comes much later (the push never happened, the user came
@@ -311,7 +313,7 @@ func (p *boardPage) popupRemind() {
 		b.HandlerDisconnect(handler)
 		glib.IdleAdd(func() {
 			if b.Mapped() && p.w.mode == board.ModeBoard && time.Since(asked) < time.Second {
-				b.Popup()
+				pn.popupRemind()
 			}
 		})
 	})

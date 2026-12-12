@@ -53,7 +53,8 @@ The ready-made downloads are on
 |---|---|
 | macOS 14 or newer, Apple silicon and Intel | disk image, signed and notarised by Apple |
 | Windows 11, x64 and ARM64 | installer, no administrator rights needed |
-| Linux, x64 and arm64 | Flatpak, or a `.deb` / `.rpm` for a distribution with libadwaita 1.7 or newer |
+| Linux, x64 and arm64 | a `.deb` / `.rpm` for a distribution with libadwaita 1.7 or newer |
+| Omarchy, x64 and arm64 | a pacman package of the Omarchy client |
 
 The download page says which Linux package to take, what to do about the
 SmartScreen warning on Windows and lists the checksums of every file.
@@ -79,8 +80,11 @@ The source of a release builds on the system it is meant for:
 - **Linux**: Go 1.25, a C compiler, GTK 4, libadwaita 1.7 or newer,
   WebKitGTK 6.0, Blueprint and gsound (optional). Then `make build`;
   the app is `build/malachi` and it starts its daemon `build/malachid`
-  itself. `make deb`, `make rpm` and `make flatpak` build the packages.
+  itself. `make deb` and `make rpm` build the packages.
   The first build compiles the GTK bindings and takes tens of minutes.
+- **Omarchy**: Go 1.25, a C++ compiler, CMake and Qt 6 (`qt6-base`,
+  `qt6-declarative`, `qt6-webengine`). Then `make omarchy-package`, as an
+  ordinary user; the pacman package is in `build/`.
 - **macOS**: macOS 14, Xcode with Swift 6 and Go. Then `make macos`;
   the app is `build/Malachi Mail.app`, signed ad hoc for the Mac it was
   built on.

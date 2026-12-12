@@ -6,9 +6,10 @@ import MalachiCore
 import os
 import Quartz
 
-/// One compose window (compose.blp, ui/internal/compose/compose.go): the
-/// toolbar with Attach, the draft menu and Send; the card of header fields;
-/// the formatting bar; the editor; the attachment chips; the status line.
+/// One compose window (compose.blp, ui/internal/compose/compose.go): a
+/// title bar with the draft's status and menu, the header fields, the
+/// editor and the action card under it (`ComposePane`: attachments, the
+/// assistant's row, formatting, From and Send).
 /// The draft's lifecycle (autosave, save, send, discard, the close
 /// question) is `ComposeDraftController`, which reads the window through
 /// `ComposeForm`; the account list arrives from the manager through
@@ -17,8 +18,9 @@ import Quartz
 /// shown from mail data is plain text.
 ///
 /// With the assistant's In App target (ui/internal/assistant rewrite.go,
-/// while `AssistantController.canRunInApp`) the toolbar has an Assistant
-/// button before the draft menu: its popover (`ComposeRewriteViewController`)
+/// while `AssistantController.canRunInApp`) the action card has the
+/// assistant's row. Its Assistant button, while the message has text, opens
+/// a popover (`ComposeRewriteViewController`) that
 /// rewrites the selection, or the user's own text above the quoted
 /// original (what the editor holds before the attribution line of
 /// `params.attribution`), with the user's Claude Code, and puts the answer
@@ -27,9 +29,8 @@ import Quartz
 /// window (the panel's sheet, `assistant-consent`). Closing the popover
 /// or the window ends a running request.
 ///
-/// The same target shows the assistant's bar at the bottom of the content
-/// (`ComposePane.composeAssistantBar`): it writes a reply, a forward's
-/// introduction or a message from an optional instruction, the user's own
+/// The row's field (`ComposePane.composeAssistantBar`) writes a reply, a
+/// forward's introduction or a message from an instruction, the user's own
 /// text and the prepared original (`ComposeAssistantPrompt`), previews it,
 /// and only Replace puts it into the editor.
 @MainActor
@@ -84,11 +85,10 @@ final class ComposeWindowController: NSWindowController, NSWindowDelegate, Toast
         self.state = state
         self.manager = manager
         pane = ComposePane(state: state, accounts: manager.controller, params: params, editor: editor)
-        toolbarDelegate = ComposeToolbar()
+        toolbarDelegate = ComposeToolbar(status: pane.statusLabel)
         // Whether Claude Code is there is looked up now (a few stat calls),
-        // so the Assistant button reflects it from the start.
+        // so the assistant's row reflects it from the start.
         state.assistant.refreshHandlers()
-        toolbarDelegate.showsAssistant = state.assistant.canRunInApp
 
         let w = NSWindow(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
@@ -98,6 +98,11 @@ final class ComposeWindowController: NSWindowController, NSWindowDelegate, Toast
         w.title = L10n.T("New Message")
         w.minSize = Self.minimumSize
         w.toolbarStyle = .unified
+        // The title bar is part of the page under it: the same background
+        // and a hairline between them.
+        w.titlebarAppearsTransparent = true
+        w.backgroundColor = .textBackgroundColor
+        w.titlebarSeparatorStyle = .line
         w.tabbingMode = .disallowed
         w.isReleasedWhenClosed = false
         super.init(window: w)
@@ -161,6 +166,16 @@ final class ComposeWindowController: NSWindowController, NSWindowDelegate, Toast
         bar.setMode(params.kind)
         bar.onRequest = { [weak self] instruction in self?.writeWithAssistant(instruction) }
         bar.onCancel = { [weak self] in self?.writingRequest?.cancel() }
+        // With nothing written there is nothing to rewrite: the button
+        // leads to the field.
+        bar.onQuick = { [weak self] in
+            guard let self else { return }
+            if self.editor.text().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                bar.focusInstruction()
+            } else {
+                self.showAssistantRewrite(nil)
+            }
+        }
         bar.onApply = { [weak self] text in
             guard let self else { return }
             self.editor.focusStart()
@@ -190,9 +205,6 @@ final class ComposeWindowController: NSWindowController, NSWindowDelegate, Toast
         let available = state.assistant.canRunInApp
         pane.composeAssistantBar.setProvider(brand: assistantBrand)
         pane.composeAssistantBar.isHidden = !available || isComment
-        if let toolbar = window?.toolbar {
-            toolbarDelegate.setAssistant(visible: available, in: toolbar)
-        }
         if !available {
             rewritePopover?.performClose(nil)
             writingRequest?.cancel()
@@ -245,7 +257,7 @@ final class ComposeWindowController: NSWindowController, NSWindowDelegate, Toast
         }
     }
 
-    /// The toolbar's Assistant button: the rewrite's popover, or it closes.
+    /// The row's Assistant button: the rewrite's popover, or it closes.
     /// The first request ever asks for consent first, so that the sheet
     /// does not close the popover under it.
     @objc func showAssistantRewrite(_ sender: Any?) {
@@ -312,8 +324,9 @@ final class ComposeWindowController: NSWindowController, NSWindowDelegate, Toast
         popover.contentViewController = vc
         popover.delegate = self
         rewritePopover = popover
-        if window.toolbar?.isVisible == true, let item = toolbarDelegate.assistantItem, item.isVisible {
-            popover.show(relativeTo: item)
+        let button = pane.composeAssistantBar.quickButton
+        if !button.isHiddenOrHasHiddenAncestor {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
         } else {
             let anchor = editor.view
             popover.show(relativeTo: NSRect(x: anchor.bounds.midX, y: anchor.bounds.minY, width: 1, height: 1), of: anchor, preferredEdge: .maxY)
@@ -395,11 +408,8 @@ extension ComposeWindowController: ComposePaneHost {
         updateTitle()
     }
 
-    /// The toolbar's Send (`ComposeForm.setSendEnabled`).
-    func paneSendEnabledChanged(_ pane: ComposePane, _ enabled: Bool) {
-        toolbarDelegate.sendButton.isEnabled = enabled
-        window?.toolbar?.validateVisibleItems()
-    }
+    /// Send is the pane's own button (`ComposeForm.setSendEnabled`).
+    func paneSendEnabledChanged(_ pane: ComposePane, _ enabled: Bool) {}
 
     func paneToast(_ text: String) {
         toasts.show(text)
@@ -484,56 +494,25 @@ extension ComposeWindowController: NSToolbarItemValidation {
 
 // MARK: - Toolbar
 
-/// The header bar of compose.blp as a unified toolbar: Attach, the draft
-/// menu and Send. Items act through the responder chain. With the
-/// assistant's In App target the Assistant button (ui/internal/assistant;
-/// GTK compose.blp `rewrite_button`) sits before the draft menu while
-/// `showsAssistant`.
+/// The window's title bar as a unified toolbar: the draft's status line
+/// and the draft menu. Everything else of compose.blp's header bar (Attach,
+/// the Assistant, Send) is in the pane's action card. Items act through the
+/// responder chain.
 @MainActor
 private final class ComposeToolbar: NSObject, NSToolbarDelegate {
     enum ID {
-        static let attach = NSToolbarItem.Identifier("composeAttach")
-        static let assistant = NSToolbarItem.Identifier("composeAssistant")
+        static let status = NSToolbarItem.Identifier("composeStatus")
         static let draftMenu = NSToolbarItem.Identifier("composeDraftMenu")
-        static let send = NSToolbarItem.Identifier("composeSend")
     }
 
-    static let items: [NSToolbarItem.Identifier] = [ID.attach, .flexibleSpace, ID.assistant, ID.draftMenu, ID.send]
+    static let items: [NSToolbarItem.Identifier] = [.flexibleSpace, ID.status, ID.draftMenu]
 
-    /// Whether the Assistant button is in the toolbar
-    /// (`AssistantController.canRunInApp`).
-    var showsAssistant = false
-    /// The Assistant button, once made (the rewrite's popover points at it).
-    private(set) var assistantItem: NSToolbarItem?
+    /// The pane's status line ("Draft saved", "Unsaved changes").
+    private let status: NSView
 
-    /// Puts the Assistant button into `toolbar` (right before the draft
-    /// menu) or takes it out.
-    func setAssistant(visible: Bool, in toolbar: NSToolbar) {
-        showsAssistant = visible
-        let current = toolbar.items.firstIndex { $0.itemIdentifier == ID.assistant }
-        if visible {
-            guard current == nil else { return }
-            let at = toolbar.items.firstIndex { $0.itemIdentifier == ID.draftMenu } ?? toolbar.items.count
-            toolbar.insertItem(withItemIdentifier: ID.assistant, at: at)
-        } else if let current {
-            toolbar.removeItem(at: current)
-        }
-    }
-
-    /// `send_button`: the suggested action, ⌘↩.
-    let sendButton: NSButton
-
-    override init() {
-        sendButton = NSButton(title: mn(L10n.T("_Send")), image: Icon.symbol("paperplane.fill", size: .toolbar), target: nil, action: Action.sendMessage)
+    init(status: NSView) {
+        self.status = status
         super.init()
-        sendButton.bezelStyle = .rounded
-        sendButton.imagePosition = .imageLeading
-        sendButton.imageScaling = .scaleProportionallyDown
-        sendButton.bezelColor = .controlAccentColor
-        sendButton.keyEquivalent = "\r"
-        sendButton.keyEquivalentModifierMask = .command
-        sendButton.toolTip = mn(L10n.T("_Send")) + " (⌘↩)"
-        sendButton.setAccessibilityLabel(mn(L10n.T("_Send")))
     }
 
     func makeToolbar() -> NSToolbar {
@@ -546,7 +525,7 @@ private final class ComposeToolbar: NSObject, NSToolbarDelegate {
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        showsAssistant ? Self.items : Self.items.filter { $0 != ID.assistant }
+        Self.items
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -557,31 +536,11 @@ private final class ComposeToolbar: NSObject, NSToolbarDelegate {
         _ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool
     ) -> NSToolbarItem? {
         switch id {
-        case ID.attach:
+        case ID.status:
             let it = NSToolbarItem(itemIdentifier: id)
-            it.image = Icon.image("mail-attachment", size: .toolbar)
-            it.label = L10n.T("Attach Files")
-            it.paletteLabel = it.label
-            it.toolTip = it.label
-            it.isBordered = true
-            it.target = nil
-            it.action = Action.attachFiles
-            return it
-        case ID.assistant:
-            // The assistant's rewrite (ui/internal/assistant, In App).
-            if let assistantItem {
-                return assistantItem
-            }
-            let label = Assistant.texts().assistant
-            let it = NSToolbarItem(itemIdentifier: id)
-            it.image = Icon.symbol("sparkles", size: .toolbar, description: label)
-            it.label = label
-            it.paletteLabel = label
-            it.toolTip = label
-            it.isBordered = true
-            it.target = nil
-            it.action = #selector(ComposeWindowController.showAssistantRewrite(_:))
-            assistantItem = it
+            it.view = status
+            it.isBordered = false
+            it.visibilityPriority = .low
             return it
         case ID.draftMenu:
             let it = NSMenuToolbarItem(itemIdentifier: id)
@@ -592,13 +551,6 @@ private final class ComposeToolbar: NSObject, NSToolbarDelegate {
             it.showsIndicator = false
             it.isBordered = true
             it.menu = draftMenu()
-            return it
-        case ID.send:
-            let it = NSToolbarItem(itemIdentifier: id)
-            it.view = sendButton
-            it.label = mn(L10n.T("_Send"))
-            it.paletteLabel = it.label
-            it.visibilityPriority = .high
             return it
         default:
             return nil

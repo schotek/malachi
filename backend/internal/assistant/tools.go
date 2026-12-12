@@ -49,6 +49,9 @@ var AllowedTools = []string{
 	"get_event",
 	"find_free_time",
 	"list_invitations",
+	// Events the user adds from a card (EventProposalTool): the panel's
+	// conversation only.
+	EventProposalTool,
 	// The user's profile (ProfileTools): the panel's conversation only.
 	"get_user_profile",
 	"propose_profile_note",
@@ -64,6 +67,11 @@ var CalendarTools = []string{
 	"find_free_time",
 	"list_invitations",
 }
+
+// EventProposalTool proposes events the user adds from a card in the
+// panel (docs/plans/assistant-event-proposals.md): the panel's
+// conversation only (AllowedTools), never triage or a suggested reply.
+const EventProposalTool = "propose_event"
 
 // ProfileTools are the bridge's profile tools the panel's conversation
 // may use (AllowedTools); never a one-shot request, triage or a suggested

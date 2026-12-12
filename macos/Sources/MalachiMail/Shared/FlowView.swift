@@ -25,6 +25,13 @@ final class FlowView: NSView {
         didSet { needsLayout = true; invalidateIntrinsicContentSize() }
     }
 
+    /// Children are measured and spaced by their alignment rectangles
+    /// rather than their frames: a system button's frame is larger than
+    /// the bezel it draws.
+    var usesAlignmentRects = false {
+        didSet { needsLayout = true; invalidateIntrinsicContentSize() }
+    }
+
     /// The children in order.
     private(set) var views: [NSView] = []
     private var lastWidth: CGFloat = -1
@@ -105,6 +112,9 @@ final class FlowView: NSView {
         for v in visible {
             let full = v is FlowFullLine
             var size = v.fittingSize
+            let insets = usesAlignmentRects ? v.alignmentRectInsets : NSEdgeInsets()
+            size.width -= insets.left + insets.right
+            size.height -= insets.top + insets.bottom
             if full {
                 size.width = width
             }
@@ -114,7 +124,9 @@ final class FlowView: NSView {
                 lineHeight = 0
             }
             if place {
-                v.frame = NSRect(x: x, y: y, width: size.width, height: size.height)
+                v.frame = NSRect(
+                    x: x - insets.left, y: y - insets.top,
+                    width: size.width + insets.left + insets.right, height: size.height + insets.top + insets.bottom)
             }
             // Whatever follows a full line starts the next one.
             x = full ? .greatestFiniteMagnitude : x + size.width + spacing

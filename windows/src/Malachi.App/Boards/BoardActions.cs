@@ -13,7 +13,10 @@
 // whose suggested reply the inline editor edits gives that editor the
 // keyboard instead (InlineReply, stage 5's BoardReplyEditorHost). The
 // invented sample cases (MALACHI_BOARD_SAMPLES) have no message behind
-// them: Reply and Show in Mail say Board.Text.Later there.
+// them: Reply and Show in Mail say Board.Text.Later there. Add to
+// Calendar… of a deadline opens New Event filled from it (OnAddToCalendar)
+// and its In Calendar leads to the event (OnShowEvent); the samples say
+// Board.Text.Later for Add to Calendar… too.
 
 using System;
 using System.Collections.Generic;
@@ -48,6 +51,15 @@ public sealed class BoardActions
 
     /// <summary>Switch to Mail and show the case's message.</summary>
     public Action<Board.Case>? OnShowInMail { get; set; }
+
+    /// <summary>
+    /// Opens New Event filled from the case's deadline (the window links the
+    /// event once saved); null offers no Add to Calendar….
+    /// </summary>
+    public Action<Board.Case>? OnAddToCalendar { get; set; }
+
+    /// <summary>Shows the event made of the case's deadline in Calendar on the deadline's day (In Calendar's link).</summary>
+    public Action<CalendarEventId, DateTimeOffset?>? OnShowEvent { get; set; }
 
     /// <summary>A short message over the page.</summary>
     public Action<string>? OnToast { get; set; }
@@ -113,6 +125,18 @@ public sealed class BoardActions
     /// <summary>Show in Mail has a message to show.</summary>
     public bool CanShowInMail(BoardCaseId id) =>
         Case(id) is { } c && (Samples || ((c.Reply is not null || c.LatestMessage is not null) && OnShowInMail is not null));
+
+    /// <summary>
+    /// Add to Calendar… for the case's deadline (<see cref="Board.DeadlineOffered"/>:
+    /// one that counts, no event of it yet, not done); the samples offer it
+    /// and say it is for later.
+    /// </summary>
+    public bool CanAddToCalendar(BoardCaseId id) =>
+        Case(id) is { } c && Board.DeadlineOffered(c, Controller.Source.Snapshot.Annotated) && (Samples || OnAddToCalendar is not null);
+
+    /// <summary>Show in Calendar for the event made of the case's deadline.</summary>
+    public bool CanShowDeadlineEvent(BoardCaseId id) =>
+        Case(id) is { } c && Board.DeadlineLinked(c, Controller.Source.Snapshot.Annotated) is not null && OnShowEvent is not null;
 
     /// <summary>The case is snoozed (Back on the Board Now is offered).</summary>
     public bool IsSnoozed(BoardCaseId id) => Case(id)?.Visibility.RemindAt is not null;
@@ -245,6 +269,31 @@ public sealed class BoardActions
             return;
         }
         show(c);
+    }
+
+    /// <summary>Add to Calendar…: New Event filled from the case's deadline. Nothing is created until that window is saved.</summary>
+    public void AddToCalendar(BoardCaseId id)
+    {
+        if (!CanAddToCalendar(id) || Case(id) is not { } c)
+        {
+            return;
+        }
+        if (Samples || OnAddToCalendar is not { } add)
+        {
+            OnToast?.Invoke(Board.Text.Later);
+            return;
+        }
+        add(c);
+    }
+
+    /// <summary>Show in Calendar: the event made of the case's deadline.</summary>
+    public void ShowDeadlineEvent(BoardCaseId id)
+    {
+        if (Case(id) is not { } c || Board.DeadlineLinked(c, Controller.Source.Snapshot.Annotated) is not { } calendarEvent)
+        {
+            return;
+        }
+        OnShowEvent?.Invoke(calendarEvent, c.Annotation?.Due);
     }
 
     // Menus

@@ -1,0 +1,168 @@
+# Pacman packages of the Omarchy client for x86_64 and aarch64.
+#
+# The Omarchy counterpart to deb.yml and rpm.yml: the Qt Quick client of
+# omarchy/ with the daemon and the MCP bridge, linking the system's Qt 6.
+# Omarchy installs from its own snapshot of Arch rather than from the
+# archive of the day (its stable mirror moves only when Omarchy releases),
+# so the package is built against that snapshot: the image is Omarchy's own
+# package builder (github.com/omacom/omarchy-pkgs, build/Dockerfile), and
+# its pacman is pointed at the stable mirror of its architecture before
+# anything is installed. The image is published for the edge channel only;
+# syncing it to the stable mirror with -Syyuu takes every package down to
+# what stable users have.
+#
+# The image tag is the builder's compatibility tag (architecture, channel
+# and a hash of its build context). When Omarchy changes the builder, the
+# tag changes; the current ones are listed at
+# https://github.com/omacom/omarchy-pkgs/pkgs/container/omarchy-pkg-builder.
+#
+# A separate workflow for the same reason as rpm.yml: every step is
+# distribution-specific; what the packages share lives in scripts/build*.sh.
+name: Omarchy package
+
+on:
+  push:
+    # Only release tags (v1.2.3); pushes to main build nothing.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omarchy-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            image: ghcr.io/omacom/omarchy-pkg-builder:v1-x86_64-edge-67e720fcbe48f511190067f7332ddc6aaffeb7107a02327d043e0e14f802fc48
+            mirror: https://stable-mirror.omarchy.org/$repo/os/$arch
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            image: ghcr.io/omacom/omarchy-pkg-builder:v1-aarch64-edge-67e720fcbe48f511190067f7332ddc6aaffeb7107a02327d043e0e14f802fc48
+            mirror: https://arm-stable-mirror.omarchy.org/$arch/$repo
+    container:
+      image: ${{ matrix.image }}
+      # The image's user is its builder; the steps that install packages
+      # need root, and the build runs as the builder again through su.
+      options: --user root
+
+    steps:
+      - name: Point pacman at Omarchy's stable snapshot
+        # Before anything is installed, so that every package, the ones the
+        # image already has included, comes from the snapshot stable users
+        # install from. -uu lets pacman go back to its older versions.
+        env:
+          MIRROR: ${{ matrix.mirror }}
+        run: |
+          printf 'Server = %s\n' "$MIRROR" > /etc/pacman.d/mirrorlist
+          pacman -Syyuu --noconfirm
+
+      - name: Install build dependencies
+        # Before the checkout: actions/checkout without git in the container
+        # falls back to a source tarball, and `git describe` would then have
+        # no repository to read the version from. The image already has
+        # base-devel and git; desktop-file-utils is for the check below.
+        run: |
+          pacman -S --noconfirm --needed \
+            git go cmake pkgconf desktop-file-utils \
+            qt6-base qt6-declarative qt6-webengine qt6-wayland
+
+      - uses: actions/checkout@v4
+        with:
+          # git describe needs the tags, so no shallow clone.
+          fetch-depth: 0
+
+      - name: Prepare the build user
+        # makepkg refuses to run as root; the image has its builder user.
+        # The checkout is handed to it, and git is told to trust it (it
+        # belongs to neither root nor the runner's user afterwards).
+        run: |
+          chown -R builder: "$GITHUB_WORKSPACE"
+          su builder -c "git config --global --add safe.directory '$GITHUB_WORKSPACE'"
+
+      - name: Record the version
+        # The same file the other packages write: one version for every
+        # artifact of a commit, and the source of the package version.
+        run: |
+          su builder -c "cd '$GITHUB_WORKSPACE' && git describe --tags --always --dirty | sed 's/^v//' > .version"
+          cat .version
+
+      - name: Build the package
+        # The daemon's built-in Google OAuth client (the Makefile reads it);
+        # passed through the environment, never on a command line.
+        env:
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+        run: su builder --whitelist-environment=GOOGLE_OAUTH_CLIENT_SECRET -c "cd '$GITHUB_WORKSPACE' && ./scripts/build-omarchy.sh"
+
+      - name: Check it against the packaging rules
+        # Advisory, as lintian and rpmlint are: namcap knows Arch policy
+        # better than we do, but its output is for reading and never fails
+        # the job.
+        continue-on-error: true
+        run: |
+          pacman -S --noconfirm --needed namcap
+          namcap build/*.pkg.tar.zst || true
+
+      - name: Install it, and check that it is complete
+        # As in the other workflows: pacman has to resolve every dependency
+        # from the snapshot, every library the binaries link has to be
+        # there, and the desktop entry has to be where the launcher looks.
+        # The application itself needs a session bus and a display, so this
+        # stops at "installed and wired up".
+        run: |
+          pacman -U --noconfirm build/*.pkg.tar.zst
+          test -x /usr/bin/malachi-omarchy
+          test -x /usr/bin/malachid
+          test -x /usr/bin/malachi-mcp
+          test -f /usr/share/applications/malachi-omarchy.desktop
+          desktop-file-validate /usr/share/applications/malachi-omarchy.desktop
+          test -f /usr/share/icons/hicolor/256x256/apps/malachi-omarchy.png
+          ls /usr/share/malachi-omarchy/locale/*.po >/dev/null
+          if ldd /usr/bin/malachi-omarchy | grep 'not found'; then exit 1; fi
+          malachid --version
+          malachi-mcp -version
+          pacman -R --noconfirm malachi-omarchy
+
+      - uses: actions/upload-artifact@v4
+        # Only for the release: any signed-in GitHub user can download the
+        # artifacts of a public repository.
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: malachi-omarchy-${{ matrix.arch }}
+          path: build/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Attach the packages to the release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: malachi-omarchy-*
+          merge-multiple: true
+      - name: Upload
+        # As in the other package workflows: the release notes stay manual,
+        # this only creates a draft if the tag has no release yet.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                 --draft --title "Malachi Mail ${GITHUB_REF_NAME#v}" --notes ''
+          gh release upload "$GITHUB_REF_NAME" ./*.pkg.tar.zst \
+            --clobber --repo "$GITHUB_REPOSITORY"

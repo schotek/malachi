@@ -92,3 +92,7 @@ __pycache__/
 # and what Xcode keeps per user inside the project
 /ios/MalachiMail.xcodeproj/project.xcworkspace/
 /ios/MalachiMail.xcodeproj/xcuserdata/
+
+# Omarchy client (Qt Quick): what omarchy/bin/build writes
+/omarchy/build/
+/omarchy/build-*/

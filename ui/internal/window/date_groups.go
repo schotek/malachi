@@ -19,7 +19,7 @@ import (
 )
 
 func (w *Window) usesDateGroups() bool {
-	return !w.model.search.active && w.model.folderRole(w.model.listFolder) == api.RoleInbox
+	return !w.model.search.active && w.model.usesDateSections(w.model.listFolder)
 }
 
 func (w *Window) dateSections() []maildate.Section[listKey] {

@@ -4,12 +4,14 @@ using Gtk 4.0;
 using Adw 1;
 // Compose window: the chrome around a compose pane (compose_pane.blp,
 // ui/internal/compose pane.go, built from its own compose_pane.ui and
-// appended to pane_slot by compose.go). The window keeps its toolbar
-// (Attach, Send, the draft menu), its title, the close question, Escape
-// and the assistant's rewrite (rewrite.go; rewrite_popover below is
-// parented to rewrite_button from Go); everything else — the header
-// fields, the formatting bar, the editor, the attachment chips, the
-// status line and the draft logic behind them — is the pane's.
+// appended to pane_slot by compose.go). The window keeps its header bar
+// (the title, the draft's status, which Go packs at its end, and the
+// draft menu), the close question, Escape and the popover of the
+// assistant's rewrite (rewrite.go; rewrite_popover below is parented to
+// the Assistant button of the pane's action card from Go); everything
+// else — the header fields, the formatting pill, the editor, the quoted
+// original, the action card with the attachments, the assistant's row,
+// From and Send, and the draft logic behind them — is the pane's.
 Adw.Window compose_window {
   title: _("New Message");
   default-width: 760;
@@ -42,48 +44,23 @@ Adw.Window compose_window {
   }
 
   content: Adw.ToolbarView {
+    // The page under the bar is one sheet of the view's background (the
+    // pane's root, set from Go): a hairline parts the bar from it.
+    top-bar-style: raised_border;
+
     [top]
-    Adw.HeaderBar {
+    Adw.HeaderBar header_bar {
       title-widget: Adw.WindowTitle window_title {
         title: _("New Message");
       };
 
-      [start]
-      Button attach_button {
-        icon-name: "mail-attachment-symbolic";
-        tooltip-text: _("Attach Files");
-        action-name: "compose.attach";
-      }
-
-      [end]
-      Button send_button {
-        action-name: "compose.send";
-        tooltip-text: _("Send (Ctrl+Enter)");
-
-        child: Adw.ButtonContent {
-          icon-name: "mail-send-symbolic";
-          label: _("_Send");
-          use-underline: true;
-        };
-
-        styles [
-          "suggested-action",
-        ]
-      }
-
+      // The draft's status (the pane's draft_status) is packed at the
+      // end from Go, before this menu.
       [end]
       MenuButton {
         icon-name: "view-more-symbolic";
         menu-model: compose_menu;
         tooltip-text: _("Draft Menu");
-      }
-
-      // The assistant's rewrite (ui/internal/assistant, the In App
-      // target): icon, tooltip, visibility and rewrite_popover come from
-      // Go (compose/rewrite.go).
-      [end]
-      Button rewrite_button {
-        visible: false;
       }
     }
 
@@ -133,7 +110,8 @@ menu compose_menu {
 // with the rest of the pane's content, and Blueprint resolves a
 // menu-model's object within its own file only.
 
-// The rewrite's popover, parented to rewrite_button from Go: the presets
+// The rewrite's popover, parented from Go to the Assistant button of the
+// pane's action card (compose_extras.blp assistant_button): the presets
 // and the user's own instruction, the answer as plain text (never markup)
 // while it arrives and when it is there, and what to do with it. Every
 // text comes from ui/internal/assistant, set in Go.

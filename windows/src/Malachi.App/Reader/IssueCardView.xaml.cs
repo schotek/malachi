@@ -46,6 +46,18 @@ public sealed partial class IssueCardView : UserControl
         Apply();
     }
 
+    /// <summary>
+    /// The message window's look (macOS CalloutCard.useOutlineStyle): the
+    /// page's own background inside the card's thin border, rounded like the
+    /// action card under the message. The pane and the conversation's cards
+    /// keep the filled card.
+    /// </summary>
+    public void UseOutlineStyle()
+    {
+        Card.Background = null;
+        Card.CornerRadius = new CornerRadius(12);
+    }
+
     /// <summary>What the card shows; null hides it.</summary>
     public IssueCardState? State
     {

@@ -151,6 +151,13 @@ func (w *Window) mailColumnWidths() (folders, list, message int) {
 		sp := w.assistantPanel.split
 		if sp.ShowSidebar() && !sp.Collapsed() {
 			panel = assistantPanelWidth(width)
+			// The panel holds the folders away: the widths are the
+			// shares it gave the two splits (assistant_panel_folders.go).
+			if sp == w.assistantPanel.home.split && w.outerSplit.Collapsed() && !w.innerSplit.Collapsed() {
+				panel = int(sp.SidebarWidthFraction() * float64(width))
+				list = int(w.innerSplit.SidebarWidthFraction() * float64(width-panel))
+				return width - panel, list, max(width-panel-list, 0)
+			}
 		}
 	}
 	return mailColumns(width, panel, w.outerSplit.Collapsed(), w.innerSplit.Collapsed())

@@ -30,12 +30,15 @@ const (
 )
 
 // Channels are the packages a build can be installed from (§2.3). A
-// manifest's other channels are ignored.
+// manifest's other channels are ignored. The Arch and Flatpak channels are
+// no longer built but stay known, so that their old releases still read.
 var Channels = []string{
 	"macos-dmg",
 	"windows-setup-x64", "windows-setup-arm64",
 	"linux-deb-x64", "linux-deb-arm64",
 	"linux-rpm-x64", "linux-rpm-arm64",
+	"linux-omarchy-x64", "linux-omarchy-arm64",
+	"linux-arch-x64",
 	"linux-flatpak-x64", "linux-flatpak-arm64",
 }
 

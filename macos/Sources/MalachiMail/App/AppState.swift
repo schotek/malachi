@@ -24,6 +24,10 @@ final class AppState {
         var addAccount: (@MainActor (NSWindow?) -> Void)?
         /// Opens an empty compose window (`app.compose`).
         var composeNew: (@MainActor () -> Void)?
+        /// The account New Message writes from
+        /// (`Capabilities.newMessageFrom` over what the main window shows);
+        /// nil leaves the compose window its first identity.
+        var composeFrom: (@MainActor () -> AccountID?)?
         /// Opens a compose window for a `mailto:` URL (the `open` signal).
         var openMailto: (@MainActor (URL) -> Void)?
         /// Asks the daemon to synchronise now (`win.refresh`).
@@ -137,6 +141,10 @@ final class AppState {
     /// and on notify.assistantProfileChanged and notify.accountsChanged.
     let profile: ProfileStore
     private var profileTokens: [NotificationHub.Token] = []
+    /// The event proposals of the panels' cards (one per application, so
+    /// two windows show the same state), read again on
+    /// notify.eventProposalChanged.
+    let eventProposals: EventProposalStore
     /// The update check (docs/api.md §4.20, AppState+Updates): the main
     /// window's banner, Settings → General, the About panel and the
     /// question of a security release. Read when the connection comes and
@@ -177,6 +185,7 @@ final class AppState {
         notifications.attach(to: connection)
         calendar = AppCalendar(client: client, settings: settings, hub: notifications)
         profile = ProfileStore(client: client)
+        eventProposals = EventProposalStore(client: client)
         updates = UpdateController(client: client)
         let prompter = DaemonPrompter(client: client)
         self.prompter = prompter
@@ -437,6 +446,8 @@ final class AppState {
             }
         })
         profileTokens.append(notifications.addAssistantProfileChanged { store.refresh() })
+        let proposals = eventProposals
+        profileTokens.append(notifications.addEventProposalChanged { proposals.changed($0.id) })
         profileTokens.append(notifications.addAccountsChanged { store.refresh() })
         if Self.isConnected(notifications.connectionState) {
             store.refresh()
@@ -597,6 +608,7 @@ final class NotificationHub {
     private var rulesChanged = HandlerList<Void>()
     private var signaturesChanged = HandlerList<Void>()
     private var contactsChanged = HandlerList<ContactsChangedNotification>()
+    private var eventProposalChanged = HandlerList<EventProposalChangedNotification>()
     private var connection = HandlerList<ConnectionController.ConnectionState>()
 
     private let log = Logger(subsystem: "io.github.schotek.Malachi", category: "notify")
@@ -664,6 +676,12 @@ final class NotificationHub {
         assistantProfileChanged.add { _ in f() }
     }
 
+    /// notify.eventProposalChanged: the application's `EventProposalStore`
+    /// reads that proposal again.
+    func addEventProposalChanged(_ f: @escaping @MainActor (EventProposalChangedNotification) -> Void) -> Token {
+        eventProposalChanged.add(f)
+    }
+
     /// notify.updateChanged: the application's `UpdateController` asks
     /// update.status again.
     func addUpdateChanged(_ f: @escaping @MainActor () -> Void) -> Token {
@@ -725,6 +743,10 @@ final class NotificationHub {
         do {
             if let c = try ContactsChangedNotification.decode(raw) {
                 contactsChanged.fire(c)
+                return
+            }
+            if let n = try EventProposalChangedNotification.decode(raw) {
+                eventProposalChanged.fire(n)
                 return
             }
             if let c = try CalendarNotification(raw) {

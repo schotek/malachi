@@ -1,17 +1,17 @@
 # Debian packages for amd64 and arm64.
 #
-# The native counterpart to the Flatpak: it links the distribution's GTK 4,
-# libadwaita and WebKitGTK instead of carrying a runtime, so it installs with
-# apt and updates with the system, but only on a release whose libadwaita is
-# at least 1.7 (AdwToggleGroup, used by the message-list filter). That is
-# Ubuntu 26.04 LTS, not Ubuntu 24.04 LTS, which has libadwaita 1.5 — those
-# users want the Flatpak. The package is therefore built on 26.04 and that
-# is the release it is tested against; nothing here claims more.
+# A native package: it links the distribution's GTK 4, libadwaita and
+# WebKitGTK instead of carrying a runtime, so it installs with apt and
+# updates with the system, but only on a release whose libadwaita is at
+# least 1.7 (AdwToggleGroup, used by the message-list filter). That is
+# Ubuntu 26.04 LTS, not Ubuntu 24.04 LTS, which has libadwaita 1.5. The
+# package is therefore built on 26.04 and that is the release it is tested
+# against; nothing here claims more.
 #
 # The ubuntu-26.04 runner images are in public preview, and a preview image
 # can be withdrawn or run short of capacity. If that happens, this workflow
-# is the only thing that breaks: the Flatpak build is on 24.04 runners and
-# does not share a job with it.
+# is the only thing that breaks: the other packages do not share a job with
+# it.
 name: Debian package
 
 on:
@@ -56,8 +56,8 @@ jobs:
 
       - name: Install build dependencies
         # The list of README "Building from source", plus dpkg-dev for
-        # dpkg-deb and dpkg-shlibdeps, gettext for msgfmt (the Flatpak gets
-        # it from the GNOME SDK) and desktop-file-utils for the check below.
+        # dpkg-deb and dpkg-shlibdeps, gettext for msgfmt and
+        # desktop-file-utils for the check below.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -66,7 +66,7 @@ jobs:
             libgsound-dev libgirepository1.0-dev libsqlite3-dev blueprint-compiler
 
       - name: Record the version
-        # The same file the Flatpak build writes: one version for every
+        # The same file the other package builds write: one version for every
         # artifact of a commit, and the source of the package version.
         run: |
           git describe --tags --always --dirty | sed 's/^v//' > .version
@@ -132,8 +132,8 @@ jobs:
           pattern: malachi-deb-*
           merge-multiple: true
       - name: Upload
-        # As in the Flatpak workflow: the release notes stay manual, this
-        # only creates a draft if the tag has no release yet.
+        # As in the other package workflows: the release notes stay manual,
+        # this only creates a draft if the tag has no release yet.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

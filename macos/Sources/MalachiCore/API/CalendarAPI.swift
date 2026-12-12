@@ -1182,6 +1182,9 @@ public struct EventInput: Codable, Sendable, Equatable {
     public var recurrence: Recurrence?
     /// An update of a complex rule keeps it as it is (`recurrence` ignored).
     @DefaultFalse public var keepRecurrence: Bool
+    /// `event.create` of a series only: days without an instance (EXDATE),
+    /// at most `API.Limits.maxExcludedDates`.
+    public var excludedDates: [CalendarDay]?
     /// Minutes before start. nil = the default alert of
     /// `calendar.preferences` (the key is left out); empty = none (sent as
     /// `[]`).
@@ -1205,6 +1208,7 @@ public struct EventInput: Codable, Sendable, Equatable {
         notes: String? = nil,
         recurrence: Recurrence? = nil,
         keepRecurrence: Bool = false,
+        excludedDates: [CalendarDay]? = nil,
         alerts: [Int]? = nil,
         showAs: ShowAs? = nil,
         `private`: Bool = false,
@@ -1223,6 +1227,7 @@ public struct EventInput: Codable, Sendable, Equatable {
         self.notes = notes
         self.recurrence = recurrence
         self.keepRecurrence = keepRecurrence
+        self.excludedDates = excludedDates
         self.alerts = alerts
         self.showAs = showAs
         self.private = `private`
@@ -1738,10 +1743,14 @@ public struct EventCreateParams: Codable, Sendable, Equatable {
 public struct EventCreateResult: Codable, Sendable, Equatable {
     public var event: Event
     public var invitations: InvitationsSent
+    /// Excluded dates whose instance the server still has (Graph: the
+    /// daemon deletes them after the create, and a delete may fail).
+    public var excludedFailed: [CalendarDay]?
 
-    public init(event: Event, invitations: InvitationsSent) {
+    public init(event: Event, invitations: InvitationsSent, excludedFailed: [CalendarDay]? = nil) {
         self.event = event
         self.invitations = invitations
+        self.excludedFailed = excludedFailed
     }
 }
 

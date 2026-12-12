@@ -5,7 +5,7 @@
 // backend/pkg/api/errors.go (ErrorCode, codeNames; the address books'
 // 1110, 1111, 1206, 1308 and 1509 of docs/api.md §4.19; the signatures'
 // 1510 of §4.22; the daemon's assistant's 1113, 1207, 1511, 1512 and 1513
-// of §4.18). RPCError.attachmentTooBig,
+// of §4.18; the event proposals' 1114 of §4.18). RPCError.attachmentTooBig,
 // which the Swift file adds as an extension, is RpcError.AttachmentTooBig.
 
 using System;
@@ -137,6 +137,12 @@ public readonly record struct ErrorCode(int Value)
     /// timed out, another connection's; docs/api.md §4.18).
     /// </summary>
     public const int AssistantSessionNotFound = 1113;
+
+    /// <summary>
+    /// No event proposal with that id (it expired, the daemon restarted;
+    /// docs/api.md §4.18).
+    /// </summary>
+    public const int EventProposalNotFound = 1114;
 
     // 1200–1299: authentication.
 
@@ -366,6 +372,7 @@ public readonly record struct ErrorCode(int Value)
         [AddressBookReadOnly] = "addressBookReadOnly",
         [RevocationFailed] = "revocationFailed",
         [AssistantSessionNotFound] = "assistantSessionNotFound",
+        [EventProposalNotFound] = "eventProposalNotFound",
         [AssistantConsentRequired] = "assistantConsentRequired",
         [AssistantUnavailable] = "assistantUnavailable",
         [AssistantSessionBusy] = "assistantSessionBusy",
@@ -383,7 +390,7 @@ public readonly record struct ErrorCode(int Value)
         ReadOnly, InvitationsUnavailable,
         AccountNotFound, FolderNotFound, MessageNotFound, ThreadNotFound, DraftNotFound, AttachmentNotFound,
         CaseNotFound, CalendarNotFound, EventNotFound, CrmItemNotFound, ContactNotFound, AddressBookNotFound,
-        RuleNotFound, AssistantSessionNotFound,
+        RuleNotFound, AssistantSessionNotFound, EventProposalNotFound,
         AuthRequired, AuthFailed, KeyringError, OAuthClientMissing, CalendarConsentRequired, CrmSignInUnsupported,
         ContactsConsentRequired, AssistantConsentRequired,
         Offline, NetworkError, ServerError, TlsError, ServerTimeout, MessageGone, EventGone, CrmDuplicate,

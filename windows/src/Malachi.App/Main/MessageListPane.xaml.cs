@@ -443,7 +443,7 @@ public sealed partial class MessageListPane : UserControl
         {
             var selected = l.SelectedKeys;
             var folder = mailbox.Model.ListFolder;
-            var sections = !l.SearchActive && l.FolderRole == FolderRole.Inbox;
+            var sections = l.UsesDateSections;
             void Apply() => dateList.Apply(l.Rows, folder, sections, selected.Count > 0 ? selected[0] : (ListKey?)null,
                 (view, row, now) => view.Update(row, l.RowMessage(row.Message), look, now));
             Apply();
@@ -636,7 +636,9 @@ public sealed partial class MessageListPane : UserControl
             MessageList.ScrollIntoView(Rows[index]);
             MessageList.UpdateLayout();
         }
-        if (MessageList.ContainerFromIndex(index) is ListViewItem item && item.Focus(FocusState.Keyboard))
+        // As the last input had it: a click (Mail's segment, Back) draws no
+        // focus rectangle on the row, Escape or a key does.
+        if (MessageList.ContainerFromIndex(index) is ListViewItem item && item.Focus(FocusState.Programmatic))
         {
             EndFocusRequest();
             return;

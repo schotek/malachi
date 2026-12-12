@@ -127,6 +127,21 @@ public sealed partial class BoardListView : UserControl, IBoardStyleContent
         return CaseList.Focus(FocusState.Programmatic);
     }
 
+    /// <inheritdoc/>
+    public bool FocusCase(BoardCaseId? id)
+    {
+        if (id is { } wanted && Items().FirstOrDefault(i => BoardItems.CaseOf(i) == wanted) is { } item)
+        {
+            CaseList.ScrollIntoView(item);
+            CaseList.UpdateLayout();
+            if (CaseList.ContainerFromItem(item) is ListViewItem container)
+            {
+                return container.Focus(FocusState.Programmatic);
+            }
+        }
+        return CaseList.Focus(FocusState.Programmatic);
+    }
+
     // Rendering
 
     private void Render()

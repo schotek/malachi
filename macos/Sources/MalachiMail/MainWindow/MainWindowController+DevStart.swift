@@ -73,6 +73,12 @@ import MalachiCore
 //   and dumps the pane, the reader and the bar wide, narrow, for the user's
 //   own message, for an issue's event (no bar), in the Outbox (no bar) and
 //   with nothing selected (`DevelopmentQuickReplyMessage`).
+//   `event-proposal` shows the assistant panel's card of proposed events
+//   alone in a window as wide as the panel, over a made-up proposal (a
+//   series with a left-out day and a single all-day event), and dumps it
+//   pending, with the dates unfolded, after an accept (one added with a
+//   kept day, one failed), while adding, done and gone
+//   (`DevelopmentEventProposal`; nothing is asked of the daemon).
 //   `crm-dialog` and `eway-wizard`: MainWindowController+DevStartCRM.swift.
 //   `signature-popover`, `signature-popover:pgp`, `signature-popover:bad`
 //   and `prefs-security`: MainWindowController+DevStartSignature.swift.
@@ -339,6 +345,10 @@ extension MainWindowController {
         }
         if step == "quick-reply" {
             DevelopmentQuickReply.run()
+            return
+        }
+        if step == "event-proposal" {
+            DevelopmentEventProposal.run(state: state)
             return
         }
         if step == "quick-reply-message" {
@@ -775,7 +785,6 @@ extension MainWindowController {
             let pane = wc.pane
             let editor = pane.editor.view
             let responder = w.firstResponder.map { NSStringFromClass(type(of: $0)) } ?? "nil"
-            let send = w.toolbar?.items.first { $0.itemIdentifier.rawValue == "composeSend" }
             developmentPrint(String(
                 format: "MALACHI_START compose: windows %d title '%@' contentViewController pane %d contentView is pane.view %d"
                     + " firstResponder %@ initialFirstResponder is To %d editor %@ (in window %@) toolbar %@"
@@ -784,7 +793,7 @@ extension MainWindowController {
                 responder, w.initialFirstResponder === pane.header.toField.editor ? 1 : 0,
                 NSStringFromRect(editor.frame), NSStringFromRect(editor.convert(editor.bounds, to: nil)),
                 (w.toolbar?.items.map(\.itemIdentifier.rawValue) ?? []).joined(separator: ","),
-                (send?.view as? NSButton)?.isEnabled == true ? 1 : 0, pane.statusLabel.stringValue,
+                pane.sendButton?.isEnabled == true ? 1 : 0, pane.statusLabel.stringValue,
                 pane.header.fromPopup.isHiddenOrHasHiddenAncestor ? 0 : 1))
             // The responder chain from inside the content reaches the pane;
             // from the window itself, the window controller.
@@ -2031,5 +2040,122 @@ private struct DevelopmentWindowServerImager: DevelopmentWindowImager {
     @available(*, deprecated, message: "CGWindowListCreateImage is the only capture without the screen-recording permission")
     func image(ofWindow id: CGWindowID) -> CGImage? {
         CGWindowListCreateImage(.null, .optionIncludingWindow, id, [.boundsIgnoreFraming, .bestResolution])
+    }
+}
+
+/// `event-proposal`: the card of proposed events in every state, alone in a
+/// window as wide as the panel (MALACHI_START, development only).
+@MainActor
+private enum DevelopmentEventProposal {
+    private static var kept: (NSWindow, AssistantEventProposalView, EventProposalStore)?
+
+    static func run(state: AppState) {
+        let store = EventProposalStore(client: state.client)
+        let zone = TimeZone.current
+        var occs: [EventProposalOccurrence] = []
+        var d = Cal.date(2027, 1, 5, 16, 0, in: zone)
+        for i in 0..<13 {
+            if i != 6 {
+                occs.append(EventProposalOccurrence(start: d, end: d.addingTimeInterval(95 * 60)))
+            }
+            d = Cal.addDays(d, 7, zone)
+        }
+        var p = EventProposal(id: "ep_dev", calendarId: "cal_work", note: "From the school's mail about the preparatory course.", items: [
+            EventProposalItem(
+                event: EventInput(
+                    title: "Preparatory course (maths)", allDay: false, start: LocalDateTime("2027-01-05T16:00:00"),
+                    end: LocalDateTime("2027-01-05T17:35:00"), timeZone: TimeZoneID(zone.identifier),
+                    location: "Room 2, Main Street 500",
+                    recurrence: Recurrence(frequency: .weekly, interval: 1, byDay: ["TU"], until: CalendarDay("2027-03-30")),
+                    excludedDates: [CalendarDay("2027-02-16")], alerts: [1440]),
+                occurrences: occs),
+            EventProposalItem(
+                event: EventInput(title: "Introductory lesson", allDay: true, startDate: CalendarDay("2026-12-08"),
+                                  endDate: CalendarDay("2026-12-09")),
+                occurrences: [EventProposalOccurrence(startDate: CalendarDay("2026-12-08"), endDate: CalendarDay("2026-12-09"))]),
+        ])
+        store.developmentSet("ep_dev", p)
+        let hooks = AssistantEventProposalView.Hooks(calendars: {
+            [AssistantEventProposalView.CalendarChoice(id: "cal_work", title: "Work · Calendar", color: "#3584e4"),
+             AssistantEventProposalView.CalendarChoice(id: "cal_family", title: "Personal · Family", color: "#2ec27e")]
+        })
+        let card = AssistantEventProposalView(.eventProposal("ep_dev"), store: store, hooks: hooks)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 360, height: 700), styleMask: [.titled, .resizable],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let content = NSView()
+        window.contentView = content
+        content.addSubview(card)
+        NSLayoutConstraint.activate([
+            card.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
+            card.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            card.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
+        ])
+        kept = (window, card, store)
+        window.orderFront(nil)
+        measure("pending", window, card)
+
+        if let toggle = find(card, { ($0 as? NSButton)?.action == NSSelectorFromString("toggleDates:") }) as? NSButton {
+            toggle.performClick(nil)
+        }
+        measure("dates unfolded", window, card)
+
+        p.items[0].state = .created
+        p.items[0].eventId = "ev_dev"
+        p.items[0].excludedFailed = [CalendarDay("2027-02-16")]
+        p.items[1].state = .failed
+        p.items[1].error = EventProposalError(code: .offline)
+        store.developmentSet("ep_dev", p)
+        measure("accepted", window, card)
+
+        p.items[1].state = .creating
+        store.developmentSet("ep_dev", p)
+        measure("adding", window, card)
+
+        p.items[1].state = .edited
+        store.developmentSet("ep_dev", p)
+        measure("done", window, card)
+
+        store.developmentSet("ep_dev", nil, phase: .missing)
+        measure("gone", window, card)
+        window.close()
+        kept = nil
+    }
+
+    private static func find(_ v: NSView, _ match: (NSView) -> Bool) -> NSView? {
+        if match(v) { return v }
+        for sub in v.subviews {
+            if let f = find(sub, match) { return f }
+        }
+        return nil
+    }
+
+    private static func measure(_ what: String, _ window: NSWindow, _ card: NSView) {
+        window.contentView?.layoutSubtreeIfNeeded()
+        var line = "LAYOUT: event-proposal \(what): card \(NSStringFromRect(card.frame))"
+        func walk(_ v: NSView) {
+            for sub in v.subviews where !sub.isHidden {
+                let r = sub.convert(sub.bounds, to: card)
+                if let b = sub as? NSPopUpButton {
+                    line += "\n    popup '\(b.titleOfSelectedItem ?? "")' enabled \(b.isEnabled) \(NSStringFromRect(r))"
+                    continue
+                } else if let b = sub as? NSButton {
+                    line += "\n    button '\(b.title)' enabled \(b.isEnabled) \(NSStringFromRect(r))"
+                    continue
+                } else if let f = sub as? NSTextField {
+                    let text = f.stringValue.replacingOccurrences(of: "\n", with: " | ")
+                    line += "\n    text '\(text.prefix(90))' \(NSStringFromRect(r))"
+                    continue
+                } else if let s = sub as? NSProgressIndicator {
+                    line += "\n    spinner \(NSStringFromRect(r))"
+                    _ = s
+                    continue
+                }
+                walk(sub)
+            }
+        }
+        walk(card)
+        developmentPrint(line)
     }
 }

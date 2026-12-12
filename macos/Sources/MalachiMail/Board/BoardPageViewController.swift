@@ -241,9 +241,10 @@ final class BoardPageViewController: NSViewController {
         toasts?.show(text)
     }
 
-    /// Where the key R opens Remind…: in the panel while it shows.
+    /// Where the key R opens Remind…: in the panel while it shows, else
+    /// in the List's detail beside the list.
     var remindAnchor: NSView? {
-        panelShown ? detail.remindAnchor : nil
+        panelShown ? detail.remindAnchor : shownList?.remindAnchor
     }
 
     /// Gives the keyboard to the board: the current style's table, or the

@@ -196,7 +196,13 @@ func toAPIBoardCase(c store.BoardCase, now time.Time) api.BoardCase {
 			an.State = &st
 		}
 		if a.Due != nil {
-			an.Due = &api.BoardDue{At: a.Due.At, Quote: a.Due.Quote, MessageID: api.MessageID(a.Due.MessageID)}
+			an.Due = &api.BoardDue{At: a.Due.At, Quote: a.Due.Quote, MessageID: api.MessageID(a.Due.MessageID),
+				EventID: api.EventID(a.Due.EventID)}
+			if a.Due.AllDay {
+				an.Due.AllDay, an.Due.Date = true, api.Date(a.Due.At.UTC().Format(time.DateOnly))
+			} else {
+				an.Due.Starts = a.Due.Starts
+			}
 		}
 		out.Annotation = an
 	}
@@ -824,6 +830,38 @@ func (s *boardService) SetDraft(ctx context.Context, p api.BoardSetDraftParams) 
 	return &api.BoardSetDraftResult{Case: toAPIBoardCase(stored, s.b.boardNow())}, nil
 }
 
+// LinkEvent records that the user made a calendar event of the case's
+// deadline (board.linkEvent).
+func (s *boardService) LinkEvent(ctx context.Context, p api.BoardLinkEventParams) (*api.BoardLinkEventResult, error) {
+	if _, err := s.requireBoard(ctx); err != nil {
+		return nil, err
+	}
+	if p.EventID == "" {
+		return nil, boardInvalid("eventId is required")
+	}
+	c, err := s.caseOf(ctx, p.CaseID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.b.store.GetEvent(ctx, string(p.EventID)); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, api.NewError(api.CodeEventNotFound, "no such event")
+		}
+		return nil, boardErr(err)
+	}
+	stored, err := s.b.store.LinkBoardEvent(ctx, c.ID, string(p.EventID))
+	switch {
+	case errors.Is(err, store.ErrBoardNoDeadline):
+		return nil, boardInvalid("the case has no current deadline")
+	case err != nil:
+		return nil, boardErr(err)
+	}
+	if stored.Version != c.Version {
+		s.b.notifyBoard(false, c.AccountID)
+	}
+	return &api.BoardLinkEventResult{Case: toAPIBoardCase(stored, s.b.boardNow())}, nil
+}
+
 // --- triage ------------------------------------------------------------------
 
 // requireAssistant returns the preferences when triage may run: the board
@@ -1091,6 +1129,16 @@ func (s *boardService) Annotate(ctx context.Context, p api.BoardAnnotateParams) 
 			return nil, t.reject(ctx, boardQuoteNotFound(api.QuoteFieldDue))
 		}
 		in.Due = &store.BoardDue{At: p.Due.At.UTC(), Quote: quote, MessageID: msg}
+		if p.Due.AllDay {
+			day, err := time.Parse(time.DateOnly, string(p.Due.Date))
+			if err != nil || !in.Due.At.Equal(day.Add(12*time.Hour)) {
+				return nil, t.reject(ctx, boardInvalid("due.allDay needs due.date and due.at at noon UTC of that day"))
+			}
+			in.Due.AllDay = true
+		} else {
+			// A day has no start time: Starts only with a moment.
+			in.Due.Starts = p.Due.Starts
+		}
 	}
 	if p.DraftID != "" {
 		if err := s.checkDraft(ctx, c, string(p.DraftID)); err != nil {

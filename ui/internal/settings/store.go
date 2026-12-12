@@ -97,6 +97,20 @@ const (
 	KeyWindowMaximized = "window-maximized"
 )
 
+// Keys of the size a message window opens at (MessageWindowSize). They
+// must match the gschema.
+const (
+	KeyMessageWindowWidth  = "message-window-width"
+	KeyMessageWindowHeight = "message-window-height"
+)
+
+// The message window's smallest size, message_window.blp's width-request
+// and height-request; the gschema declares no range.
+const (
+	MessageWindowMinWidth  = 360
+	MessageWindowMinHeight = 294
+)
+
 // Keys of the Assistant menu (ui/internal/assistant): whether it is shown
 // (while the malachi-mcp bridge is registered, assistant.Shown) and where
 // it opens Claude; and of its panel (the In App target): the model, the
@@ -286,6 +300,9 @@ var defaults = map[string]any{
 	KeyWindowHeight:    760,
 	KeyWindowMaximized: false,
 
+	KeyMessageWindowWidth:  1000,
+	KeyMessageWindowHeight: 780,
+
 	KeyAssistantMenu:                  true,
 	KeyAssistantTarget:                string(assistant.App),
 	KeyAssistantModel:                 string(assistant.Sonnet),
@@ -463,6 +480,24 @@ func (s *Store) SetConversationChatTruncateOthers(v bool) {
 
 func (s *Store) MonospacePlainText() bool     { return s.boolean(KeyMonospacePlainText) }
 func (s *Store) SetMonospacePlainText(v bool) { s.set(KeyMonospacePlainText, v) }
+
+// MessageWindowSize is the size a new message window opens at: the last
+// size the user gave one, never smaller than the window's minimum.
+func (s *Store) MessageWindowSize() (width, height int) {
+	return max(s.integer(KeyMessageWindowWidth), MessageWindowMinWidth),
+		max(s.integer(KeyMessageWindowHeight), MessageWindowMinHeight)
+}
+
+// SetMessageWindowSize remembers the size of a message window the user
+// resized; a value below the minimum is stored as the minimum.
+func (s *Store) SetMessageWindowSize(width, height int) {
+	width, height = max(width, MessageWindowMinWidth), max(height, MessageWindowMinHeight)
+	if w, h := s.MessageWindowSize(); w == width && h == height {
+		return
+	}
+	s.set(KeyMessageWindowWidth, width)
+	s.set(KeyMessageWindowHeight, height)
+}
 
 // TextZoom is the message body zoom in percent.
 func (s *Store) TextZoom() int { return s.integer(KeyTextZoom) }

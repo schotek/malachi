@@ -35,6 +35,9 @@ enum Typo {
         let base = NSFont.preferredFont(forTextStyle: .title2).pointSize
         return .systemFont(ofSize: larger ? base + 2 : base, weight: .bold)
     }
+    /// The subject over the rows of the reading pane: semibold, between
+    /// the body and `.title-2`.
+    static var paneSubject: NSFont { .systemFont(ofSize: larger ? 17 : 15, weight: .semibold) }
     /// `.title-1`: the title of a status page.
     static var title1: NSFont { .systemFont(ofSize: larger ? 22 : 20, weight: .bold) }
     /// `.caption`.

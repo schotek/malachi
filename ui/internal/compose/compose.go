@@ -12,15 +12,16 @@ import (
 )
 
 // Window is one compose window, built from data/ui/compose.blp: the
-// chrome (header bar with Attach, Send, the draft menu and the
-// assistant's rewrite button; the close question; Escape) around a
-// LayoutWindow/OwnerWindow compose.Pane (pane.go), which holds the header
-// fields, the formatting bar, the editor, the attachment chips, the
-// status line and the draft logic. The window forwards Send, Attach,
-// close, Escape, the rewrite and the Format actions to the pane (through
-// its own action group and the pane's ShortcutController in compose.blp);
-// it is otherwise a thin shell so the same pane can be embedded inline by
-// the board (LayoutInline/OwnerBoard, boardreply.Pane) without it.
+// chrome (header bar with the title, the draft's status and the draft
+// menu; the close question; Escape) around a LayoutWindow/OwnerWindow
+// compose.Pane (pane.go), which holds the header fields, the editor with
+// its formatting pill, the quoted original, the action card (the
+// attachment tiles, the assistant's row, From and Send) and the draft
+// logic. The window forwards Ctrl+Enter, Ctrl+S, close and Escape to the
+// pane (through the pane's action group and the ShortcutController in
+// compose.blp) and wires the assistant's row and its rewrite; it is
+// otherwise a thin shell so the same pane can be embedded inline by the
+// board (LayoutInline/OwnerBoard, boardreply.Pane) without it.
 type Window struct {
 	*adw.Window
 
@@ -28,26 +29,24 @@ type Window struct {
 	params Params
 	pane   *Pane
 
-	title        *adw.WindowTitle
-	toasts       *adw.ToastOverlay
-	paneSlot     *gtk.Box
-	attachButton *gtk.Button
+	title    *adw.WindowTitle
+	toasts   *adw.ToastOverlay
+	paneSlot *gtk.Box
 
 	rewrite *rewriteUI // the assistant's rewrite (rewrite.go)
-	write   *writeUI   // the assistant's bar (write.go); nil for none
+	write   *writeUI   // the assistant's row (write.go); nil for none
 }
 
 // newWindow builds and prefills a window; Manager.Open presents it.
 func newWindow(m *Manager, p Params) *Window {
 	b := data.Builder("compose.ui")
 	w := &Window{
-		Window:       b.GetObject("compose_window").Cast().(*adw.Window),
-		m:            m,
-		params:       p,
-		title:        b.GetObject("window_title").Cast().(*adw.WindowTitle),
-		toasts:       b.GetObject("toast_overlay").Cast().(*adw.ToastOverlay),
-		paneSlot:     b.GetObject("pane_slot").Cast().(*gtk.Box),
-		attachButton: b.GetObject("attach_button").Cast().(*gtk.Button),
+		Window:   b.GetObject("compose_window").Cast().(*adw.Window),
+		m:        m,
+		params:   p,
+		title:    b.GetObject("window_title").Cast().(*adw.WindowTitle),
+		toasts:   b.GetObject("toast_overlay").Cast().(*adw.ToastOverlay),
+		paneSlot: b.GetObject("pane_slot").Cast().(*gtk.Box),
 	}
 
 	w.pane = NewPane(m, p, PaneOptions{Layout: LayoutWindow, Owner: OwnerWindow})
@@ -63,17 +62,21 @@ func newWindow(m *Manager, p Params) *Window {
 		// just the header bar's WindowTitle widget), as applyCommentMode
 		// always did; it never changes afterwards.
 		w.SetTitle(w.pane.ReplyTitle())
-		// Nothing attaches in comment mode: the window's own Attach
-		// button (comment.go's applyCommentMode does the same for the
-		// pane's internal attach controls).
-		w.attachButton.SetVisible(false)
 	}
 	w.paneSlot.Append(w.pane.Widget())
+	// The draft's status stands in the header bar, before the draft menu:
+	// as wide as its text, elided where the title needs the room.
+	status := w.pane.StatusWidget()
+	status.SetHExpand(false)
+	status.SetXAlign(1)
+	status.SetMaxWidthChars(28)
+	status.SetMarginEnd(6)
+	b.GetObject("header_bar").Cast().(*adw.HeaderBar).PackEnd(status)
 	// The pane's own action group is also on the window itself: the
-	// header bar's Send, Attach and menu button are outside the pane's
-	// widget tree (compose.blp), so action-name there resolves through
-	// the window, not through the pane (which the format toolbar reaches
-	// through the pane's own insertion, pane.go ActionGroup).
+	// header bar's menu button and the window's shortcuts are outside the
+	// pane's widget tree (compose.blp), so an action there resolves
+	// through the window, not through the pane (whose own controls reach
+	// it through the pane's own insertion, pane.go ActionGroup).
 	w.InsertActionGroup("compose", w.pane.ActionGroup())
 
 	// The To entry (or the editor, in comment mode) takes the focus when

@@ -36,8 +36,8 @@ import (
 // top; its description and
 // comments are cards (conversation_card.go), its status and assignee
 // changes compact rows, and older members left out by thread.get's cap are
-// one row at the bottom (conversation_rows.go). Only the newest member that
-// is not an event is marked read (the host arms it, conversation_fanout.go).
+// one row at the bottom (conversation_rows.go). Every unread member but
+// events is marked read (the host arms it, conversation_fanout.go).
 // A port of the macOS client's ConversationViewController.swift and
 // ReadingPaneViewController.swift.
 //
@@ -245,7 +245,7 @@ func (w *Window) showConversation(r listRow) bool {
 		// The single-message view drops what it showed; a late answer for
 		// it is not rendered (bodyGen), and nothing of it is marked read.
 		w.model.bumpBody()
-		w.scheduleMarkRead("")
+		w.scheduleMarkRead()
 		w.pane.leaveForConversation()
 		w.paneQuoted.Clear()
 	}

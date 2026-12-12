@@ -24,6 +24,14 @@ import MalachiCore
 /// panes' breakpoints are measured on the width the open panel leaves
 /// them, so opening it in a narrow window folds the sidebar (and the
 /// list) instead.
+///
+/// The open panel folds the sidebar (`Assistant.PanelSidebar`): the list
+/// moves to the window's edge at the width it had, and the message and the
+/// panel share the rest, half each, until the user drags the panel's
+/// divider (that width is kept apart from the panel's own). Closing the
+/// panel brings the sidebar back, unless it was folded before the panel
+/// opened; a sidebar the user toggles under the open panel is theirs, and
+/// the panel goes back to its own width.
 @MainActor
 final class MainSplitViewController: NSSplitViewController {
     enum Pane: Hashable, CaseIterable {
@@ -42,6 +50,9 @@ final class MainSplitViewController: NSSplitViewController {
     static let listWidthKey = "main-list-width"
     /// The assistant panel's width, written after the user resized it.
     static let assistantWidthKey = "main-assistant-width"
+    static let heldAssistantWidthKey = "main-assistant-held-width"
+    /// What the panel that folded the sidebar leaves the message.
+    static let heldMessageMinimum: CGFloat = 300
     static let assistantMinimum: CGFloat = 260
     static let assistantMaximum: CGFloat = 480
     /// Narrow enough for the default window (1200 pt) to keep all four.
@@ -81,6 +92,12 @@ final class MainSplitViewController: NSSplitViewController {
     /// The panel folds or unfolds with an animation: its frames are not
     /// the user's width meanwhile.
     private var assistantAnimating = false
+    /// Whether the open panel keeps the sidebar folded, and the width the
+    /// user dragged such a panel to (0: half of what the list leaves).
+    private var panelSidebar = Assistant.PanelSidebar()
+    private var heldAssistantWidth = CGFloat(UserDefaults.standard.double(forKey: MainSplitViewController.heldAssistantWidthKey))
+    /// This controller moves the panel's divider: not a drag of the user's.
+    private var applyingAssistantWidth = false
 
     /// Panes collapsed by a breakpoint, to be brought back by widening.
     private var autoCollapsed: Set<Pane> = []
@@ -232,7 +249,31 @@ final class MainSplitViewController: NSSplitViewController {
     /// narrow window is recorded too, like the panes themselves keep it.
     @objc private func splitViewDidResize(_ note: Foundation.Notification) {
         rememberPaneWidths()
-        rememberAssistantWidth()
+        if panelSidebar.holds {
+            followHeldAssistant(dragged: note.userInfo?["NSSplitViewDividerIndex"] != nil)
+        } else {
+            rememberAssistantWidth()
+        }
+    }
+
+    /// The panel that folded the sidebar was resized: by a drag of a
+    /// divider its width is the user's and kept; otherwise (the window's
+    /// width changed) it gets its width for the new room.
+    private func followHeldAssistant(dragged: Bool) {
+        guard appliedDefaultLayout, view.window?.isVisible == true, !assistantItem.isCollapsed,
+              !assistantAnimating, !applyingAssistantWidth else { return }
+        let w = assistantContainer.view.frame.width
+        guard abs(w - assistantShownWidth) > 0.5 else { return }
+        if dragged {
+            heldAssistantWidth = w
+            UserDefaults.standard.set(Double(w), forKey: Self.heldAssistantWidthKey)
+            return
+        }
+        // After this layout pass: moving a divider lays out again.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.panelSidebar.holds, !self.assistantItem.isCollapsed, !self.assistantAnimating else { return }
+            self.applyAssistantWidth(self.assistantShownWidth)
+        }
     }
 
     private func rememberPaneWidths() {
@@ -273,9 +314,28 @@ final class MainSplitViewController: NSSplitViewController {
     var isListCollapsed: Bool { listItem.isCollapsed }
     var isAssistantCollapsed: Bool { assistantItem.isCollapsed }
 
-    /// The panel and the divider before it.
+    /// The panel at its own width and the divider before it: what the
+    /// breakpoints count with, whether or not the panel has folded the
+    /// sidebar and has another width (the three panes are measured as if
+    /// the sidebar still stood beside them).
     private var assistantThickness: CGFloat {
         assistantWidth + splitView.dividerThickness
+    }
+
+    /// The open panel's width: its own, or while it keeps the sidebar
+    /// folded half of what the list leaves the message and the panel (the
+    /// window less the list and the two dividers), or the width it was
+    /// dragged to.
+    private var assistantShownWidth: CGFloat {
+        let room = view.bounds.width - listContainer.view.frame.width - 2 * splitView.dividerThickness
+        return panelSidebar.width(own: assistantWidth, room: room, dragged: heldAssistantWidth,
+                                  minimum: Self.assistantMinimum, messageMinimum: Self.heldMessageMinimum)
+    }
+
+    /// The panel that folded the sidebar has no maximum of its own: the
+    /// message's minimum is its bound.
+    private func applyAssistantLimits() {
+        assistantItem.maximumThickness = panelSidebar.holds ? NSSplitViewItem.unspecifiedDimension : Self.assistantMaximum
     }
 
     /// Called when the list pane folds or unfolds, from a breakpoint, the
@@ -302,8 +362,28 @@ final class MainSplitViewController: NSSplitViewController {
     /// The native toggle (⌃⌘S, the toolbar's sidebar item). A pane the user
     /// toggles is theirs from then on: a breakpoint no longer restores it.
     override func toggleSidebar(_ sender: Any?) {
-        super.toggleSidebar(sender)
+        guard panelSidebar.holds else {
+            super.toggleSidebar(sender)
+            autoCollapsed.remove(.sidebar)
+            return
+        }
+        // Under the open assistant panel: the sidebar comes back as the
+        // user's own, and the panel gives its room back.
+        panelSidebar.toggled()
         autoCollapsed.remove(.sidebar)
+        applyAssistantLimits()
+        let width = assistantWidth
+        // The panel's frames on the way are not a width the user gave it.
+        assistantAnimating = true
+        NSAnimationContext.runAnimationGroup({ _ in
+            super.toggleSidebar(sender)
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.assistantAnimating = false
+                self.applyAssistantWidth(width)
+            }
+        })
     }
 
     /// View ▸ Show/Hide Message List (⌥⌘L).
@@ -335,17 +415,35 @@ final class MainSplitViewController: NSSplitViewController {
 
     /// Folds or unfolds the assistant panel. Unfolding gives it its width
     /// (AppKit restores the width it had when it folded, which for a panel
-    /// that has never been open is not the one it should have).
+    /// that has never been open is not the one it should have) and folds
+    /// the sidebar, whose room the panel takes; folding it brings back the
+    /// sidebar it folded.
     private func setAssistantCollapsed(_ collapsed: Bool, animated: Bool) {
         guard assistantItem.isCollapsed != collapsed else { return }
-        let width = assistantWidth
+        var foldSidebar = false
+        var restoreSidebar = false
+        if collapsed {
+            restoreSidebar = panelSidebar.closed()
+        } else {
+            foldSidebar = panelSidebar.opened(sidebarShown: !sidebarItem.isCollapsed)
+        }
+        let width = assistantShownWidth
         if !collapsed {
+            applyAssistantLimits()
             let frame = assistantContainer.view.frame
             assistantContainer.view.setFrameSize(NSSize(width: width, height: frame.height))
         }
         guard animated else {
+            if foldSidebar {
+                sidebarItem.isCollapsed = true
+            }
             assistantItem.isCollapsed = collapsed
-            if !collapsed {
+            if collapsed {
+                applyAssistantLimits()
+                if restoreSidebar {
+                    bringSidebarBack(animated: false)
+                }
+            } else {
                 applyAssistantWidth(width)
             }
             return
@@ -353,16 +451,40 @@ final class MainSplitViewController: NSSplitViewController {
         assistantAnimating = true
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.allowsImplicitAnimation = true
+            if foldSidebar {
+                sidebarItem.animator().isCollapsed = true
+            }
             assistantItem.animator().isCollapsed = collapsed
+            if restoreSidebar {
+                bringSidebarBack(animated: true)
+            }
         }, completionHandler: { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.assistantAnimating = false
-                if !collapsed, !self.assistantItem.isCollapsed {
-                    self.applyAssistantWidth(width)
+                if collapsed, self.assistantItem.isCollapsed {
+                    self.applyAssistantLimits()
+                } else if !collapsed, !self.assistantItem.isCollapsed {
+                    self.applyAssistantWidth(self.assistantShownWidth)
                 }
             }
         })
+    }
+
+    /// The sidebar the closed panel had folded comes back where the window
+    /// is wide enough for it; in a narrower one it is the breakpoint's from
+    /// here on, and comes back with the width.
+    private func bringSidebarBack(animated: Bool) {
+        guard sidebarItem.isCollapsed else { return }
+        if view.bounds.width >= Self.sidebarBreakpoint {
+            if animated {
+                sidebarItem.animator().isCollapsed = false
+            } else {
+                sidebarItem.isCollapsed = false
+            }
+        } else {
+            autoCollapsed.insert(.sidebar)
+        }
     }
 
     /// Moves the panel's divider so that the open panel is `width` wide.
@@ -371,7 +493,9 @@ final class MainSplitViewController: NSSplitViewController {
               index > 0 else { return }
         splitView.layoutSubtreeIfNeeded()
         guard abs(assistantContainer.view.frame.width - width) > 0.5 else { return }
+        applyingAssistantWidth = true
         splitView.setPosition(splitView.bounds.width - width - splitView.dividerThickness, ofDividerAt: index - 1)
+        applyingAssistantWidth = false
     }
 
     /// The assistant panel's width class (it folds first): when the window
@@ -443,7 +567,19 @@ final class MainSplitViewController: NSSplitViewController {
         }
         if cls == 0, autoCollapsed.contains(.sidebar) {
             autoCollapsed.remove(.sidebar)
-            setCollapsed(sidebarItem, false, animated: animated)
+            if assistantItem.isCollapsed {
+                setCollapsed(sidebarItem, false, animated: animated)
+            } else {
+                // Under the open assistant panel the sidebar stays folded,
+                // the panel's from here on, and the panel takes its room.
+                _ = panelSidebar.opened(sidebarShown: true)
+                applyAssistantLimits()
+                // After this layout pass: moving a divider lays out again.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.panelSidebar.holds, !self.assistantItem.isCollapsed else { return }
+                    self.applyAssistantWidth(self.assistantShownWidth)
+                }
+            }
         }
     }
 

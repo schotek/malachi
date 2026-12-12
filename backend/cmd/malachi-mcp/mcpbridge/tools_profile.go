@@ -130,6 +130,9 @@ func (b *bridge) instructions() string {
 	if b.offersProposals() {
 		s += proposeNote
 	}
+	if b.offersEventProposals() {
+		s += proposeEventNote
+	}
 	if snap := b.startProfile; snap != nil && !b.cfg.inApp && snap.profile.ShareWithMCP && !snap.empty() {
 		s += "\n\n" + profileIntro + "\n" + profileText(snap)
 	}

@@ -1811,6 +1811,90 @@ func ParseDate(d api.Date) (time.Time, bool) {
 	return t, true
 }
 
+// excludedInstants turns EventInput.ExcludedDates into the EXDATEs of a
+// new series: each date must be the day of an instance (a timed event's
+// local date in loc), none twice, and at least one instance must remain.
+func excludedInstants(ev *Event, loc *time.Location, dates []api.Date) ([]time.Time, error) {
+	if ev.Kind != KindMaster || ev.RRule == "" {
+		return nil, invalid("excludedDates without a recurrence")
+	}
+	if len(dates) > api.MaxExcludedDates {
+		return nil, invalid("more than %d excluded dates", api.MaxExcludedDates)
+	}
+	out := make([]time.Time, 0, len(dates))
+	for _, d := range dates {
+		day, ok := ParseDate(d)
+		if !ok {
+			return nil, invalid("bad excluded date")
+		}
+		t, ok := instanceOn(ev, loc, day)
+		if !ok {
+			return nil, invalid("excluded date %s has no instance", day.Format(keyDate))
+		}
+		if slices.ContainsFunc(out, t.Equal) {
+			return nil, invalid("excluded date %s given twice", day.Format(keyDate))
+		}
+		out = append(out, t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Before(out[j]) })
+	// Every excluded date is a distinct instance, so one remains exactly
+	// when the series has more instances than dates excluded.
+	probe := *ev
+	probe.EXDates = nil
+	far := time.Date(recur.MaxUntilYear, 12, 31, 0, 0, 0, 0, time.UTC)
+	occs, _, err := Occurrences(Object{Master: &probe}, Window{From: ev.Start.Add(-48 * time.Hour), To: far}, time.UTC, len(out)+1)
+	if err != nil {
+		return nil, invalid("recurrence not supported")
+	}
+	if len(occs) <= len(out) {
+		return nil, invalid("excludedDates leave no instance")
+	}
+	return out, nil
+}
+
+// instanceOn is the start of the series' instance on day (midnight as if
+// UTC): for an all-day series the day itself, for a timed one the
+// instance whose local date in loc is day.
+func instanceOn(ev *Event, loc *time.Location, day time.Time) (time.Time, bool) {
+	from, to := day, day.AddDate(0, 0, 1)
+	eloc, dt := time.UTC, ev.Start
+	if !ev.AllDay {
+		eloc = loc
+		from = time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, loc)
+		to = from.AddDate(0, 0, 1)
+		dt = ev.Start.In(loc)
+	}
+	if !ev.Start.Before(from) && ev.Start.Before(to) {
+		return ev.Start, true
+	}
+	rule, err := recur.Parse(ev.RRule)
+	if err != nil {
+		return time.Time{}, false
+	}
+	got, _, err := recur.Expand(rule, dt, eloc, recur.Window{From: from, To: to}, 2)
+	if err != nil {
+		return time.Time{}, false
+	}
+	for _, g := range got {
+		if !g.Before(from) && g.Before(to) {
+			if ev.AllDay {
+				return g, true
+			}
+			return g.UTC(), true
+		}
+	}
+	return time.Time{}, false
+}
+
+// DateOf is the day of an instance start t: an all-day start's date, a
+// timed one's local date in the event's zone.
+func (e *Event) DateOf(t time.Time) api.Date {
+	if e.AllDay || e.Floating {
+		return api.Date(t.UTC().Format(keyDate))
+	}
+	return api.Date(t.In(e.Loc()).Format(keyDate))
+}
+
 // FromInput validates an EventInput (event.create, event.update) and
 // returns the event it describes: every limit of §4.8 is invalidArgument
 // (an *api.Error); strings are cleaned first and their caps apply to the
@@ -1884,6 +1968,13 @@ func FromInput(in api.EventInput, opts InputOptions) (Event, error) {
 		ev.Kind, ev.RRule = KindMaster, recur.Normalise(rule)
 		r := toAPIRecurrence(recur.ToAPI(rule, loc))
 		ev.Recurrence = &r
+	}
+	if len(in.ExcludedDates) > 0 {
+		ex, err := excludedInstants(&ev, loc, in.ExcludedDates)
+		if err != nil {
+			return Event{}, err
+		}
+		ev.EXDates = ex
 	}
 	switch {
 	case in.Alerts == nil:

@@ -607,67 +607,13 @@ func (b *bridge) createEvent(ctx context.Context, _ *mcp.CallToolRequest, in cre
 	if len(in.Attendees) > api.MaxEventAttendeesIn {
 		return toolErrorf("at most %d attendees", api.MaxEventAttendeesIn), nil, nil
 	}
-	if len(in.Alerts) > api.MaxEventAlerts {
-		return toolErrorf("at most %d alerts", api.MaxEventAlerts), nil, nil
-	}
-	for _, m := range in.Alerts {
-		if m < 0 || m > api.MaxAlertMinutes {
-			return toolErrorf("alerts are minutes before the start, 0 to %d", api.MaxAlertMinutes), nil, nil
-		}
-	}
-	ev := api.EventInput{
-		Title: in.Title, AllDay: in.AllDay, Location: in.Location, Notes: in.Notes, Alerts: in.Alerts,
-	}
-	if len(in.Title) > api.MaxEventTitleBytes || len(in.Location) > api.MaxEventLocationBytes || len(in.Notes) > api.MaxEventNotesBytes {
-		return toolErrorf("title, location or notes are too long (limits %d, %d and %d bytes)", api.MaxEventTitleBytes, api.MaxEventLocationBytes, api.MaxEventNotesBytes), nil, nil
-	}
-	if in.AllDay {
-		sd, err := time.Parse("2006-01-02", in.StartDate)
-		if err != nil {
-			return toolErrorf("an all-day event needs startDate as 2026-10-14"), nil, nil
-		}
-		ed := sd.AddDate(0, 0, 1)
-		if in.EndDate != "" {
-			if ed, err = time.Parse("2006-01-02", in.EndDate); err != nil {
-				return toolErrorf("endDate must be a date such as 2026-10-15"), nil, nil
-			}
-			if !ed.After(sd) {
-				return toolErrorf("endDate is the day after the last day and must be after startDate"), nil, nil
-			}
-		}
-		ev.StartDate, ev.EndDate = api.Date(sd.Format("2006-01-02")), api.Date(ed.Format("2006-01-02"))
-	} else {
-		loc, zone, err := zoneOf(in.TimeZone)
-		if err != nil {
-			return toolErrorf("%v", err), nil, nil
-		}
-		s, err1 := time.ParseInLocation("2006-01-02T15:04:05", in.Start, loc)
-		if err1 != nil {
-			s, err1 = time.ParseInLocation("2006-01-02T15:04", in.Start, loc)
-		}
-		e, err2 := time.ParseInLocation("2006-01-02T15:04:05", in.End, loc)
-		if err2 != nil {
-			e, err2 = time.ParseInLocation("2006-01-02T15:04", in.End, loc)
-		}
-		if err1 != nil || err2 != nil {
-			return toolErrorf("start and end are required as local date-times such as 2026-10-14T09:00:00 (in timeZone)"), nil, nil
-		}
-		if !e.After(s) {
-			return toolErrorf("end must be after start"), nil, nil
-		}
-		if zone == "UTC" {
-			// A local zone without an IANA name is sent as the same instants in UTC.
-			s, e = s.UTC(), e.UTC()
-		}
-		ev.Start, ev.End = api.LocalDateTime(s.Format("2006-01-02T15:04:05")), api.LocalDateTime(e.Format("2006-01-02T15:04:05"))
-		ev.TimeZone = api.TimeZone(zone)
-	}
-	if r := in.Recurrence; r != nil {
-		rr, err := recurrenceOf(r)
-		if err != nil {
-			return toolErrorf("%v", err), nil, nil
-		}
-		ev.Recurrence = rr
+	ev, msg := eventInputOf(eventFields{
+		Title: in.Title, AllDay: in.AllDay, Start: in.Start, End: in.End, TimeZone: in.TimeZone,
+		StartDate: in.StartDate, EndDate: in.EndDate, Location: in.Location, Notes: in.Notes,
+		Recurrence: in.Recurrence, Alerts: in.Alerts,
+	})
+	if msg != "" {
+		return toolErrorf("%s", msg), nil, nil
 	}
 	for _, a := range in.Attendees {
 		if !strings.Contains(a.Address, "@") || strings.ContainsAny(a.Address, "\r\n<>") {
@@ -699,6 +645,82 @@ func (b *bridge) createEvent(ctx context.Context, _ *mcp.CallToolRequest, in cre
 	}
 	title, _ := capText(oneLine(e.Title), 200)
 	return textResult(head + "\ntitle as stored:\n" + fenced(newNonce(), title)), nil, nil
+}
+
+// eventFields are the event fields create_event and propose_event share.
+type eventFields struct {
+	Title, Start, End, TimeZone, StartDate, EndDate, Location, Notes string
+	AllDay                                                           bool
+	Recurrence                                                       *createEventRecurrence
+	Alerts                                                           []int
+}
+
+// eventInputOf checks the shared fields and builds the event input; a
+// non-empty message is the tool error.
+func eventInputOf(in eventFields) (api.EventInput, string) {
+	if len(in.Alerts) > api.MaxEventAlerts {
+		return api.EventInput{}, fmt.Sprintf("at most %d alerts", api.MaxEventAlerts)
+	}
+	for _, m := range in.Alerts {
+		if m < 0 || m > api.MaxAlertMinutes {
+			return api.EventInput{}, fmt.Sprintf("alerts are minutes before the start, 0 to %d", api.MaxAlertMinutes)
+		}
+	}
+	ev := api.EventInput{
+		Title: in.Title, AllDay: in.AllDay, Location: in.Location, Notes: in.Notes, Alerts: in.Alerts,
+	}
+	if len(in.Title) > api.MaxEventTitleBytes || len(in.Location) > api.MaxEventLocationBytes || len(in.Notes) > api.MaxEventNotesBytes {
+		return api.EventInput{}, fmt.Sprintf("title, location or notes are too long (limits %d, %d and %d bytes)", api.MaxEventTitleBytes, api.MaxEventLocationBytes, api.MaxEventNotesBytes)
+	}
+	if in.AllDay {
+		sd, err := time.Parse("2006-01-02", in.StartDate)
+		if err != nil {
+			return api.EventInput{}, "an all-day event needs startDate as 2026-10-14"
+		}
+		ed := sd.AddDate(0, 0, 1)
+		if in.EndDate != "" {
+			if ed, err = time.Parse("2006-01-02", in.EndDate); err != nil {
+				return api.EventInput{}, "endDate must be a date such as 2026-10-15"
+			}
+			if !ed.After(sd) {
+				return api.EventInput{}, "endDate is the day after the last day and must be after startDate"
+			}
+		}
+		ev.StartDate, ev.EndDate = api.Date(sd.Format("2006-01-02")), api.Date(ed.Format("2006-01-02"))
+	} else {
+		loc, zone, err := zoneOf(in.TimeZone)
+		if err != nil {
+			return api.EventInput{}, err.Error()
+		}
+		s, err1 := time.ParseInLocation("2006-01-02T15:04:05", in.Start, loc)
+		if err1 != nil {
+			s, err1 = time.ParseInLocation("2006-01-02T15:04", in.Start, loc)
+		}
+		e, err2 := time.ParseInLocation("2006-01-02T15:04:05", in.End, loc)
+		if err2 != nil {
+			e, err2 = time.ParseInLocation("2006-01-02T15:04", in.End, loc)
+		}
+		if err1 != nil || err2 != nil {
+			return api.EventInput{}, "start and end are required as local date-times such as 2026-10-14T09:00:00 (in timeZone)"
+		}
+		if !e.After(s) {
+			return api.EventInput{}, "end must be after start"
+		}
+		if zone == "UTC" {
+			// A local zone without an IANA name is sent as the same instants in UTC.
+			s, e = s.UTC(), e.UTC()
+		}
+		ev.Start, ev.End = api.LocalDateTime(s.Format("2006-01-02T15:04:05")), api.LocalDateTime(e.Format("2006-01-02T15:04:05"))
+		ev.TimeZone = api.TimeZone(zone)
+	}
+	if r := in.Recurrence; r != nil {
+		rr, err := recurrenceOf(r)
+		if err != nil {
+			return api.EventInput{}, err.Error()
+		}
+		ev.Recurrence = rr
+	}
+	return ev, ""
 }
 
 // recurrenceOf validates the simple recurrence shape of create_event.

@@ -101,13 +101,32 @@ public sealed partial class BoardColumnsView : UserControl, IBoardStyleContent
     /// <inheritdoc/>
     public bool FocusContent()
     {
+        // As the last input had it: entering the board with a click draws no
+        // focus rectangle on the first card.
         if (panes.FirstOrDefault(p => p.List.SelectedIndex >= 0) is { } held)
         {
-            return FocusRow(held, held.List.SelectedIndex);
+            return FocusRow(held, held.List.SelectedIndex, FocusState.Programmatic);
         }
         if (panes.FirstOrDefault(p => p.SelectableRows().Any()) is { } first)
         {
-            return FocusRow(first, first.SelectableRows().First());
+            return FocusRow(first, first.SelectableRows().First(), FocusState.Programmatic);
+        }
+        return panes.Count > 0 && panes[0].List.Focus(FocusState.Programmatic);
+    }
+
+    /// <inheritdoc/>
+    public bool FocusCase(BoardCaseId? id)
+    {
+        if (id is { } wanted)
+        {
+            foreach (var pane in panes)
+            {
+                var row = pane.SelectableRows().FirstOrDefault(i => BoardItems.CaseOf(pane.Items[i]) == wanted, -1);
+                if (row >= 0)
+                {
+                    return FocusRow(pane, row, FocusState.Programmatic);
+                }
+            }
         }
         return panes.Count > 0 && panes[0].List.Focus(FocusState.Programmatic);
     }
@@ -344,17 +363,19 @@ public sealed partial class BoardColumnsView : UserControl, IBoardStyleContent
         controller.Select(id);
     }
 
-    private static bool FocusRow(Pane pane, int row)
+    // The arrows move the keyboard: the focus rectangle shows. Giving the
+    // keyboard back (FocusCase) follows the last input instead.
+    private static bool FocusRow(Pane pane, int row, FocusState how = FocusState.Keyboard)
     {
         if (row < 0 || row >= pane.Items.Count)
         {
-            return pane.List.Focus(FocusState.Keyboard);
+            return pane.List.Focus(how);
         }
         pane.List.ScrollIntoView(pane.Items[row]);
         pane.List.UpdateLayout();
         return pane.List.ContainerFromIndex(row) is ListViewItem container
-            ? container.Focus(FocusState.Keyboard)
-            : pane.List.Focus(FocusState.Keyboard);
+            ? container.Focus(how)
+            : pane.List.Focus(how);
     }
 
     private void OnSelectionChanged(Pane pane)

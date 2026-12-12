@@ -345,12 +345,21 @@ func (s *Store) ListThreads(ctx context.Context, accountID, folderID, cursor str
 		prefix, cmp, order = "T", "<", "DESC"
 	case api.SortDateAsc:
 		prefix, cmp, order = "t", ">", "ASC"
+	case api.SortFlaggedFirst:
+		prefix, cmp, order = "Tf", "<", "DESC"
 	default:
 		return nil, "", 0, fmt.Errorf("list threads: unsupported sort %q", sortOrder)
 	}
+	flaggedFirst := sortOrder == api.SortFlaggedFirst
 	var cursorStamp, cursorID string
+	cursorFlagged := 0
 	if cursor != "" {
-		if cursorStamp, cursorID, err = decodeSortCursor(cursor, prefix); err != nil {
+		if flaggedFirst {
+			cursorFlagged, cursorStamp, cursorID, err = decodeFlaggedCursor(cursor, prefix)
+		} else {
+			cursorStamp, cursorID, err = decodeSortCursor(cursor, prefix)
+		}
+		if err != nil {
 			return nil, "", 0, err
 		}
 	}
@@ -379,11 +388,19 @@ func (s *Store) ListThreads(ctx context.Context, accountID, folderID, cursor str
 
 	query := `WITH t AS (` + grouped + `) SELECT thread_id, n, unread, flagged, att, latest FROM t`
 	args := []any{folderID, folderID}
-	if cursor != "" {
+	switch {
+	case cursor != "" && flaggedFirst:
+		query += ` WHERE (flagged < ? OR (flagged = ? AND (latest < ? OR (latest = ? AND thread_id < ?))))`
+		args = append(args, cursorFlagged, cursorFlagged, cursorStamp, cursorStamp, cursorID)
+	case cursor != "":
 		query += ` WHERE (latest ` + cmp + ` ? OR (latest = ? AND thread_id ` + cmp + ` ?))`
 		args = append(args, cursorStamp, cursorStamp, cursorID)
 	}
-	query += ` ORDER BY latest ` + order + `, thread_id ` + order + ` LIMIT ?`
+	if flaggedFirst {
+		query += ` ORDER BY flagged DESC, latest DESC, thread_id DESC LIMIT ?`
+	} else {
+		query += ` ORDER BY latest ` + order + `, thread_id ` + order + ` LIMIT ?`
+	}
 	args = append(args, limit+1)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -404,7 +421,12 @@ func (s *Store) ListThreads(ctx context.Context, accountID, folderID, cursor str
 	}
 	if len(groups) > limit {
 		groups = groups[:limit]
-		next = encodeSortCursor(prefix, groups[limit-1].latest, groups[limit-1].id)
+		last := groups[limit-1]
+		if flaggedFirst {
+			next = encodeFlaggedCursor(prefix, last.flagged, last.latest, last.id)
+		} else {
+			next = encodeSortCursor(prefix, last.latest, last.id)
+		}
 	}
 	items, err = s.threadRows(ctx, accountID, folderID, groups)
 	if err != nil {
@@ -437,10 +459,17 @@ func (s *Store) ListThreadsIn(ctx context.Context, folders []FolderRef, cursor s
 	if cmp == ">" {
 		order = "ASC"
 	}
+	flaggedFirst := sortOrder == api.SortFlaggedFirst
 	var cursorStamp, cursorFolder, cursorThread string
+	cursorFlagged := 0
 	if cursor != "" {
 		var key string
-		if cursorStamp, key, err = decodeSortCursor(cursor, prefix); err != nil {
+		if flaggedFirst {
+			cursorFlagged, cursorStamp, key, err = decodeFlaggedCursor(cursor, prefix)
+		} else {
+			cursorStamp, key, err = decodeSortCursor(cursor, prefix)
+		}
+		if err != nil {
 			return nil, "", 0, err
 		}
 		var ok bool
@@ -474,11 +503,20 @@ func (s *Store) ListThreadsIn(ctx context.Context, folders []FolderRef, cursor s
 
 	query := `WITH t AS (` + grouped + `) SELECT folder_id, thread_id, n, unread, flagged, att, latest FROM t`
 	args := append([]any(nil), groupArgs...)
-	if cursor != "" {
-		query += ` WHERE (latest ` + cmp + ` ? OR (latest = ? AND (folder_id ` + cmp + ` ? OR (folder_id = ? AND thread_id ` + cmp + ` ?))))`
+	keyset := `(latest ` + cmp + ` ? OR (latest = ? AND (folder_id ` + cmp + ` ? OR (folder_id = ? AND thread_id ` + cmp + ` ?))))`
+	switch {
+	case cursor != "" && flaggedFirst:
+		query += ` WHERE (flagged < ? OR (flagged = ? AND ` + keyset + `))`
+		args = append(args, cursorFlagged, cursorFlagged, cursorStamp, cursorStamp, cursorFolder, cursorFolder, cursorThread)
+	case cursor != "":
+		query += ` WHERE ` + keyset
 		args = append(args, cursorStamp, cursorStamp, cursorFolder, cursorFolder, cursorThread)
 	}
-	query += ` ORDER BY latest ` + order + `, folder_id ` + order + `, thread_id ` + order + ` LIMIT ?`
+	if flaggedFirst {
+		query += ` ORDER BY flagged DESC, latest DESC, folder_id DESC, thread_id DESC LIMIT ?`
+	} else {
+		query += ` ORDER BY latest ` + order + `, folder_id ` + order + `, thread_id ` + order + ` LIMIT ?`
+	}
 	args = append(args, limit+1)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -500,7 +538,11 @@ func (s *Store) ListThreadsIn(ctx context.Context, folders []FolderRef, cursor s
 	if len(groups) > limit {
 		groups = groups[:limit]
 		last := groups[limit-1]
-		next = encodeSortCursor(prefix, last.latest, last.folder+"\x00"+last.id)
+		if flaggedFirst {
+			next = encodeFlaggedCursor(prefix, last.flagged, last.latest, last.folder+"\x00"+last.id)
+		} else {
+			next = encodeSortCursor(prefix, last.latest, last.folder+"\x00"+last.id)
+		}
 	}
 
 	// The rows of each folder as ListThreads makes them, then back in the

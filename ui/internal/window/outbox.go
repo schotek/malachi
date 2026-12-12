@@ -160,7 +160,7 @@ func (w *Window) showOutboxState(id api.MessageID) {
 		renderOutboxBanner(w.outboxBanner, m)
 	}
 	if mw, ok := w.openMessages[id]; ok {
-		renderOutboxBanner(mw.banner, m)
+		mw.renderOutbox(m)
 	}
 }
 

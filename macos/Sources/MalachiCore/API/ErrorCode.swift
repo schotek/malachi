@@ -70,6 +70,9 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable, Expressi
     /// No open assistant session with that id on this connection (ended,
     /// timed out, another connection's; docs/api.md §4.18).
     public static let assistantSessionNotFound: ErrorCode = 1113
+    /// No event proposal with that id (it expired, the daemon restarted;
+    /// docs/api.md §4.18).
+    public static let eventProposalNotFound: ErrorCode = 1114
 
     // 1200–1299: authentication.
     /// Credentials missing or token expired; see notify.authRequired.
@@ -177,7 +180,7 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable, Expressi
         .readOnly, .invitationsUnavailable,
         .accountNotFound, .folderNotFound, .messageNotFound, .threadNotFound, .draftNotFound, .attachmentNotFound,
         .caseNotFound, .calendarNotFound, .eventNotFound, .crmItemNotFound, .contactNotFound, .addressBookNotFound,
-        .ruleNotFound, .assistantSessionNotFound,
+        .ruleNotFound, .assistantSessionNotFound, .eventProposalNotFound,
         .authRequired, .authFailed, .keyringError, .oauthClientMissing, .calendarConsentRequired,
         .crmSignInUnsupported, .contactsConsentRequired, .assistantConsentRequired,
         .offline, .networkError, .serverError, .tlsError, .serverTimeout, .messageGone, .eventGone, .crmDuplicate,
@@ -245,6 +248,7 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable, Expressi
         .addressBookReadOnly: "addressBookReadOnly",
         .revocationFailed: "revocationFailed",
         .assistantSessionNotFound: "assistantSessionNotFound",
+        .eventProposalNotFound: "eventProposalNotFound",
         .assistantConsentRequired: "assistantConsentRequired",
         .assistantUnavailable: "assistantUnavailable",
         .assistantSessionBusy: "assistantSessionBusy",

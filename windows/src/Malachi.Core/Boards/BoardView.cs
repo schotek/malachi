@@ -322,6 +322,8 @@ public static partial class Board
                 SpokenTitle = title.Spoken,
                 Person = CleanLine(c.Person, Cap.Person),
                 Quote = CleanLine(a.DueQuote, Cap.Quote),
+                Offered = DeadlineOffered(c, true),
+                DueEvent = DeadlineLinked(c, true),
             });
         }
         return [.. Enum.GetValues<DueGroupKind>()
@@ -699,6 +701,8 @@ public static partial class Board
                 MessagesLoading = c.Messages is null && !c.MessagesFailed,
                 MessagesNote = messagesNote,
                 MessagesRetry = c.Messages is null && c.MessagesFailed,
+                DueOffered = DeadlineOffered(c, Annotated),
+                DueEvent = DeadlineLinked(c, Annotated),
             };
         }
 

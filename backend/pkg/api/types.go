@@ -1068,6 +1068,10 @@ type SortOrder string
 const (
 	SortDateDesc SortOrder = "dateDesc"
 	SortDateAsc  SortOrder = "dateAsc"
+	// SortFlaggedFirst lists the flagged rows first (a thread is flagged
+	// when any member in scope is), each group newest first as
+	// SortDateDesc, so a folder's flagged mail is on the first pages.
+	SortFlaggedFirst SortOrder = "flaggedFirst"
 )
 
 // MessageFilter narrows a message listing to a subset of the folder. The

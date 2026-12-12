@@ -1075,18 +1075,22 @@ func refFolderIDs(refs []FolderRef) []string {
 }
 
 // checkSortCursor rejects an unsupported sort order and a cursor that is
-// not one of this order's (prefix desc or asc).
+// not one of this order's (prefix desc or asc, or the flagged-first
+// prefixes of desc).
 func checkSortCursor(cursor string, sortOrder api.SortOrder, desc, asc string) error {
 	prefix, _, err := messageCursorPrefix(sortOrder, desc, asc)
 	if err != nil {
 		return err
 	}
-	if cursor != "" {
-		if _, _, err := decodeSortCursor(cursor, prefix); err != nil {
-			return err
-		}
+	if cursor == "" {
+		return nil
 	}
-	return nil
+	if sortOrder == api.SortFlaggedFirst {
+		_, _, _, err = decodeFlaggedCursor(cursor, prefix)
+		return err
+	}
+	_, _, err = decodeSortCursor(cursor, prefix)
+	return err
 }
 
 // messageCursorPrefix resolves the sort order to the cursor prefix, the
@@ -1097,6 +1101,8 @@ func messageCursorPrefix(sortOrder api.SortOrder, desc, asc string) (prefix, cmp
 		return desc, "<", nil
 	case api.SortDateAsc:
 		return asc, ">", nil
+	case api.SortFlaggedFirst:
+		return desc + "f", "<", nil
 	default:
 		return "", "", fmt.Errorf("list messages: unsupported sort %q", sortOrder)
 	}
@@ -1116,9 +1122,16 @@ func (s *Store) listMessagesWhere(ctx context.Context, where string, args []any,
 	if cmp == ">" {
 		order = "ASC"
 	}
+	flaggedFirst := sortOrder == api.SortFlaggedFirst
 	var cursorStamp, cursorID string
+	cursorFlagged := 0
 	if cursor != "" {
-		if cursorStamp, cursorID, err = decodeSortCursor(cursor, prefix); err != nil {
+		if flaggedFirst {
+			cursorFlagged, cursorStamp, cursorID, err = decodeFlaggedCursor(cursor, prefix)
+		} else {
+			cursorStamp, cursorID, err = decodeSortCursor(cursor, prefix)
+		}
+		if err != nil {
 			return nil, "", 0, err
 		}
 	}
@@ -1137,11 +1150,19 @@ func (s *Store) listMessagesWhere(ctx context.Context, where string, args []any,
 
 	query := `SELECT ` + messageColumns + ` FROM messages` + where
 	args = append([]any(nil), args...)
-	if cursor != "" {
+	switch {
+	case cursor != "" && flaggedFirst:
+		query += ` AND (flagged < ? OR (flagged = ? AND (date < ? OR (date = ? AND id < ?))))`
+		args = append(args, cursorFlagged, cursorFlagged, cursorStamp, cursorStamp, cursorID)
+	case cursor != "":
 		query += ` AND (date ` + cmp + ` ? OR (date = ? AND id ` + cmp + ` ?))`
 		args = append(args, cursorStamp, cursorStamp, cursorID)
 	}
-	query += ` ORDER BY date ` + order + `, id ` + order + ` LIMIT ?`
+	if flaggedFirst {
+		query += ` ORDER BY flagged DESC, date DESC, id DESC LIMIT ?`
+	} else {
+		query += ` ORDER BY date ` + order + `, id ` + order + ` LIMIT ?`
+	}
 	args = append(args, limit+1)
 
 	rows, err := s.db.QueryContext(ctx, query, args...)
@@ -1163,7 +1184,12 @@ func (s *Store) listMessagesWhere(ctx context.Context, where string, args []any,
 	}
 	if len(items) > limit {
 		items = items[:limit]
-		next = encodeSortCursor(prefix, stamps[limit-1], items[limit-1].ID)
+		if flaggedFirst {
+			_, _, flagged := encodeFlags(items[limit-1].Flags)
+			next = encodeFlaggedCursor(prefix, flagged, stamps[limit-1], items[limit-1].ID)
+		} else {
+			next = encodeSortCursor(prefix, stamps[limit-1], items[limit-1].ID)
+		}
 	}
 	if err := attachInvitations(ctx, s.db, items); err != nil {
 		return nil, "", 0, err
@@ -1414,6 +1440,29 @@ func sameFlags(a, b []api.Flag) bool {
 // "<d|a>\x00<date stamp>\x00<id>", base64url without padding.
 func encodeSortCursor(prefix, stamp, id string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(prefix + "\x00" + stamp + "\x00" + id))
+}
+
+// encodeFlaggedCursor is the cursor of a flagged-first order: the group
+// (flagged or not) is part of the prefix, so the keyset is
+// (flagged, stamp, id).
+func encodeFlaggedCursor(prefix string, flagged int, stamp, id string) string {
+	bit := "0"
+	if flagged != 0 {
+		bit = "1"
+	}
+	return encodeSortCursor(prefix+bit, stamp, id)
+}
+
+// decodeFlaggedCursor reads a cursor of encodeFlaggedCursor; flagged is 1
+// or 0 as the column holds it.
+func decodeFlaggedCursor(c, prefix string) (flagged int, stamp, id string, err error) {
+	if stamp, id, err = decodeSortCursor(c, prefix+"1"); err == nil {
+		return 1, stamp, id, nil
+	}
+	if stamp, id, err = decodeSortCursor(c, prefix+"0"); err == nil {
+		return 0, stamp, id, nil
+	}
+	return 0, "", "", ErrBadCursor
 }
 
 func decodeSortCursor(c, prefix string) (stamp, id string, err error) {

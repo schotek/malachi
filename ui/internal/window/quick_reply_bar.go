@@ -257,6 +257,9 @@ func newQuickReplyBar(w *Window, b *gtk.Builder, ctrl *quickreply.Controller) *q
 
 	bar.bindInput()
 	bar.scroller.HAdjustment().ConnectChanged(bar.queueFollowWidth)
+	settle := settleFieldScroll(bar.scroller, bar.text)
+	bar.scroller.VAdjustment().ConnectChanged(settle)
+	bar.scroller.VAdjustment().ConnectValueChanged(settle)
 	bar.setController(ctrl)
 	return bar
 }
@@ -551,4 +554,32 @@ func (bar *quickReplyBar) holdsKeyboard() bool {
 		return false
 	}
 	return coreglib.BaseObject(f).Eq(bar.root) || gtk.BaseWidget(f).IsAncestor(bar.root)
+}
+
+// settleFieldScroll is the handler of a growing field's vertical
+// adjustment (changed and value-changed) that keeps a field whose text
+// fits unscrolled. The text view scrolls to the cursor when a line is
+// added, while the field is still its old height; the field then grows to
+// the text (the scroller propagates the natural height), and GTK leaves it
+// scrolled by the line with the first line cut and a scrollbar, until the
+// next change. The quick reply's field and the assistant panel's.
+func settleFieldScroll(scroller *gtk.ScrolledWindow, text *gtk.TextView) func() {
+	settling := false
+	return func() {
+		va := scroller.VAdjustment()
+		height := float64(text.Height())
+		if height <= 0 || va.Upper() > height {
+			return
+		}
+		if va.Value() != va.Lower() {
+			va.SetValue(va.Lower())
+		}
+		if va.PageSize() < va.Upper() && !settling {
+			settling = true
+			glib.IdleAdd(func() {
+				settling = false
+				text.QueueAllocate()
+			})
+		}
+	}
 }

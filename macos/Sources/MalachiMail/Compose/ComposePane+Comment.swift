@@ -53,7 +53,7 @@ extension ComposePane {
         commentHeader?.onVisibilityChanged = { [weak self] in
             self?.draft.markDirty()
         }
-        // Inline: the footer has no Attach.
+        // Neither the inline footer nor the window's card has Attach.
         attachButton?.isHidden = true
     }
 

@@ -718,6 +718,7 @@ extension Assistant {
         case "create_draft": return L10n.T("Saving a draft…")
         case "get_user_profile": return L10n.T("Reading your profile…")
         case "propose_profile_note": return L10n.T("Suggesting a note for your profile…")
+        case "propose_event": return L10n.T("Preparing events for your calendar…")
         default: return L10n.T("Using a tool…")
         }
     }

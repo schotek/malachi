@@ -40,8 +40,10 @@ const assistantIcon = "malachi-assistant-symbolic"
 
 // rewriteUI is the compose window's rewrite (ui/internal/assistant
 // rewrite.go, the In App target; macOS ComposeRewriteViewController and
-// ComposeWindowController): the header's Assistant button while the
-// one-shot requests can run, and its popover, which rewrites the selection
+// ComposeWindowController): the popover of the Assistant button of the
+// action card's assistant row (write.go, which shows the row while the
+// one-shot requests can run and sends the button's click here when the
+// message has text), which rewrites the selection
 // or the user's own text above the quoted original (what the editor holds
 // before the attribution line of Params.Attribution) with the user's
 // Claude Code, and puts the answer in its place or below it as plain text
@@ -75,11 +77,12 @@ type rewriteUI struct {
 	remove  func()
 }
 
-// wireRewrite builds the rewrite from the window's builder b.
+// wireRewrite builds the rewrite from the window's builder b; its popover
+// points at the Assistant button of the pane's action card.
 func (w *Window) wireRewrite(b *gtk.Builder) {
 	u := &rewriteUI{
 		w:            w,
-		button:       b.GetObject("rewrite_button").Cast().(*gtk.Button),
+		button:       w.pane.bar.assistant,
 		popover:      b.GetObject("rewrite_popover").Cast().(*gtk.Popover),
 		title:        b.GetObject("rewrite_title").Cast().(*gtk.Label),
 		custom:       b.GetObject("rewrite_custom").Cast().(*gtk.Entry),
@@ -93,9 +96,6 @@ func (w *Window) wireRewrite(b *gtk.Builder) {
 	w.rewrite = u
 	tr := i18n.Catalog{}
 	t := assistant.ComposeTexts(tr)
-	label := assistant.Texts(tr).Assistant
-	u.button.SetIconName(assistantIcon)
-	u.button.SetTooltipText(label)
 	u.popover.SetParent(u.button)
 	presets := b.GetObject("rewrite_presets").Cast().(*adw.WrapBox)
 	for _, r := range assistant.Rewrites {
@@ -116,7 +116,6 @@ func (w *Window) wireRewrite(b *gtk.Builder) {
 	u.insert.ConnectClicked(func() { u.apply(true) })
 	u.replace.SetLabel(t.Replace)
 	u.replace.ConnectClicked(func() { u.apply(false) })
-	u.button.ConnectClicked(u.clicked)
 	// The popover went (Discard, a click elsewhere, Escape, an apply): a
 	// running request ends.
 	u.popover.ConnectClosed(func() {
@@ -149,15 +148,13 @@ func (u *rewriteUI) available() bool {
 	return u.w.m.Assistant != nil && u.w.m.Assistant.CanRunInApp()
 }
 
-// sync shows the button while the rewrite can run, and closes the popover
-// when it cannot.
+// sync closes the popover when the rewrite cannot run (the button goes
+// with the assistant's row, write.go).
 func (u *rewriteUI) sync() {
 	if u.w.pane.dc.draft.closed {
 		return
 	}
-	ok := u.available()
-	u.button.SetVisible(ok)
-	if !ok && u.popover.Visible() {
+	if !u.available() && u.popover.Visible() {
 		u.popover.Popdown()
 	}
 }
@@ -175,7 +172,8 @@ func (u *rewriteUI) close() {
 	u.popover.Unparent()
 }
 
-// clicked is the Assistant button: the popover, or it closes. The first
+// clicked is the Assistant button with text in the message (write.go
+// quick): the popover, or it closes. The first
 // request ever asks for consent first, so that the question does not close
 // the popover under it.
 func (u *rewriteUI) clicked() {

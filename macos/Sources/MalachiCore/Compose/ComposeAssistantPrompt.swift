@@ -36,6 +36,15 @@ public enum ComposeAssistantPrompt {
         /// The heading of the quoted panel and its checkbox.
         public var quoted: String
         public var include: String
+        /// The field's placeholder where an instruction is needed: for a
+        /// new message with nothing written, and for text already written.
+        public var required: String
+        public var change: String
+        /// What the bar says when it was asked without that instruction.
+        public var needMessage: String
+        public var needChange: String
+        /// What the field shows while the assistant works.
+        public var writing: String
     }
 
     /// assistant.WriteTexts.
@@ -47,12 +56,24 @@ public enum ComposeAssistantPrompt {
             // TRANSLATORS: Heading of the panel under the compose window's editor that shows the message being replied to or forwarded.
             quoted: L10n.T("Quoted Message"),
             // TRANSLATORS: A checkbox in the compose window: whether the reply includes the quoted message.
-            include: L10n.T("Include in Reply")
+            include: L10n.T("Include in Reply"),
+            // TRANSLATORS: Placeholder of the assistant's field in the compose window of a new, still empty message.
+            required: L10n.T("What should the message say?"),
+            // TRANSLATORS: Placeholder of the assistant's field in the compose window once the message has text.
+            change: L10n.T("How should the assistant change the text?"),
+            // TRANSLATORS: Shown under the assistant's field in the compose window when it was left empty.
+            needMessage: L10n.T("Enter what the message should say."),
+            // TRANSLATORS: Shown under the assistant's field in the compose window when it was left empty.
+            needChange: L10n.T("Enter how the text should change."),
+            // TRANSLATORS: Shown in the assistant's field of the compose window while the assistant writes.
+            writing: L10n.T("The assistant is writing…")
         )
         switch kind {
         case .forward:
             // TRANSLATORS: A button of the assistant's bar in the compose window of a forward.
             s.write = L10n.T("Write an Introduction")
+            // TRANSLATORS: Placeholder of the assistant's field in the compose window of a forward; without an instruction the assistant writes the introduction from the forwarded message.
+            s.instruction = L10n.T("Write an introduction: what should it say? (optional)")
             // TRANSLATORS: A checkbox in the compose window: whether the forward includes the forwarded message.
             s.include = L10n.T("Include in Forward")
         case .new, .edit:
@@ -61,6 +82,8 @@ public enum ComposeAssistantPrompt {
         case .reply, .replyAll:
             // TRANSLATORS: A button of the assistant's bar in the compose window of a reply.
             s.write = L10n.T("Write a Reply")
+            // TRANSLATORS: Placeholder of the assistant's field in the compose window of a reply; without an instruction the assistant writes the reply from the message replied to.
+            s.instruction = L10n.T("Write a reply: what should it say? (optional)")
         }
         return s
     }

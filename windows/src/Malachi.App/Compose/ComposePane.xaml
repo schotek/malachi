@@ -4,32 +4,44 @@ SPDX-FileCopyrightText: 2026 Vladislav Janeček
 SPDX-License-Identifier: GPL-3.0-or-later
 
 Port of macos/Sources/MalachiMail/Compose/ComposePane.swift (buildContent,
-buildInlineContent, footerRow, makeEditorBox); GTK:
-ui/data/ui/compose_pane.blp (pane_root) and ui/internal/compose/pane_layout.go
-(buildInlineFooter). The content of a compose window, and of the board's
-inline reply, top to bottom:
+makeFormatCapsule, makeActionCard, makeQuoteSection, buildInlineContent,
+footerRow, makeEditorBox); GTK: ui/data/ui/compose_pane.blp (pane_root) and
+ui/internal/compose/pane_layout.go (buildInlineFooter). The content of a
+compose window, and of the board's inline reply.
 
-- the card of header fields, or in comment mode the card of the issue in
-  its place (ComposePane.Comment.cs); margins 12, 12, 12, 6 in the window,
-  none but 6 below inline, where the card has no From row;
-- the attachment tiles in their band (hidden while there are none; an
-  Auto row, so the editor never squeezes them);
-- the formatting bar (margins 6 in the window), the plain-text hint
-  (hidden while rich text is sent);
-- the editor: filling the rest in the window (at least 100 px), inline as
-  tall as its document between EditorHeight's minimum and cap
-  (ComposePane.xaml.cs);
-- in the window, a new reply's or forward's prepared original apart from
-  the editor (compose_extras.blp quote_section, ComposePane.Quote.cs): a
-  separator, the flat disclosure "Quoted Message", which only hides the
-  view, and the checkbox "Include in Reply" / "Include in Forward", then the
-  original read-only, 180 px; hidden without one, and inline;
-- in the window the assistant's bar (compose_extras.blp assistant_bar,
-  ComposeAssistantBar), which the window shows and wires; hidden inline;
-- in the window the status line (margins 12, 4) under the toast overlay;
-  inline the footer row [Attach] status … [Discard] [Send], whose Send has
-  no key of its own (Ctrl+Enter and Ctrl+S are the pane's accelerators,
-  scoped to it), and the host shows the toasts.
+The window layout (as this file stands), one sheet of the editor's
+background from the title bar down, top to bottom:
+
+- the header fields as plain rows ruled by hairlines (ComposeHeader.Plain),
+  or in comment mode the card of the issue in their place
+  (ComposePane.Comment.cs);
+- the plain-text hint (hidden while rich text is sent);
+- the editor filling the rest (at least 100 px), and floating over its
+  bottom end, while the card's Formatting toggle is on, the formatting bar
+  as a pill (without its image button: the card has one); the editor's
+  document keeps room under its last line meanwhile
+  (ComposeWebView.SetBottomPadding);
+- a new reply's or forward's prepared original apart from the editor
+  (ComposePane.Quote.cs): a hairline set in like the header's rows, which is
+  a handle that shares the height between the editor and the original; a row
+  with the disclosure that says who wrote the original (the attribution;
+  "Quoted Message" without one) and, at its end, the checkbox "Include in
+  Reply" / "Include in Forward"; then the original read-only, as tall as it
+  is up to two fifths of the pane (Core's QuotedPanel); hidden without one;
+- the action card (rounded, bordered): the attachment tiles (hidden while
+  there are none), the assistant's row (ComposeAssistantBar, which the
+  window shows and wires) and the row [Formatting] [Attach] [Insert Image]
+  … From: identity [Send]; a comment has no attachments, no From and no
+  assistant row;
+- the toast overlay over all of it. The status line is the window's: it
+  takes it into its title bar (TakeStatus).
+
+The inline layout (BuildInline moves the parts): the header on its card, the
+attachment tiles in their band and the formatting bar in rows of their own
+over the sized editor, no original, no action card, and the footer row
+[Attach] status … [Discard] [Send], whose Send has no key of its own
+(Ctrl+Enter and Ctrl+S are the pane's accelerators, scoped to it); the host
+shows the toasts.
 -->
 <UserControl
     x:Class="Malachi.App.Compose.ComposePane"
@@ -52,11 +64,18 @@ inline reply, top to bottom:
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <!-- The page (the window layout): the editor's background under the
+             rows, the editor, the original and the card alike. -->
+        <Border
+            x:Name="PageBackground"
+            Grid.RowSpan="8"
+            Background="{ThemeResource PageSheetBrush}" />
+
         <!-- header_rows -->
         <local:ComposeHeader
             x:Name="Header"
             Grid.Row="0"
-            Margin="12,12,12,6" />
+            Margin="4,0,4,0" />
 
         <!-- comment_header: comment mode only, in place of header_rows.
              The issue a comment goes to (title and summary set in code,
@@ -108,25 +127,21 @@ inline reply, top to bottom:
             </Grid>
         </Border>
 
-        <!-- attachments_box: over the formatting bar, never squeezed by the
-             editor (an Auto row). -->
-        <local:AttachmentChipsView
-            x:Name="Chips"
-            Grid.Row="1"
-            Margin="12,2,12,6" />
+        <!-- attachments_box of the inline layout: over the formatting bar,
+             never squeezed by the editor (an Auto row). BuildInline moves
+             the tiles here from the action card. -->
+        <Border x:Name="ChipsInlineSlot" Grid.Row="1" />
 
-        <!-- format_toolbar -->
-        <local:FormatToolbar
-            x:Name="FormatBar"
-            Grid.Row="2"
-            Margin="6,0,6,0" />
+        <!-- format_toolbar of the inline layout: BuildInline moves the bar
+             here from the pill over the editor. -->
+        <Border x:Name="FormatInlineSlot" Grid.Row="2" />
 
         <!-- plain_text_hint: shown instead of the bar while only plain
              text is sent (compose/draft.go richText). -->
         <TextBlock
             x:Name="PlainTextHint"
             Grid.Row="3"
-            Margin="12,4,12,4"
+            Margin="16,4,16,4"
             Style="{StaticResource DimCaptionLabelStyle}"
             Text="{l:T Msgid='This message will be sent as plain text.'}"
             TextWrapping="Wrap"
@@ -140,7 +155,7 @@ inline reply, top to bottom:
             MinHeight="100"
             Margin="0,4,0,0"
             AllowDrop="True"
-            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+            Background="{ThemeResource PageSheetBrush}"
             DragLeave="OnEditorDragLeave"
             DragOver="OnEditorDragOver"
             Drop="OnEditorDrop" />
@@ -157,66 +172,302 @@ inline reply, top to bottom:
             IsHitTestVisible="False"
             Visibility="Collapsed" />
 
+        <!-- The formatting bar of the window layout: a pill floating over
+             the bottom end of the editor, above the quoted original, there
+             while the card's Formatting toggle is on (macOS
+             makeFormatCapsule). It takes no row of its own. -->
+        <Border
+            x:Name="FormatPill"
+            Grid.Row="4"
+            Margin="14,0,14,10"
+            Padding="8,3,8,3"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="20"
+            Visibility="Collapsed">
+            <local:FormatToolbar x:Name="FormatBar" />
+        </Border>
+
         <!-- quote_section: the prepared original (the window layout, with
-             one); its texts are set in code (Assistant.WriteTexts). -->
-        <StackPanel
+             one); its texts are set in code (QuotedPanel.Heading,
+             Assistant.WriteTexts). -->
+        <Grid
             x:Name="QuoteSection"
             Grid.Row="5"
             Visibility="Collapsed">
-            <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
-            <StackPanel
-                Margin="12,6,12,6"
-                Orientation="Horizontal"
-                Spacing="12">
-                <!-- quote_disclosure: hides or shows the view only. -->
-                <Button
-                    x:Name="QuoteDisclosure"
-                    VerticalAlignment="Center"
-                    AutomationProperties.AutomationId="ComposeQuoteDisclosure"
-                    Click="OnQuoteDisclosureClick"
-                    Style="{StaticResource SubtleButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon x:Name="QuoteDisclosureIcon" FontSize="12" />
-                        <TextBlock x:Name="QuoteDisclosureLabel" Style="{StaticResource HeadingLabelStyle}" />
-                    </StackPanel>
-                </Button>
-                <!-- include_quote: whether the draft and the message include it. -->
-                <CheckBox
-                    x:Name="IncludeQuote"
-                    VerticalAlignment="Center"
-                    AutomationProperties.AutomationId="ComposeIncludeQuote"
-                    Click="OnIncludeQuoteClick"
-                    IsChecked="True" />
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel x:Name="QuoteHead">
+                <!-- The hairline, set in like the header's rows, as a
+                     handle: dragging it shares the height between the
+                     editor and the original, a double tap gives the choice
+                     back to the window (macOS QuoteResizeHandle). -->
+                <local:QuoteResizeHandle
+                    x:Name="QuoteHandle"
+                    Height="9"
+                    Padding="16,4,16,4"
+                    AutomationProperties.AccessibilityView="Raw"
+                    Background="Transparent"
+                    DoubleTapped="OnQuoteHandleDoubleTapped"
+                    PointerCanceled="OnQuoteHandleReleased"
+                    PointerCaptureLost="OnQuoteHandleReleased"
+                    PointerMoved="OnQuoteHandleMoved"
+                    PointerPressed="OnQuoteHandlePressed"
+                    PointerReleased="OnQuoteHandleReleased">
+                    <Rectangle
+                        Height="1"
+                        VerticalAlignment="Center"
+                        Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                </local:QuoteResizeHandle>
+                <Grid Margin="12,0,16,4" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <!-- quote_disclosure: hides or shows the view only; it
+                         says who wrote the original. -->
+                    <Button
+                        x:Name="QuoteDisclosure"
+                        Padding="4,2,6,2"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        HorizontalContentAlignment="Left"
+                        AutomationProperties.AutomationId="ComposeQuoteDisclosure"
+                        Click="OnQuoteDisclosureClick"
+                        Style="{StaticResource SubtleButtonStyle}">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon
+                                x:Name="QuoteDisclosureIcon"
+                                VerticalAlignment="Center"
+                                FontSize="10"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock
+                                x:Name="QuoteDisclosureLabel"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                MaxLines="1"
+                                Style="{StaticResource DimCaptionLabelStyle}"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="NoWrap" />
+                        </Grid>
+                    </Button>
+                    <!-- include_quote: whether the draft and the message include it. -->
+                    <CheckBox
+                        x:Name="IncludeQuote"
+                        Grid.Column="1"
+                        MinWidth="0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="ComposeIncludeQuote"
+                        Click="OnIncludeQuoteClick"
+                        IsChecked="True" />
+                </Grid>
             </StackPanel>
-            <!-- quoted_slot: the read-only view (ComposePane.Quote.cs). -->
+            <!-- quoted_slot: the read-only view (ComposePane.Quote.cs), its
+                 height the pane's (ApplyQuoteHeight). -->
             <Border
                 x:Name="QuotedSlot"
-                Height="180"
-                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
-        </StackPanel>
+                Grid.Row="1"
+                Height="48"
+                Margin="4,0,4,0"
+                Background="{ThemeResource PageSheetBrush}" />
+        </Grid>
 
-        <!-- assistant_bar: the window shows it while the In App target can
-             run, never in comment mode (ComposeWindow.Write.cs). -->
-        <local:ComposeAssistantBar
-            x:Name="AssistantBarView"
+        <!-- The action card of the window layout (macOS makeActionCard). -->
+        <Border
+            x:Name="ActionCard"
             Grid.Row="6"
-            Visibility="Collapsed" />
+            Margin="14,6,14,14"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="12">
+            <Border.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <!-- On the card: the From drop-down without a slab
+                             behind the sender and the Formatting toggle
+                             flat, a tint under the pointer; a checked
+                             toggle keeps WinUI's accent fill. -->
+                        <ResourceDictionary x:Key="Default">
+                            <StaticResource x:Key="ComboBoxBackground" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                            <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="ComboBoxBackgroundFocused" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrushFocused" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                            <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="ToggleButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Light">
+                            <StaticResource x:Key="ComboBoxBackground" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                            <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="ComboBoxBackgroundFocused" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrushFocused" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBackground" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+                            <StaticResource x:Key="ToggleButtonBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="ToggleButtonBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
+                            <StaticResource x:Key="ToggleButtonBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
+                        </ResourceDictionary>
+                        <!-- High contrast keeps the system's own look. -->
+                        <ResourceDictionary x:Key="HighContrast" />
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </Border.Resources>
+            <StackPanel>
+                <!-- attachments_box: the tiles, hidden while there are none. -->
+                <Border x:Name="ChipsCardSlot">
+                    <local:AttachmentChipsView x:Name="Chips" Margin="8,8,8,0" />
+                </Border>
+
+                <!-- The assistant's row: the window shows it while the In
+                     App target can run, never in comment mode
+                     (ComposeWindow.Write.cs). -->
+                <local:ComposeAssistantBar x:Name="AssistantBarView" Visibility="Collapsed" />
+
+                <!-- [Formatting] [Attach] [Insert Image] … From: identity [Send] -->
+                <Grid
+                    x:Name="CardRow"
+                    Padding="8"
+                    ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Shows or hides the formatting bar over the editor. -->
+                    <ToggleButton
+                        x:Name="FormatToggle"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        AutomationProperties.AutomationId="ComposeFormatting"
+                        AutomationProperties.Name="{l:T Msgid='Formatting'}"
+                        Click="OnFormatToggleClick"
+                        ToolTipService.ToolTip="{l:T Msgid='Formatting'}">
+                        <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('format-text-rich')}" />
+                    </ToggleButton>
+                    <Button
+                        x:Name="CardAttach"
+                        Grid.Column="1"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        AutomationProperties.AutomationId="ComposeAttach"
+                        AutomationProperties.Name="{l:T Msgid='Attach Files'}"
+                        Click="OnCardAttachClick"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        ToolTipService.ToolTip="{l:T Msgid='Attach Files'}">
+                        <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('mail-attachment')}" />
+                    </Button>
+                    <Button
+                        x:Name="CardImage"
+                        Grid.Column="2"
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        AutomationProperties.AutomationId="ComposeInsertImage"
+                        AutomationProperties.Name="{l:T Msgid='Insert Image'}"
+                        Click="OnCardImageClick"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        ToolTipService.ToolTip="{l:T Msgid='Insert Image'}">
+                        <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('insert-image')}" />
+                    </Button>
+                    <!-- From: the identity by its address, beside Send
+                         (the whole identity is each item's tooltip). -->
+                    <Grid
+                        x:Name="FromArea"
+                        Grid.Column="3"
+                        Margin="8,0,8,0"
+                        HorizontalAlignment="Right"
+                        ColumnSpacing="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            x:Name="FromLabel"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource DimCaptionLabelStyle}"
+                            Text="{l:T Msgid='From'}" />
+                        <ComboBox
+                            x:Name="FromBox"
+                            Grid.Column="1"
+                            MinWidth="0"
+                            MaxWidth="260"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="ComposeFrom"
+                            AutomationProperties.LabeledBy="{x:Bind FromLabel}"
+                            SelectionChanged="OnFromSelectionChanged" />
+                    </Grid>
+                    <!-- send_button: suggested-action, Ctrl+Enter. -->
+                    <Button
+                        x:Name="CardSend"
+                        Grid.Column="4"
+                        Height="32"
+                        Padding="12,0,14,0"
+                        AutomationProperties.AutomationId="ComposeSend"
+                        Click="OnCardSendClick"
+                        Style="{StaticResource AccentButtonStyle}"
+                        ToolTipService.ToolTip="{l:T Msgid='Send (Ctrl+Enter)'}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('mail-send')}" />
+                            <TextBlock x:Name="CardSendLabel" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </StackPanel>
+        </Border>
 
         <!-- toast_overlay over the content (the window layout). -->
         <controls:ToastHost x:Name="PaneToasts" Grid.RowSpan="7" />
 
-        <!-- [bottom] draft_status (the window layout; inline it moves into
-             the footer). -->
-        <TextBlock
-            x:Name="StatusText"
+        <!-- draft_status: the window takes it into its title bar
+             (TakeStatus); inline it moves into the footer. -->
+        <Border
+            x:Name="StatusHolder"
             Grid.Row="7"
-            Margin="12,4,12,4"
-            AutomationProperties.AutomationId="ComposeStatus"
-            AutomationProperties.LiveSetting="Polite"
-            MaxLines="1"
-            Style="{StaticResource DimCaptionLabelStyle}"
-            TextTrimming="CharacterEllipsis"
-            TextWrapping="NoWrap" />
+            Visibility="Collapsed">
+            <TextBlock
+                x:Name="StatusText"
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="ComposeStatus"
+                AutomationProperties.LiveSetting="Polite"
+                MaxLines="1"
+                Style="{StaticResource DimCaptionLabelStyle}"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap" />
+        </Border>
 
         <!-- The inline layout's footer (pane_layout.go buildInlineFooter). -->
         <Grid

@@ -85,18 +85,24 @@ func (s *Store) AnnotateBoardCase(ctx context.Context, in BoardAnnotationInput) 
 		return BoardCase{}, "", err
 	}
 	var dueAt, dueQuote, dueMsg string
+	dueAllDay, dueStarts := 0, 0
 	if in.Due != nil {
 		dueAt, dueQuote, dueMsg = stamp(in.Due.At), in.Due.Quote, in.Due.MessageID
+		if in.Due.AllDay {
+			dueAllDay = 1
+		} else if in.Due.Starts {
+			dueStarts = 1
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO board_annotations (case_id, input_key, state, title, summary, why, tasks_json,
-			due_at, due_quote, due_message_id, source, run_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			due_at, due_quote, due_message_id, due_all_day, due_starts, source, run_id, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (case_id) DO UPDATE SET input_key = excluded.input_key, state = excluded.state, title = excluded.title,
 			summary = excluded.summary, why = excluded.why, tasks_json = excluded.tasks_json, due_at = excluded.due_at,
-			due_quote = excluded.due_quote, due_message_id = excluded.due_message_id,
-			source = excluded.source, run_id = excluded.run_id, created_at = excluded.created_at`,
+			due_quote = excluded.due_quote, due_message_id = excluded.due_message_id, due_all_day = excluded.due_all_day,
+			due_starts = excluded.due_starts, source = excluded.source, run_id = excluded.run_id, created_at = excluded.created_at`,
 		c.ID, in.InputKey, string(in.State), in.Title, in.Summary, in.Why, tasks,
-		dueAt, dueQuote, dueMsg, in.Source, runID, stamp(in.Now)); err != nil {
+		dueAt, dueQuote, dueMsg, dueAllDay, dueStarts, in.Source, runID, stamp(in.Now)); err != nil {
 		return BoardCase{}, "", fmt.Errorf("annotate board case: %w", err)
 	}
 	draftID := c.DraftID

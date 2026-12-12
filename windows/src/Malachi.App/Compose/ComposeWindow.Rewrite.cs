@@ -7,9 +7,11 @@
 // clicked, fetchTarget, rewriterFor, present, hasPassage, start,
 // customActivated, render, apply) and compose.blp rewrite_button,
 // rewrite_popover. The compose window's rewrite (ui/internal/assistant
-// rewrite.go, the In App target): the header's ✦ button while the
-// one-shot requests can run (AssistantController.CanRunInApp), and its
-// flyout, which rewrites the selection or the user's own text above the
+// rewrite.go, the In App target): the Assistant button of the action card's
+// assistant row (ComposeAssistantBar, shown while the one-shot requests can
+// run, AssistantController.CanRunInApp; with nothing written in the body
+// the button only gives the keyboard to the row's field, macOS onQuick),
+// and its flyout, which rewrites the selection or the user's own text above the
 // quoted original (what the editor holds before the attribution line of
 // ComposeParams.Attribution) with the user's Claude Code, and puts the
 // answer in its place or below it as plain text through the editor bridge,
@@ -18,8 +20,9 @@
 // Closing the flyout or the window ends a running request. The passage is
 // never shown here; the answer is plain text in a read-only text box.
 //
-// Windows differences: GTK's popover is a flyout; its instruction field
-// sends on Enter as GTK's entry does on activate.
+// Windows differences: GTK's popover is a flyout, attached to the pane's
+// slot (ComposeWindow.xaml) and shown at the row's Assistant button; its
+// instruction field sends on Enter as GTK's entry does on activate.
 
 using System;
 using System.Collections.Generic;
@@ -31,7 +34,6 @@ using Malachi.Core.Presentation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using WinUIKey = Windows.System.VirtualKey;
 
@@ -54,9 +56,7 @@ public sealed partial class ComposeWindow
     private void WireRewrite()
     {
         var t = Assistant.ComposeTexts();
-        var label = Assistant.Texts().Assistant;
-        ToolTipService.SetToolTip(RewriteButton, label);
-        AutomationProperties.SetName(RewriteButton, label);
+        pane.AssistantBar.QuickRequested += OnQuickRequested;
         foreach (var r in Assistant.Rewrites)
         {
             var button = new Button { Content = Assistant.RewriteLabel(r) };
@@ -107,16 +107,15 @@ public sealed partial class ComposeWindow
 
     private bool HasPassage => rewriteTarget.Text.Trim().Length > 0;
 
-    // The button while the rewrite can run; the flyout closes when it cannot.
+    // The flyout closes when the rewrite cannot run (the row with its
+    // Assistant button goes with it, SyncWrite).
     private void SyncRewrite()
     {
         if (closing)
         {
             return;
         }
-        var ok = RewriteAvailable;
-        RewriteButton.Visibility = ok ? Visibility.Visible : Visibility.Collapsed;
-        if (!ok && RewriteFlyout.IsOpen)
+        if (!RewriteAvailable && RewriteFlyout.IsOpen)
         {
             RewriteFlyout.Hide();
         }
@@ -143,17 +142,27 @@ public sealed partial class ComposeWindow
         }
     }
 
-    // The Assistant button: the flyout, or it closes. The first request ever
-    // asks for consent first, so that the question does not close the
-    // flyout under it.
-    private async void OnRewriteClick(object sender, RoutedEventArgs e)
+    // The Assistant button: the flyout, or it closes. With nothing written
+    // there is nothing to rewrite: the button leads to the row's field.
+    // The first request ever asks for consent first, so that the question
+    // does not close the flyout under it.
+    private async void OnQuickRequested(object? sender, EventArgs e)
     {
         if (RewriteFlyout.IsOpen)
         {
             RewriteFlyout.Hide();
             return;
         }
-        if (!RewriteAvailable || rewriteOpening || closing)
+        if (closing)
+        {
+            return;
+        }
+        if (!pane.HasBodyText)
+        {
+            pane.AssistantBar.FocusInstruction();
+            return;
+        }
+        if (!RewriteAvailable || rewriteOpening)
         {
             return;
         }
@@ -210,7 +219,7 @@ public sealed partial class ComposeWindow
         RewriteTitle.Text = target.Selected ? texts.RewriteSelection : texts.RewriteText;
         RewriteCustom.Text = "";
         RenderRewrite();
-        FlyoutBase.ShowAttachedFlyout(RewriteButton);
+        RewriteFlyout.ShowAt(pane.AssistantBar.QuickAnchor);
     }
 
     // Asks for rewrite r (custom: the user's own instruction).

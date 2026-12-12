@@ -1,9 +1,8 @@
 # Malachi Mail — build entry points.
 #
 # Targets: build, run-dev (run), run-backend, run-frontend, test, lint, clean,
-# flatpak (plus helpers). `make help` lists them.
-# Everything Go-related is built inside the Toolbx container; `make flatpak`
-# is meant to be run on the host where flatpak-builder lives.
+# and the packages (deb, rpm, omarchy-package, macos-dmg, windows).
+# `make help` lists them.
 
 # Windows: GNU make for Windows (winget install ezwinports.make) runs recipes
 # and $(shell ...) with the first sh.exe on PATH and falls back to cmd.exe,
@@ -34,12 +33,12 @@ endif
 
 APP_ID      := io.github.schotek.Malachi
 # Release versions are the git tags, "v0.1.0" style; the leading v is cut
-# because AppStream and Flatpak want a bare number. Between tags this is
+# because AppStream and the package managers want a bare number. Between tags this is
 # "0.1.0-3-gabc1234", and without any tag the bare commit (see
 # docs/releasing.md).
-# The Flatpak build gets a copy of the tree without .git, so git describe
-# has nothing to read there; it falls back to the .version file that
-# `make flatpak` and the CI workflow write.
+# A build from a copy of the tree without .git (a source tarball) has
+# nothing for git describe to read; it falls back to the .version file that
+# the CI workflows write.
 VERSION     ?= $(shell { git describe --tags --always --dirty 2>/dev/null \
                  || cat .version 2>/dev/null || echo dev; } | sed 's/^v//')
 BUILD_DIR   := build
@@ -47,7 +46,7 @@ GO          ?= go
 GOFLAGS     ?=
 LDFLAGS     := -X main.version=$(VERSION)
 # The package a build is installed from (docs/services.md §2.3); only the
-# package recipes set it (macos-dmg here, the deb, rpm and Flatpak scripts
+# package recipes set it (macos-dmg here, the deb, rpm and Omarchy scripts
 # through the environment), and only the daemon gets it. Without it the
 # daemon never checks for updates (docs/plans/update-check.md U5).
 UPDATE_CHANNEL ?=
@@ -57,7 +56,7 @@ UPDATE_CHANNEL ?=
 GOOGLE_OAUTH_CLIENT_SECRET ?=
 LDFLAGS_DAEMON = $(LDFLAGS)$(if $(UPDATE_CHANNEL), -X main.updateChannel=$(UPDATE_CHANNEL))$(if $(GOOGLE_OAUTH_CLIENT_SECRET), -X github.com/schotek/malachi/backend/internal/auth/oauth2flow.googleClientSecret=$(GOOGLE_OAUTH_CLIENT_SECRET))
 
-# Install prefix (scripts/build.sh passes /app for Flatpak). The UI needs the
+# Install prefix (the package scripts pass /usr). The UI needs the
 # locale directory compiled in to find its .mo files when installed.
 PREFIX      ?= /usr/local
 BINDIR      ?= $(PREFIX)/bin
@@ -104,7 +103,7 @@ UI_TAGS     := -tags nosound
 $(warning gsound not found via pkg-config; building the UI without notification sound (install gsound-devel))
 endif
 
-.PHONY: all build backend mcp ui blueprint data schemas locale pot po run run-dev run-backend run-frontend test lint fmt vet clean flatpak flatpak-run deb rpm macos macos-dmg macos-notarize macos-mas macos-go run-macos test-macos run-gtk run-gtk-live windows run-windows test-windows help FORCE
+.PHONY: all build backend mcp ui blueprint data schemas locale pot po run run-dev run-backend run-frontend test lint fmt vet clean deb rpm omarchy-package macos macos-dmg macos-notarize macos-mas macos-go run-macos test-macos run-gtk run-gtk-live windows run-windows test-windows omarchy run-omarchy test-omarchy help FORCE
 
 all: build
 
@@ -113,22 +112,34 @@ build: backend mcp ui schemas locale
 
 backend: $(BUILD_DIR)/malachid$(EXE)
 
+# What the -ldflags of the Go binaries carry besides the sources: a new
+# commit changes VERSION without touching a .go file, and the binaries
+# must be linked again to report it (the macOS test build refuses a
+# daemon of another version). The file is rewritten only when this line
+# changes; the secret itself never goes into it, only whether it is set.
+BUILD_STAMP_LINE = $(VERSION) channel=$(UPDATE_CHANNEL) google-secret=$(if $(GOOGLE_OAUTH_CLIENT_SECRET),set,unset) locale=$(LOCALEDIR)
+BUILD_STAMP := $(BUILD_DIR)/.build-stamp
+
+$(BUILD_STAMP): FORCE
+	@mkdir -p $(BUILD_DIR)
+	@[ "$$(cat $@ 2>/dev/null)" = '$(BUILD_STAMP_LINE)' ] || echo '$(BUILD_STAMP_LINE)' > $@
+
 # The find below also matches cmd/malachi-mcp, so an MCP-only edit relinks
 # malachid; with the Go build cache that is a sub-second no-op.
-$(BUILD_DIR)/malachid$(EXE): $(shell find backend -name '*.go' -o -name '*.sql' -o -name go.mod)
+$(BUILD_DIR)/malachid$(EXE): $(shell find backend -name '*.go' -o -name '*.sql' -o -name go.mod) $(BUILD_STAMP)
 	@mkdir -p $(BUILD_DIR)
 	cd backend && $(GO) build $(GOFLAGS) -ldflags '$(LDFLAGS_DAEMON)' -o ../$@ ./cmd/malachid
 
 ## mcp: compile the MCP bridge for AI agents into ./build/malachi-mcp (see docs/mcp.md)
 mcp: $(BUILD_DIR)/malachi-mcp$(EXE)
 
-$(BUILD_DIR)/malachi-mcp$(EXE): $(shell find backend/cmd/malachi-mcp backend/pkg/api -name '*.go') backend/go.mod
+$(BUILD_DIR)/malachi-mcp$(EXE): $(shell find backend/cmd/malachi-mcp backend/pkg/api -name '*.go') backend/go.mod $(BUILD_STAMP)
 	@mkdir -p $(BUILD_DIR)
 	cd backend && $(GO) build $(GOFLAGS) -ldflags '$(LDFLAGS)' -o ../$@ ./cmd/malachi-mcp
 
 ui: blueprint $(BUILD_DIR)/malachi$(EXE)
 
-$(BUILD_DIR)/malachi$(EXE): $(BLP_OUT) $(shell find ui -name '*.go' -o -name go.mod) backend/pkg/api/*.go
+$(BUILD_DIR)/malachi$(EXE): $(BLP_OUT) $(shell find ui -name '*.go' -o -name go.mod) backend/pkg/api/*.go $(BUILD_STAMP)
 	@mkdir -p $(BUILD_DIR)
 	cd ui && $(GO) build $(GOFLAGS) $(UI_TAGS) -ldflags '$(LDFLAGS_UI)' -o ../$@ .
 
@@ -142,10 +153,10 @@ ui/data/ui/%.ui: ui/data/ui/%.blp
 data: $(DATA_OUT)
 
 # The D-Bus service file bakes in an absolute path, so it has to be rendered
-# again when PREFIX changes (the Flatpak build uses /app, a local install
+# again when PREFIX changes (a package uses /usr, a local install
 # /usr/local). The stamp records the PREFIX the tree was last rendered with;
-# without it a stale Exec= would ship silently, since flatpak build-export
-# only checks that the file exists.
+# without it a stale Exec= would ship silently, since nothing installing the
+# file checks what it says.
 $(BUILD_DIR)/prefix.stamp: FORCE
 	@mkdir -p $(BUILD_DIR)
 	@echo '$(BINDIR)' | cmp -s - $@ || echo '$(BINDIR)' > $@
@@ -239,8 +250,8 @@ lint: blueprint data schemas vet
 	fi
 	@if command -v desktop-file-validate >/dev/null 2>&1; then \
 		desktop-file-validate data/$(APP_ID).desktop; fi
-	@# DBusActivatable without an exported service file fails the Flatpak
-	@# export, which is the last step of a 20-minute build.
+	@# DBusActivatable without a service file leaves the app unable to start
+	@# from the launcher.
 	@if grep -q '^DBusActivatable=true' data/$(APP_ID).desktop; then \
 		test -f data/$(APP_ID).service || { \
 			echo "data/$(APP_ID).desktop is DBusActivatable but data/$(APP_ID).service.in is missing"; exit 1; }; \
@@ -248,7 +259,7 @@ lint: blueprint data schemas vet
 			echo "data/$(APP_ID).service must own the bus name $(APP_ID)"; exit 1; }; \
 	fi
 	@# The desktop file names this icon and appstreamcli compose insists on
-	@# it; without it the Flatpak build fails late with icon-not-found.
+	@# it; without it the package has no icon.
 	@test -f $(ICON_SRC) || { echo "$(ICON_SRC) is missing (data/$(APP_ID).desktop names it as Icon=)"; exit 1; }
 	@if command -v appstreamcli >/dev/null 2>&1; then \
 		appstreamcli validate --no-net data/$(APP_ID).metainfo.xml; fi
@@ -265,20 +276,6 @@ fmt:
 ## clean: remove build output and generated files
 clean:
 	rm -rf $(BUILD_DIR) $(BLP_OUT) $(DATA_OUT)
-	rm -rf .flatpak-builder repo
-
-## vendor: fetch dependencies into backend/vendor and ui/vendor (for offline builds)
-vendor:
-	./scripts/flatpak-vendor.sh
-
-## flatpak: build the Flatpak (run on the host, needs flatpak-builder)
-flatpak: vendor
-	@echo $(VERSION) > .version
-	flatpak-builder --force-clean --user --install-deps-from=flathub \
-		--repo=repo $(BUILD_DIR)/flatpak packaging/flatpak/$(APP_ID).yml
-
-flatpak-run:
-	flatpak-builder --run $(BUILD_DIR)/flatpak packaging/flatpak/$(APP_ID).yml malachi
 
 ## deb: build a Debian package for this machine (needs dpkg-dev; libadwaita >= 1.7)
 deb:
@@ -287,6 +284,10 @@ deb:
 ## rpm: build an RPM package for this machine (needs rpm-build; libadwaita >= 1.7)
 rpm:
 	./scripts/build-rpm.sh
+
+## omarchy-package: build the Omarchy client's pacman package for this machine (Omarchy or Arch; needs base-devel, go, cmake and Qt 6, not as root)
+omarchy-package:
+	./scripts/build-omarchy.sh
 
 # The macOS client (macos/, Swift/AppKit) is a separate client of the daemon;
 # these targets only delegate to macos/Makefile and exist on Darwin alone.
@@ -401,6 +402,31 @@ test-windows: backend mcp
 else
 windows run-windows test-windows:
 	@echo "$@ needs Windows (this is $(UNAME_S)); see windows/README.md" >&2; exit 1
+endif
+
+# The client for Omarchy (omarchy/, C++ and Qt Quick) is a separate client
+# of the daemon; these targets delegate to its own scripts (omarchy/bin),
+# which do the work and run without make as well, and exist on Linux alone.
+# The backend comes first: the client starts build/malachid, and its tests
+# run against it.
+## omarchy: build the Omarchy client omarchy/build/malachi-omarchy and its tests (Linux only; needs Qt 6 and CMake, see omarchy/README.md)
+## run-omarchy: build the Omarchy client and run it with build/malachid as its daemon (Linux only)
+## test-omarchy: build the Omarchy client and run its tests offscreen (Linux only)
+ifeq ($(UNAME_S),Linux)
+omarchy: backend mcp
+	omarchy/bin/build
+
+# Builds the app alone (not its tests) before running it.
+run-omarchy: backend mcp
+	cmake -S omarchy -B omarchy/build -DCMAKE_BUILD_TYPE=Release >/dev/null
+	cmake --build omarchy/build -j"$$(nproc)" --target malachi-omarchy
+	PATH="$(CURDIR)/$(BUILD_DIR):$$PATH" MALACHI_DAEMON="$(CURDIR)/$(BUILD_DIR)/malachid" omarchy/build/malachi-omarchy
+
+test-omarchy: backend
+	omarchy/bin/test
+else
+omarchy run-omarchy test-omarchy:
+	@echo "$@ needs Linux (this is $(UNAME_S)); see omarchy/README.md" >&2; exit 1
 endif
 
 help:

@@ -28,6 +28,7 @@ ui/internal/compose/draft.go
 ui/internal/compose/prefill.go
 ui/internal/compose/rewrite.go
 ui/internal/compose/quoted.go
+ui/internal/compose/card.go
 ui/internal/compose/write.go
 ui/internal/compose/suggest.go
 ui/internal/contextmenu/text.go
@@ -55,6 +56,7 @@ ui/internal/board/reply.go
 ui/internal/board/view.go
 ui/internal/board/remind.go
 ui/internal/board/keys.go
+ui/internal/board/deadline_event.go
 ui/internal/calendar/text.go
 ui/internal/calendar/view.go
 ui/internal/calendar/week.go
@@ -70,6 +72,7 @@ ui/internal/calendar/notifications.go
 ui/internal/calendar/preferences.go
 ui/internal/calendar/caldav.go
 ui/internal/calendar/keys.go
+ui/internal/calendar/proposal.go
 ui/internal/calendarctl/account.go
 ui/internal/contacts/text.go
 ui/internal/contacts/detail.go
@@ -87,6 +90,7 @@ ui/internal/window/accounts_reorder.go
 ui/internal/window/actions.go
 ui/internal/window/addresses.go
 ui/internal/window/assistant_panel.go
+ui/internal/window/assistant_panel_event_proposal.go
 ui/internal/window/attachments.go
 ui/internal/window/board_conversation.go
 ui/internal/window/board_quit.go
@@ -124,6 +128,7 @@ ui/internal/window/date_groups.go
 ui/internal/window/calendar_detail.go
 ui/internal/window/event_editor_popovers.go
 ui/internal/window/preferences_calendar.go
+ui/internal/window/event_editor_except.go
 ui/internal/window/contacts_consent.go
 ui/internal/window/contacts_detail.go
 ui/internal/undo/text.go

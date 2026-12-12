@@ -157,6 +157,10 @@ public sealed class InMemoryBoardSource(Board.Snapshot snapshot) : IBoardSource
         OnNotice?.Invoke(Board.Text.Later);
     }
 
+    /// <summary>The tests' link: the deadline shows In Calendar.</summary>
+    public void LinkEvent(CalendarEventId calendarEvent, BoardCaseId id) =>
+        Update(id, c => c.Annotation is { Due: not null } a ? c with { Annotation = a with { DueEvent = calendarEvent } } : c);
+
     /// <summary>The samples carry their messages; a case without any gets none.</summary>
     public void LoadMessages(BoardCaseId id) => Update(id, c => c.Messages is null ? c with { Messages = [] } : c);
 

@@ -103,7 +103,9 @@ final class MessageListViewController: NSViewController, NSTableViewDataSource, 
     private var flaggedRows = 0..<0
     private var collapsedDates: Set<MailDateGroup> = []
     private var dateFolder: FolderKey?
-    private var usesDateGroups: Bool { !list.searchActive && (list.folderRole == .inbox || mailbox.model.listIsUnified) }
+    private var usesDateGroups: Bool {
+        !list.searchActive && ListController.usesDateSections(unified: mailbox.model.listIsUnified, role: list.folderRole)
+    }
     private var rowsByKey: [ListKey: ListRow] = [:]
     /// A programmatic selection change must not re-enter `select(key:)`
     /// (window.go `reselecting`).

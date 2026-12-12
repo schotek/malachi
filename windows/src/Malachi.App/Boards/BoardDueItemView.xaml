@@ -9,13 +9,22 @@ side card, a flat button: the due chip (red text while overdue), the
 case's title (after the assistant's mark when the title is the
 assistant's), the quote that gave the date and the person, as GTK stacks
 them. A click, Space or Return selects the case. Plain text throughout.
+At the trailing edge a calendar button: Add to Calendar… while the pointer
+is over a deadline that offers it, or, always, the event made of the
+deadline (green, Show in Calendar); it takes no keyboard focus, the row's
+context menu (the case's) has both.
 -->
 <UserControl
     x:Class="Malachi.App.Boards.BoardDueItemView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     IsTabStop="False">
-    <Grid>
+    <Grid
+        x:Name="Root"
+        ContextRequested="OnContextRequested"
+        PointerEntered="OnPointerEntered"
+        PointerExited="OnPointerExited"
+        PointerCanceled="OnPointerExited">
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="Due">
                 <VisualState x:Name="DueNormal" />
@@ -79,6 +88,30 @@ them. A click, Space or Return selects the case. Plain text throughout.
                     Style="{StaticResource CaptionTextBlockStyle}"
                     TextTrimming="CharacterEllipsis" />
             </StackPanel>
+        </Button>
+        <Button
+            x:Name="CalendarButton"
+            Width="28"
+            Height="28"
+            Margin="0,2,4,0"
+            Padding="0"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            AutomationProperties.AutomationId="BoardTodayDueCalendar"
+            Click="OnCalendarClick"
+            IsTabStop="False"
+            Style="{StaticResource SubtleButtonStyle}"
+            Visibility="Collapsed">
+            <!-- Segoe Fluent Icons: Calendar; in the success colour for the event made of the deadline. -->
+            <Grid AutomationProperties.AccessibilityView="Raw">
+                <FontIcon x:Name="CalendarIcon" FontSize="14" Glyph="&#xE787;" />
+                <FontIcon
+                    x:Name="LinkedIcon"
+                    FontSize="14"
+                    Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                    Glyph="&#xE787;"
+                    Visibility="Collapsed" />
+            </Grid>
         </Button>
     </Grid>
 </UserControl>

@@ -292,6 +292,9 @@ type Backend struct {
 	// profileMu serialises the writes of the assistant profile and its
 	// proposals (assistant_profile.go).
 	profileMu sync.Mutex
+	// proposals are the event proposals of assistants, in memory only
+	// (event_proposals.go).
+	proposals eventProposals
 
 	// Updates configures the update check (update_service.go); main sets
 	// the channel before StartSync, tests the client, keys and clock.
@@ -854,6 +857,7 @@ func (n calendarNotifier) CalendarChanged(ev api.CalendarChangedNotification) {
 	if cn := n.calendar(); cn != nil {
 		cn.CalendarChanged(ev)
 	}
+	n.b.boardEventsChanged()
 }
 
 func (n calendarNotifier) CalendarState(ev api.CalendarStateNotification) {

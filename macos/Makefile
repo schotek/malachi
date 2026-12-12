@@ -134,8 +134,13 @@ NOTARY_AUTH    := $(if $(NOTARY_PROFILE),--keychain-profile "$(NOTARY_PROFILE)",
 # Package.swift's `platforms` minimum. Only the app gets it:
 # malachi-keychain has no UI, and a changed binary is a new code identity
 # the Keychain would ask about again for every stored password.
+# The version is asked of the macosx SDK by name: without --sdk xcrun may
+# resolve another default SDK and fail to read its version, and an empty
+# answer would leave the deployment target in place, the macOS 14 look.
+# app refuses to build a bundle without it (SDK_VERSION=NN.N on the command
+# line overrides).
 MACOS_MIN     := 14.0
-SDK_VERSION   := $(shell xcrun --show-sdk-version 2>/dev/null)
+SDK_VERSION   := $(shell xcrun --sdk macosx --show-sdk-version 2>/dev/null)
 
 # Localisation: the GTK catalogue in po/ is the single source of truth; the
 # generated .lproj directories are copied into Contents/Resources and read by
@@ -214,7 +219,7 @@ app: build locale icon
 	cp Resources/mas/PrivacyInfo.xcprivacy "$(MCP_APP)/Contents/Resources/"; \
 	sed -e 's/@VERSION@/$(SHORT_VERSION)/g' -e 's/@BUILD@/$(BUILD_NUMBER)/g' -e 's/@BUNDLE_ID@/$(APP_ID)/g' Resources/mas/mcp-Info.plist.in > "$(MCP_APP)/Contents/Info.plist"; \
 	plutil -lint "$(MCP_APP)/Contents/Info.plist" >/dev/null;,cp "$(GO_DIR)/malachi-mcp" "$(CONTENTS)/MacOS/";) \
-	$(if $(SDK_VERSION),$(call set_sdk,$(CONTENTS)/MacOS/$(EXE))) \
+	$(if $(SDK_VERSION),$(call set_sdk,$(CONTENTS)/MacOS/$(EXE)),echo "macos: the SDK version is unknown (xcrun --sdk macosx --show-sdk-version); pass SDK_VERSION=NN.N" >&2; exit 1;) \
 	for arch in $(ARCHS); do \
 		for f in "$(CONTENTS)"/MacOS/* $(if $(filter appstore,$(DISTRIBUTION)),"$(MCP_APP)/Contents/MacOS/malachi-mcp" "$(MCP_APP)/Contents/MacOS/malachi-mcp-worker"); do \
 			lipo "$$f" -verify_arch "$$arch" || { echo "macos: $$f has no $$arch code" >&2; exit 1; }; \

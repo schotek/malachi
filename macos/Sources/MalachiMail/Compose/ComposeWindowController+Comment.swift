@@ -17,9 +17,6 @@ extension ComposeWindowController {
     /// Called once from `init`.
     func applyCommentMode() {
         guard isComment, let toolbar = window?.toolbar else { return }
-        if let i = toolbar.items.firstIndex(where: { $0.action == Action.attachFiles }) {
-            toolbar.removeItem(at: i)
-        }
         // The draft menu keeps Discard only.
         if let menuItem = toolbar.items.lazy.compactMap({ $0 as? NSMenuToolbarItem }).first {
             let m = NSMenu()

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/schotek/malachi/backend/pkg/api"
+	"github.com/schotek/malachi/ui/internal/zonename"
 )
 
 // The invented sample data of MALACHI_CALENDAR_SAMPLES (docs/calendar.md
@@ -120,7 +121,7 @@ func SampleData(now time.Time, loc *time.Location) Samples {
 	timed := func(id string, cal api.CalendarID, acc api.AccountID, title string, day, h, m, eh, em int) api.Event {
 		return api.Event{Occurrence: api.Occurrence{EventID: api.EventID(id), CalendarID: cal, AccountID: acc, Title: title,
 			Start: at(day, h, m), End: at(day, eh, em), Status: api.EventStatusConfirmed, ShowAs: api.ShowAsBusy,
-			TimeZone: api.TimeZone(loc.String())},
+			TimeZone: api.TimeZone(zonename.Of(loc))},
 			ETag: "\"1\"", CanEdit: true, CanDelete: true, RemoveIsDelete: true}
 	}
 	allDay := func(id string, cal api.CalendarID, acc api.AccountID, title string, day, days int) api.Event {
@@ -202,7 +203,7 @@ func SampleData(now time.Time, loc *time.Location) Samples {
 		c := api.InvitationCard{
 			InvitationSummary: api.InvitationSummary{Method: api.InvitationMethodRequest, Kind: api.InvitationKindInvitation,
 				State: state, Title: "Vendor demo", Start: demoStart, End: demoEnd, Organizer: petr},
-			PartID: "2", UID: "sample-demo@example.org", TimeZone: api.TimeZone(loc.String()),
+			PartID: "2", UID: "sample-demo@example.org", TimeZone: api.TimeZone(zonename.Of(loc)),
 			Location: "Room C", AttendeeCount: 3,
 			Attendees: []api.Attendee{
 				{Name: petr.Name, Address: petr.Address, Role: api.AttendeeChair, Response: api.ResponseAccepted, Type: api.AttendeeTypePerson, Organizer: true},

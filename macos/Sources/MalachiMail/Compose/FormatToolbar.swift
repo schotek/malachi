@@ -11,6 +11,11 @@ import MalachiCore
 /// focus so commands act on the page selection; every command goes to
 /// `exec`. The bar mirrors the formatting at the caret through
 /// `applyState` without echoing it back as commands (`syncing`).
+///
+/// `flat` is the compose window's bar, which floats over the action card as
+/// a capsule: plain glyphs without bezels (a toggle that is on takes the
+/// accent colour), more room between them, and no image button (the card
+/// has one).
 @MainActor
 final class FormatToolbar: NSStackView {
     static let height: CGFloat = 34
@@ -46,33 +51,35 @@ final class FormatToolbar: NSStackView {
 
     private static let blocks = ["p", "h1", "h2", "h3"]
     private static let aligns = ["left", "center", "right"]
+    private let flat: Bool
 
-    init() {
+    init(flat: Bool = false) {
+        self.flat = flat
         // macOS-only strings for the tooltips: the GTK msgids name Ctrl.
-        boldButton = Self.toggle("format-text-bold", tooltip: "Bold (⌘B)") // macOS-only string
-        italicButton = Self.toggle("format-text-italic", tooltip: "Italic (⌘I)") // macOS-only string
-        underlineButton = Self.toggle("format-text-underline", tooltip: "Underline (⌘U)") // macOS-only string
-        ulButton = Self.toggle("view-list-bullet", tooltip: L10n.T("Bulleted List"))
-        olButton = Self.toggle("view-list-ordered", tooltip: L10n.T("Numbered List"))
-        quoteButton = Self.toggle("format-indent-more", tooltip: L10n.T("Quote"))
-        linkButton = Self.push("insert-link", tooltip: L10n.T("Insert Link"))
-        imageButton = Self.push("insert-image", tooltip: L10n.T("Insert Image"))
-        clearButton = Self.push("edit-clear", tooltip: L10n.T("Clear Formatting"))
+        boldButton = Self.toggle("format-text-bold", tooltip: "Bold (⌘B)", flat: flat) // macOS-only string
+        italicButton = Self.toggle("format-text-italic", tooltip: "Italic (⌘I)", flat: flat) // macOS-only string
+        underlineButton = Self.toggle("format-text-underline", tooltip: "Underline (⌘U)", flat: flat) // macOS-only string
+        ulButton = Self.toggle("view-list-bullet", tooltip: L10n.T("Bulleted List"), flat: flat)
+        olButton = Self.toggle("view-list-ordered", tooltip: L10n.T("Numbered List"), flat: flat)
+        quoteButton = Self.toggle("format-indent-more", tooltip: L10n.T("Quote"), flat: flat)
+        linkButton = Self.push("insert-link", tooltip: L10n.T("Insert Link"), flat: flat)
+        imageButton = Self.push("insert-image", tooltip: L10n.T("Insert Image"), flat: flat)
+        clearButton = Self.push("edit-clear", tooltip: L10n.T("Clear Formatting"), flat: flat)
         linkApply = NSButton(title: L10n.T("Insert"), target: nil, action: nil)
         super.init(frame: .zero)
 
         translatesAutoresizingMaskIntoConstraints = false
         orientation = .horizontal
         alignment = .centerY
-        spacing = 2
+        spacing = flat ? 10 : 2
         // The card of header fields above sits 12 pt in: GTK's 6 suits its
         // flat buttons, whose glyph starts further in, but a bordered
         // button's edge shows, so the bar lines up with the card instead.
-        edgeInsets = NSEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
-        heightAnchor.constraint(equalToConstant: Self.height).isActive = true
+        edgeInsets = NSEdgeInsets(top: 0, left: flat ? 16 : 12, bottom: 0, right: flat ? 16 : 12)
+        heightAnchor.constraint(equalToConstant: flat ? 38 : Self.height).isActive = true
 
         // Paragraph style: a pull-down whose first item is the label.
-        blockButton.isBordered = true
+        blockButton.isBordered = !flat
         blockButton.bezelStyle = .toolbar
         blockButton.refusesFirstResponder = true
         blockButton.toolTip = L10n.T("Paragraph Style")
@@ -87,7 +94,7 @@ final class FormatToolbar: NSStackView {
         blockButton.setContentHuggingPriority(.required, for: .horizontal)
 
         // Alignment: a pop-up showing the icon of the current alignment.
-        alignButton.isBordered = true
+        alignButton.isBordered = !flat
         alignButton.bezelStyle = .toolbar
         alignButton.refusesFirstResponder = true
         alignButton.toolTip = L10n.T("Alignment")
@@ -164,8 +171,22 @@ final class FormatToolbar: NSStackView {
             blockButton, alignButton, Self.separator(),
             ulButton, olButton, quoteButton, Self.separator(),
             linkButton, colorWell, imageButton, clearButton,
-        ] {
+        ] where !(flat && v === imageButton) {
             addArrangedSubview(v)
+        }
+        if flat {
+            colorWell.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                colorWell.widthAnchor.constraint(equalToConstant: 26),
+                colorWell.heightAnchor.constraint(equalToConstant: 18),
+            ])
+            // A window too narrow for the bar loses its last controls
+            // first instead of cutting one in half.
+            setClippingResistancePriority(NSLayoutConstraint.Priority(490), for: .horizontal)
+            for v in [linkButton, colorWell, clearButton] as [NSView] {
+                setVisibilityPriority(.detachOnlyIfNecessary, for: v)
+            }
+            tintToggles()
         }
     }
 
@@ -207,6 +228,15 @@ final class FormatToolbar: NSStackView {
         }
         if let i = Self.aligns.firstIndex(of: align) {
             alignButton.selectItem(at: i)
+        }
+        tintToggles()
+    }
+
+    /// Flat: a toggle shows its state by its colour.
+    private func tintToggles() {
+        guard flat else { return }
+        for b in [boldButton, italicButton, underlineButton, ulButton, olButton, quoteButton] {
+            b.contentTintColor = b.state == .on ? .controlAccentColor : .labelColor
         }
     }
 
@@ -302,6 +332,7 @@ final class FormatToolbar: NSStackView {
         case olButton: exec?("insertOrderedList", nil)
         default: break
         }
+        tintToggles()
     }
 
     @objc private func quoteToggled(_ sender: NSButton) {
@@ -311,6 +342,7 @@ final class FormatToolbar: NSStackView {
         } else {
             exec?("outdent", nil)
         }
+        tintToggles()
     }
 
     @objc private func blockChosen(_ sender: NSMenuItem) {
@@ -363,10 +395,11 @@ final class FormatToolbar: NSStackView {
         return String(format: "#%02x%02x%02x", r, g, b)
     }
 
-    private static func toggle(_ icon: String, tooltip: String) -> NSButton {
-        let b = NSButton(image: glyph(icon), target: nil, action: nil)
+    private static func toggle(_ icon: String, tooltip: String, flat: Bool) -> NSButton {
+        let b = NSButton(image: flat ? Icon.image(icon, size: .toolbar) : glyph(icon), target: nil, action: nil)
         b.setButtonType(.pushOnPushOff)
         b.bezelStyle = .toolbar
+        b.isBordered = !flat
         b.imagePosition = .imageOnly
         b.imageScaling = .scaleProportionallyDown
         b.refusesFirstResponder = true
@@ -375,10 +408,14 @@ final class FormatToolbar: NSStackView {
         return b
     }
 
-    private static func push(_ icon: String, tooltip: String) -> NSButton {
-        let b = NSButton(image: glyph(icon), target: nil, action: nil)
+    private static func push(_ icon: String, tooltip: String, flat: Bool) -> NSButton {
+        let b = NSButton(image: flat ? Icon.image(icon, size: .toolbar) : glyph(icon), target: nil, action: nil)
         b.setButtonType(.momentaryPushIn)
         b.bezelStyle = .toolbar
+        b.isBordered = !flat
+        if flat {
+            b.contentTintColor = .labelColor
+        }
         b.imagePosition = .imageOnly
         b.imageScaling = .scaleProportionallyDown
         b.refusesFirstResponder = true

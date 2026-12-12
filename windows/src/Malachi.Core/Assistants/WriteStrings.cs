@@ -3,7 +3,9 @@
 
 // Port of ui/internal/assistant/compose_write.go (WriteStrings); macOS sets
 // these texts in macos/Sources/MalachiMail/Compose/ComposeAssistantBar.swift
-// (setMode, the placeholder) and ComposePane.swift (makeQuoteSection).
+// (setMode, the placeholder) and ComposePane.swift (makeQuoteSection); the
+// texts of the redesigned row are those of
+// macos/Sources/MalachiCore/Compose/ComposeAssistantPrompt.swift (Strings).
 
 namespace Malachi.Core.Assistants;
 
@@ -28,4 +30,22 @@ public sealed record WriteStrings
 
     /// <summary>The panel's checkbox: Include in Reply, or Include in Forward.</summary>
     public required string Include { get; init; }
+
+    /// <summary>
+    /// The field's placeholder where an instruction is needed for a new
+    /// message with nothing written.
+    /// </summary>
+    public required string Required { get; init; }
+
+    /// <summary>The field's placeholder once the message has text: how to change it.</summary>
+    public required string Change { get; init; }
+
+    /// <summary>What the row says when a new, empty message was asked for without an instruction.</summary>
+    public required string NeedMessage { get; init; }
+
+    /// <summary>What the row says when a change of the text was asked for without an instruction.</summary>
+    public required string NeedChange { get; init; }
+
+    /// <summary>What the field shows while the assistant works.</summary>
+    public required string Writing { get; init; }
 }

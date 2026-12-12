@@ -3,22 +3,21 @@
 
 // Port of what Adw.HeaderBar does for compose.blp's header bar (GTK:
 // ui/data/ui/compose.blp, window_title; macOS: the window's own title bar):
-// the title is shortened and the end buttons stay clear of the window's own.
+// the title is shortened and the end of the bar stays clear of the window's
+// own buttons.
 //
 // Windows specifics (docs/windows-port.md §11.3): the subject is a
 // TextBlock in the TitleBar's middle column (ComposeWindow.xaml), which
-// shrinks, so no subject pushes Send under the caption buttons (measured at
-// 96 DPI with a subject of 117 characters). When the title would get less
-// than a few characters (below about 510 px in Czech, of a window whose
-// smallest is 360), the bar turns narrow (Core's HeaderBarFit, from the
-// wide layout's measures): Send shows only its icon, keeping its name and
-// tooltip, and the app icon goes. Send stands right at the caption buttons
-// (no drag strip, ComposeWindow.xaml); the title is the place to drag the
-// window by. The TitleBar recomputes the parts
-// that take the pointer only when its own size changes, so a change of the
-// end buttons asks it to again. The room it keeps for the caption buttons
-// is in view pixels only through TitleBarInsets (at 200 % Send stood far
-// from them).
+// shrinks, so no subject pushes the Draft Menu under the caption buttons.
+// When the title would get less than a few characters, the bar turns narrow
+// (Core's HeaderBarFit, from the wide layout's measures): the draft's
+// status line goes (the pane's toasts still say what matters) and so does
+// the app icon. The Draft Menu stands right at the caption buttons (no drag
+// strip, ComposeWindow.xaml); the title is the place to drag the window by.
+// The TitleBar recomputes the parts that take the pointer only when its own
+// size changes, so a change of the end of the bar asks it to again. The
+// room it keeps for the caption buttons is in view pixels only through
+// TitleBarInsets.
 
 using Malachi.App.Controls;
 using Malachi.Core.Presentation;
@@ -30,21 +29,25 @@ namespace Malachi.App.Compose;
 /// <summary>The header bar of a compose window.</summary>
 public sealed partial class ComposeWindow
 {
-    // Where the title starts and how wide the end buttons are in the wide
+    // Where the title starts and how wide the end of the bar is in the wide
     // layout, measured while the bar is wide.
     private double wideTitleStart;
     private double wideEndButtons;
     private bool narrowHeader;
     private IconSource? appIcon;
-    private Thickness sendPadding;
-    private double sendSpacing;
 
     private void WireHeaderBar()
     {
         appIcon = ComposeTitleBar.IconSource;
-        sendPadding = SendButton.Padding;
-        sendSpacing = SendContent.Spacing;
         ComposeTitleBar.SizeChanged += (_, _) => FitHeaderBar();
+        // The status line changes with every save, and with it the room the
+        // title has and the place of the Draft Menu: the bar is fitted again
+        // and learns where its button is.
+        EndButtons.SizeChanged += (_, _) =>
+        {
+            FitHeaderBar();
+            RecomputeDragRegionsLater();
+        };
         TitleBarInsets.Keep(ComposeTitleBar, AppWindow);
     }
 
@@ -68,12 +71,13 @@ public sealed partial class ComposeWindow
             return;
         }
         narrowHeader = narrow;
-        SendLabel.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-        SendContent.Spacing = narrow ? 0 : sendSpacing;
-        SendButton.Padding = narrow ? new Thickness(0) : sendPadding;
-        SendButton.Width = narrow ? DraftMenuButton.Width : double.NaN;
+        StatusSlot.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         ComposeTitleBar.IconSource = narrow ? null : appIcon;
-        // After this layout pass: the end buttons moved, the bar did not.
+        RecomputeDragRegionsLater();
+    }
+
+    // After this layout pass: the end of the bar moved, the bar did not.
+    private void RecomputeDragRegionsLater() =>
         _ = DispatcherQueue.TryEnqueue(() =>
         {
             if (!closing)
@@ -81,5 +85,4 @@ public sealed partial class ComposeWindow
                 ComposeTitleBar.RecomputeDragRegions();
             }
         });
-    }
 }

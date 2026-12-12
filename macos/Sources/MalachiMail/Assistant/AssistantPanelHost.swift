@@ -67,6 +67,26 @@ final class AssistantPanelHost {
             return true
         }
         viewController = AssistantPanelViewController(controller: controller, profile: state.profile)
+        viewController.eventProposals = state.eventProposals
+        viewController.eventProposalHooks = AssistantEventProposalView.Hooks(
+            calendars: { [weak state, weak mainWindow] in
+                guard let state, let mainWindow else { return [] }
+                let source = state.calendarSource(for: mainWindow)
+                if source.snapshot.phase == .loading, let d = source as? DaemonCalendarSource {
+                    d.start()
+                }
+                let s = source.snapshot
+                return s.writableCalendars.map {
+                    AssistantEventProposalView.CalendarChoice(
+                        id: $0.id, title: Cal.Text.dot(s.accountName($0.accountId), Board.cleanLine($0.name, max: API.Limits.maxEventLocationBytes)), color: $0.color)
+                }
+            },
+            edit: { event, calendarId, saved in
+                EventEditorManager.shared.openProposed(event, calendarId: calendarId, saved: saved)
+            },
+            show: { [weak controller] ref in
+                controller?.openInCalendar?(ref)
+            })
         viewController.onOpenProfile = { [weak state] in state?.hooks.openAISettings?() }
         // "Set Up in Integrations…" of a failure over an `ai` account.
         viewController.onOpenIntegrations = { [weak state] in state?.hooks.openIntegrationsSettings?() }

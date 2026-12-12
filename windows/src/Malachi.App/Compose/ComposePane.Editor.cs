@@ -19,7 +19,9 @@
 // the view a new one. Plain text that looks like Markdown, pasted into the
 // page, goes to the draft controller (PasteMarkdown: draft.markdown) and
 // comes back to the page as the daemon's sanitised HTML, or as the text it
-// was; a comment is no different.
+// was; a comment is no different. Every report of the page also tells the
+// assistant's row of the window layout whether the message has text
+// (ComposeAssistantBar.SetHasText, macOS noteOwnText).
 
 using Malachi.App.Commands;
 using Malachi.Core.Compose;
@@ -38,7 +40,11 @@ public sealed partial class ComposePane
         MarkEditor();
         editor.CoreWebViewInitialized += (_, _) => MarkEditor();
         editor.Channel.Ready += (_, _) => OnEditorReady();
-        editor.Channel.Changed += (_, _) => draft.EditorChanged();
+        editor.Channel.Changed += (_, _) =>
+        {
+            NoteOwnText();
+            draft.EditorChanged();
+        };
         editor.Channel.StateChanged += (_, st) => FormatBar.ApplyState(FormatBarState.From(st));
         editor.Channel.KeyPressed += (_, key) => OnEditorKey(key);
         editor.Channel.PasteRequested += (_, paste) => draft.PasteMarkdown(paste.Text, html => editor.Pasted(paste.Id, html));
@@ -80,11 +86,20 @@ public sealed partial class ComposePane
     private void OnEditorReady()
     {
         draft.EditorLoaded(HasOwnText);
+        NoteOwnText();
         if (parameters.Kind is not (ComposeKind.New or ComposeKind.Edit))
         {
             editor.FocusStart();
         }
     }
+
+    // noteOwnText: the assistant's row asks for a message or for a change
+    // of what is written, by whether the editor holds text (what its page
+    // last reported: every input, and the flush that follows Ready).
+    private void NoteOwnText() => AssistantBarView.SetHasText(HasBodyText);
+
+    /// <summary>Whether the editor holds text of the user's own (white space is none).</summary>
+    public bool HasBodyText => editor.Text.Trim().Length > 0;
 
     // The bridge's keys (BridgeMessage.Key): Escape goes to the host (the
     // window's Escape), Ctrl+K is Insert Link.
@@ -99,7 +114,7 @@ public sealed partial class ComposePane
                 }
                 break;
             case "link":
-                FormatBar.ShowLinkFlyout();
+                ShowLinkFlyout();
                 break;
         }
     }

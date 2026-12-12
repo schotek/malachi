@@ -12,9 +12,10 @@
 // service-desk request, the choice between a reply to the customer and an
 // internal note; the title names the issue; the formatting bar keeps
 // Jira.CommentFormats (CommentMode.RestrictedToolbar); nothing attaches (no
-// Attach button in the inline footer, files dropped on the editor are
-// refused; the window takes its own Attach, Attach Files and Insert Image
-// away, ComposeWindow.ApplyCommentMode). There is no Save Draft either: no
+// Attach button in the inline footer or in the window layout's action
+// card, which has no From either; files dropped on the editor are refused;
+// the window takes Attach Files and Insert Image out of its Draft Menu,
+// ComposeWindow.ApplyCommentMode). There is no Save Draft either: no
 // Drafts folder keeps a comment, its autosave is only against a crash and the saved copy
 // goes with the window unless it was sent (ComposeDraftController). The
 // pane is pinned to the issue's account, which writes no mail and so is
@@ -91,6 +92,13 @@ public sealed partial class ComposePane
         // Nothing attaches (pane_layout.go hides footerAttach as the window
         // hides its own Attach).
         FooterAttach.Visibility = Visibility.Collapsed;
+        // The window layout's action card: no attachment tiles and no
+        // Attach, no From (the comment is written from the issue's account),
+        // Insert Image only where a comment keeps pictures.
+        ChipsCardSlot.Visibility = Visibility.Collapsed;
+        CardAttach.Visibility = Visibility.Collapsed;
+        FromArea.Visibility = Visibility.Collapsed;
+        CardImage.Visibility = Jira.CommentAllows(JiraFormat.Image) ? Visibility.Visible : Visibility.Collapsed;
         // A dropped file is refused (no copy cursor), not imported.
         EditorSlot.AllowDrop = false;
         FormatBar.RestrictToComment();

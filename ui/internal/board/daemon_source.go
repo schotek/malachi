@@ -833,6 +833,36 @@ func (d *DaemonSource) Unflag(id CaseID) {
 		})
 }
 
+// LinkEvent implements DataSource: board.linkEvent, shown at once; a
+// refusal takes it back and is only logged (the event exists either way).
+func (d *DaemonSource) LinkEvent(id CaseID, event api.EventID) {
+	if d.stopped {
+		return
+	}
+	if _, ok := d.snapshot.Case(id); !ok {
+		return
+	}
+	token := d.lay(func(s *Snapshot) {
+		if i := caseIndex(s.Cases, id); i >= 0 && s.Cases[i].Annotation != nil {
+			a := *s.Cases[i].Annotation
+			a.DueEvent = event
+			s.Cases[i].Annotation = &a
+		}
+	})
+	d.writesInFlight++
+	r := new(api.BoardLinkEventResult)
+	d.call(api.MethodBoardLinkEvent, api.BoardLinkEventParams{CaseID: id, EventID: event}, r, func(err error) {
+		d.writesInFlight--
+		if err != nil {
+			d.log.Info("board.linkEvent failed", "err", err)
+			d.lift(token)
+			return
+		}
+		d.store(convertCase(r.Case))
+		d.lift(token)
+	})
+}
+
 // SetCommitmentDone implements DataSource.
 func (d *DaemonSource) SetCommitmentDone(id api.BoardCommitmentID, done bool) {
 	if d.stopped || !slices.ContainsFunc(d.snapshot.Commitments, func(k Commitment) bool { return k.ID == id }) {
@@ -994,6 +1024,9 @@ func convertAnnotation(a *api.BoardAnnotation) *Annotation {
 		out.Due = &due
 		out.DueQuote = a.Due.Quote
 		out.DueMessage = a.Due.MessageID
+		out.DueAllDay = a.Due.AllDay
+		out.DueStarts = a.Due.Starts && !a.Due.AllDay
+		out.DueEvent = a.Due.EventID
 	}
 	return out
 }

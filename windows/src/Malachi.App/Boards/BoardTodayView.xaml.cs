@@ -97,12 +97,21 @@ public sealed partial class BoardTodayView : UserControl, IBoardStyleContent
     /// <inheritdoc/>
     public bool FocusContent()
     {
+        // As the last input had it: entering the board with a click draws no
+        // focus rectangle on the first row.
         if (TodayList.SelectedIndex >= 0)
         {
-            return FocusRow(TodayList.SelectedIndex);
+            return FocusRow(TodayList.SelectedIndex, FocusState.Programmatic);
         }
         var first = Enumerable.Range(0, items.Count).FirstOrDefault(i => Stops(items[i]), -1);
-        return first >= 0 ? FocusRow(first) : TodayList.Focus(FocusState.Programmatic);
+        return first >= 0 ? FocusRow(first, FocusState.Programmatic) : TodayList.Focus(FocusState.Programmatic);
+    }
+
+    /// <inheritdoc/>
+    public bool FocusCase(BoardCaseId? id)
+    {
+        var row = id is { } wanted ? Enumerable.Range(0, items.Count).FirstOrDefault(i => BoardItems.CaseOf(items[i]) == wanted, -1) : -1;
+        return FocusRow(row, FocusState.Programmatic);
     }
 
     // Rendering
@@ -264,7 +273,7 @@ public sealed partial class BoardTodayView : UserControl, IBoardStyleContent
             DueStack.Children.Add(caption);
             foreach (var item in group.Items)
             {
-                var view = new BoardDueItemView(item, group.Kind == Board.DueGroupKind.Overdue);
+                var view = new BoardDueItemView(item, group.Kind == Board.DueGroupKind.Overdue, actions);
                 view.Chosen += (_, id) => Controller?.Select(id);
                 DueStack.Children.Add(view);
             }
@@ -465,17 +474,19 @@ public sealed partial class BoardTodayView : UserControl, IBoardStyleContent
         return row >= 0 ? row : null;
     }
 
-    private bool FocusRow(int row)
+    // The arrows move the keyboard: the focus rectangle shows. Giving the
+    // keyboard back (FocusCase) follows the last input instead.
+    private bool FocusRow(int row, FocusState how = FocusState.Keyboard)
     {
         if (row < 0 || row >= items.Count)
         {
-            return TodayList.Focus(FocusState.Keyboard);
+            return TodayList.Focus(how);
         }
         TodayList.ScrollIntoView(items[row]);
         TodayList.UpdateLayout();
         return TodayList.ContainerFromIndex(row) is ListViewItem container
-            ? container.Focus(FocusState.Keyboard)
-            : TodayList.Focus(FocusState.Keyboard);
+            ? container.Focus(how)
+            : TodayList.Focus(how);
     }
 
     private static bool Modified() =>

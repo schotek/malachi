@@ -270,15 +270,25 @@ func (c *Controller) Move(from, to int) {
 		c.rules[i] = byID[id]
 	}
 	c.gen++ // an older list must not undo it
+	gen := c.gen
 	c.changed()
 	call(c.Opts, api.MethodRulesReorder, api.RulesReorderParams{IDs: moved}, 0, func(res *api.RulesReorderResult, e *api.Error) {
 		if c.closed {
 			return
 		}
 		if e != nil {
-			c.rules = before
+			if gen == c.gen {
+				c.rules = before
+			}
 			c.toast(SaveErrorText(e, c.Opts.Tr))
 			c.changed()
+			c.Refresh()
+			return
+		}
+		if gen != c.gen {
+			// The list changed while the order was saved (a delete, another
+			// move, a reload): the answer's list is older than what is
+			// shown, so it is read again rather than put back.
 			c.Refresh()
 			return
 		}
@@ -311,6 +321,7 @@ func (c *Controller) Remove(id string) {
 				return
 			}
 			c.rules = slices.DeleteFunc(slices.Clone(c.rules), func(x api.Rule) bool { return x.ID == id })
+			c.gen++ // an older list (a reorder's answer) must not bring it back
 			c.changed()
 		})
 	})

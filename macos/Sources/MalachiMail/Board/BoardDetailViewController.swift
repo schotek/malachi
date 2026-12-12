@@ -59,7 +59,10 @@ final class BoardDetailViewController: NSViewController {
     /// Where Remind…'s menu opens for the key R: the action bar's button,
     /// or the state pill while the button gave way.
     var remindAnchor: NSView? {
-        presentation == .panel && !remindButton.isHiddenOrHasHiddenAncestor ? remindButton : statePill
+        if let b = caseGroup.button(.remind), !b.isHiddenOrHasHiddenAncestor {
+            return b
+        }
+        return statePill
     }
 
     /// Escape in the inline editor or a recipient field: the keyboard goes
@@ -108,10 +111,19 @@ final class BoardDetailViewController: NSViewController {
     private let actionBar = NSStackView()
     private let separator = NSBox()
     private let closeButton = NSButton()
-    private let doneButton = NSButton()
-    private let remindButton = NSButton()
-    private let archiveButton = NSButton()
-    private let trashButton = NSButton()
+    /// The line between Close, which only closes the panel, and what acts
+    /// on the case.
+    private let barDivider = NSBox()
+    /// Done, Remind…, Archive and Delete: everything that acts on the case,
+    /// one joined control apart from Reply, which acts on its conversation.
+    private lazy var caseGroup = BoardCaseActionGroup(target: self, action: #selector(caseGroupClicked(_:)))
+    /// The actions `caseGroup` shows, in order (the last ones give way in
+    /// a narrow panel).
+    private var caseActions: [BoardCaseAction] = BoardCaseAction.allCases
+    private var doneTitle = Board.Text.done
+    private var doneSymbol = "checkmark"
+    private var canArchive = true
+    private var canDelete = true
     private let replyButton = NSButton()
     /// The state pill of the shown case, while there is one.
     private var statePill: IssueStatusPill?
@@ -156,19 +168,26 @@ final class BoardDetailViewController: NSViewController {
         root.translatesAutoresizingMaskIntoConstraints = false
         view = root
 
-        configure(closeButton, title: Board.Text.close, action: #selector(closeClicked(_:)))
-        configure(doneButton, title: Board.Text.done, action: #selector(doneClicked(_:)))
-        configure(remindButton, title: Board.Text.remind, action: #selector(remindClicked(_:)))
-        configure(archiveButton, title: Board.Text.archive, action: #selector(archiveClicked(_:)))
-        configure(trashButton, title: Board.Text.delete, action: #selector(trashClicked(_:)))
-        configure(replyButton, title: Board.Text.reply, action: #selector(replyClicked(_:)))
+        configure(closeButton, title: Board.Text.close, symbol: "xmark", iconOnly: true,
+                  action: #selector(closeClicked(_:)))
+        closeButton.isBordered = false
+        closeButton.contentTintColor = .secondaryLabelColor
+        configure(replyButton, title: Board.Text.reply, symbol: "arrowshape.turn.up.left",
+                  action: #selector(replyClicked(_:)))
         replyButton.bezelColor = .controlAccentColor
         closeButton.isHidden = presentation != .panel
+        barDivider.boxType = .separator
+        barDivider.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            barDivider.widthAnchor.constraint(equalToConstant: 1),
+            barDivider.heightAnchor.constraint(equalToConstant: 18),
+        ])
+        barDivider.isHidden = closeButton.isHidden
+        applyCaseGroup()
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         spacer.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        actionBar.setViews(
-            [closeButton, doneButton, remindButton, archiveButton, trashButton, spacer, replyButton], in: .leading)
+        actionBar.setViews([closeButton, barDivider, caseGroup, spacer, replyButton], in: .leading)
         actionBar.orientation = .horizontal
         actionBar.alignment = .centerY
         actionBar.spacing = 8
@@ -216,22 +235,19 @@ final class BoardDetailViewController: NSViewController {
         root.addSubview(linkStatus)
         NSLayoutConstraint.activate(linkStatus.pin(in: root))
         let top = root.safeAreaLayoutGuide.topAnchor
-        if presentation == .panel {
-            root.addSubview(separator)
-            root.addSubview(actionBar)
-            NSLayoutConstraint.activate([
-                actionBar.topAnchor.constraint(equalTo: top),
-                actionBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-                actionBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-                separator.topAnchor.constraint(equalTo: actionBar.bottomAnchor),
-                separator.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-                separator.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-                scroll.topAnchor.constraint(equalTo: separator.bottomAnchor),
-            ])
-        } else {
-            // The pane's actions are the toolbar's, over the pane.
-            scroll.topAnchor.constraint(equalTo: top).isActive = true
-        }
+        // The bar in the pane and in the panel alike: the case's actions
+        // are the detail's, not the window toolbar's.
+        root.addSubview(separator)
+        root.addSubview(actionBar)
+        NSLayoutConstraint.activate([
+            actionBar.topAnchor.constraint(equalTo: top),
+            actionBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            actionBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            separator.topAnchor.constraint(equalTo: actionBar.bottomAnchor),
+            separator.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            separator.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: separator.bottomAnchor),
+        ])
         NSLayoutConstraint.activate([
             scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -271,33 +287,45 @@ final class BoardDetailViewController: NSViewController {
         render()
     }
 
-    /// Delete, Archive and then Remind…, the least needed buttons, give
-    /// way when the bar has no room for all of them at their full titles (a
-    /// narrow panel, "Move Back to Board"). Measured with all three counted
-    /// in, so hiding them cannot bring them back on the next pass. The
-    /// context menu keeps them.
+    /// Delete, Archive and then Remind…, the least needed actions of the
+    /// group, give way when the bar has no room for all of them (a narrow
+    /// panel, "Move Back to Board"). Measured from all four, so hiding them
+    /// cannot bring them back on the next pass. The context menu keeps them.
     override func viewDidLayout() {
         super.viewDidLayout()
-        guard presentation == .panel, !actionBar.isHidden else { return }
-        let optional = [trashButton, archiveButton, remindButton]
-        let buttons = [closeButton, doneButton, remindButton, archiveButton, trashButton, replyButton]
-            .filter { optional.contains($0) || !$0.isHidden }
-        let width = { (bs: [NSButton]) -> CGFloat in
-            bs.reduce(CGFloat(0)) { $0 + $1.fittingSize.width } + self.actionBar.spacing * CGFloat(bs.count)
-                + self.actionBar.edgeInsets.left + self.actionBar.edgeInsets.right
-        }
+        guard !actionBar.isHidden else { return }
+        let fixed = [closeButton, barDivider, replyButton].filter { !$0.isHidden }
+            .reduce(CGFloat(0)) { $0 + $1.fittingSize.width }
+            + actionBar.spacing * 4 + actionBar.edgeInsets.left + actionBar.edgeInsets.right
         let available = view.bounds.width
-        let hideTrash = width(buttons) > available
-        let hideArchive = hideTrash && width(buttons.filter { $0 !== trashButton }) > available
-        let hideRemind = hideArchive && width(buttons.filter { $0 !== trashButton && $0 !== archiveButton }) > available
-        if trashButton.isHidden != hideTrash {
-            trashButton.isHidden = hideTrash
+        var fitting = BoardCaseAction.allCases
+        while fitting.count > 1, fixed + caseGroup.width(showing: fitting) > available {
+            fitting.removeLast()
         }
-        if archiveButton.isHidden != hideArchive {
-            archiveButton.isHidden = hideArchive
+        if fitting != caseActions {
+            caseActions = fitting
+            caseGroup.show(fitting)
         }
-        if remindButton.isHidden != hideRemind {
-            remindButton.isHidden = hideRemind
+    }
+
+    /// Brings `caseGroup` up to the shown case: Done's title and symbol,
+    /// whether Archive and Delete act; Archive and Delete show only their
+    /// symbol.
+    private func applyCaseGroup() {
+        caseGroup.set(.done, title: doneTitle, symbol: doneSymbol, iconOnly: false, enabled: true)
+        caseGroup.set(.remind, title: Board.Text.remind, symbol: "clock", iconOnly: false, enabled: true)
+        caseGroup.set(.archive, title: Board.Text.archive, symbol: "archivebox", iconOnly: true, enabled: canArchive)
+        caseGroup.set(.trash, title: Board.Text.delete, symbol: "trash", iconOnly: true, enabled: canDelete)
+        caseGroup.show(caseActions)
+    }
+
+    @objc private func caseGroupClicked(_ sender: NSButton) {
+        guard let a = caseGroup.action(of: sender) else { return }
+        switch a {
+        case .done: doneClicked(sender)
+        case .remind: remindClicked(sender)
+        case .archive: archiveClicked(sender)
+        case .trash: trashClicked(sender)
         }
     }
 
@@ -382,10 +410,12 @@ final class BoardDetailViewController: NSViewController {
         actionBar.isHidden = false
         separator.isHidden = false
         view.setAccessibilityLabel(d.spokenTitle)
-        doneButton.title = d.isDone ? Board.Text.notDone : Board.Text.done
-        doneButton.setAccessibilityLabel(doneButton.title)
-        archiveButton.isEnabled = actions.canArchive(d.id)
-        trashButton.isEnabled = actions.canDelete(d.id)
+        doneTitle = d.isDone ? Board.Text.notDone : Board.Text.done
+        doneSymbol = d.isDone ? "arrow.uturn.backward" : "checkmark"
+        canArchive = actions.canArchive(d.id)
+        canDelete = actions.canDelete(d.id)
+        applyCaseGroup()
+        view.needsLayout = true
         replyButton.isEnabled = actions.canReply(d.id)
 
         upper.addArrangedSubview(headerLine(d))
@@ -691,7 +721,30 @@ final class BoardDetailViewController: NSViewController {
     /// line under it (a quote is up to 300 bytes; beside the chip it would
     /// outgrow a narrow panel).
     private func deadlineLine(_ d: Board.Detail) -> NSView {
-        let stack = NSStackView(views: [BoardTag.due(d.due)])
+        let flow = FlowView(spacing: 8, lineSpacing: 4)
+        flow.addView(sized(BoardTag.due(d.due)))
+        if d.dueEvent != nil {
+            // Made into an event: say so, and lead to it.
+            let mark = NSTextField(labelWithString: Board.Text.inCalendar)
+            mark.font = Typo.caption
+            mark.textColor = .systemGreen
+            mark.isSelectable = false
+            let check = NSImageView(image: Icon.symbol("calendar.badge.checkmark", size: .small, description: nil))
+            check.contentTintColor = .systemGreen
+            let marked = NSStackView(views: [check, mark])
+            marked.spacing = 3
+            marked.setAccessibilityElement(true)
+            marked.setAccessibilityRole(.staticText)
+            marked.setAccessibilityLabel(Board.Text.inCalendar)
+            flow.addView(sized(marked))
+            if actions.canShowDeadlineEvent(d.id) {
+                flow.addView(sized(linkButton(Board.Text.showInCalendar, action: #selector(showDeadlineEventClicked(_:)))))
+            }
+        } else if d.dueOffered, actions.canAddToCalendar(d.id) {
+            flow.addView(
+                sized(linkButton(Board.Text.addToCalendar, action: #selector(addToCalendarClicked(_:)), symbol: "calendar.badge.plus")))
+        }
+        let stack = NSStackView(views: [flow])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 4
@@ -801,8 +854,17 @@ final class BoardDetailViewController: NSViewController {
         return v
     }
 
-    private func configure(_ button: NSButton, title: String, action: Selector) {
-        button.title = title
+    /// A button of the detail: its symbol (if any) before the title, or the
+    /// symbol alone with the title as its tooltip and spoken label.
+    private func configure(
+        _ button: NSButton, title: String, symbol: String? = nil, iconOnly: Bool = false, action: Selector
+    ) {
+        button.title = iconOnly ? "" : title
+        if let symbol {
+            button.image = Icon.symbol(symbol, description: title)
+            button.imagePosition = iconOnly ? .imageOnly : .imageLeading
+        }
+        button.toolTip = iconOnly ? title : nil
         button.bezelStyle = .rounded
         button.controlSize = .regular
         button.target = self
@@ -883,10 +945,10 @@ final class BoardDetailViewController: NSViewController {
         actions.toggleDone(d.id)
     }
 
-    /// Remind…'s menu under the button.
+    /// Remind…'s menu under its button.
     @objc private func remindClicked(_ sender: Any?) {
         guard let d = shown else { return }
-        BoardActions.popUp(actions.remindMenu(for: d.id), under: remindButton)
+        BoardActions.popUp(actions.remindMenu(for: d.id), under: caseGroup.button(.remind) ?? view)
     }
 
     @objc private func archiveClicked(_ sender: Any?) {
@@ -908,6 +970,18 @@ final class BoardDetailViewController: NSViewController {
     @objc private func unstarClicked(_ sender: Any?) {
         guard let d = shown else { return }
         actions.unstar(d.id)
+    }
+
+    /// Add to Calendar… at the deadline: New Event filled from it.
+    @objc private func addToCalendarClicked(_ sender: Any?) {
+        guard let d = shown else { return }
+        actions.addToCalendar(d.id)
+    }
+
+    /// Show in Calendar beside In Calendar.
+    @objc private func showDeadlineEventClicked(_ sender: Any?) {
+        guard let d = shown else { return }
+        actions.showDeadlineEvent(d.id)
     }
 
     /// The reply slot's Try Again.
@@ -1091,3 +1165,4 @@ private final class BoardRingView: NSView {
         path.stroke()
     }
 }
+

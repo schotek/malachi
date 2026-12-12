@@ -5,15 +5,18 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 Port of macos/Sources/MalachiMail/Compose/ComposeHeaderView.swift; GTK:
 ui/data/ui/compose.blp (header_rows and the header_labels size group) and
-ui/internal/style (box.compose-headers). The card of header fields, one line
-per field, in the Blueprint's order: From (the identities), To with the
-Cc/Bcc button, Cc and Bcc (hidden until asked for, each with the separator
-above it), Subject. The labels share one column (the size group); the rows
-are 30 px high and padded 12 px left and right, the separators run from edge
-to edge. The board's inline reply shows no From line (ShowsFrom). The
-fields sit on the card rather than being controls of their own:
-no background, no border, no focus rectangle (the caret says which one takes
-typing), the From drop-down flat with a tint under the pointer. The
+ui/internal/style (box.compose-headers). The header fields, one line per
+field, in the Blueprint's order: To with the Cc/Bcc button, Cc and Bcc
+(hidden until asked for, each with the separator above it), Subject. The
+labels share one column (the size group); the rows are 30 px high and padded
+12 px left and right. Two looks (ComposeHeader.Plain): in the board's inline
+reply the fields sit on a card, the separators running from edge to edge; in
+the compose window they are plain rows of the page, ruled by hairlines set
+in like the rows, one under the Subject as well (macOS ComposeHeaderView's
+plain rows). There is no From line: the board's reply is from-locked, and
+the compose window chooses the identity in its action card beside Send
+(ComposePane.xaml). The fields are no controls of their own: no background,
+no border, no focus rectangle (the caret says which one takes typing). The
 recipient rows are RecipientTokenBoxes: the finished addresses are badges,
 an unparsable entry a red one (GTK's .error was a red row), and a row grows
 by the lines its badges wrap onto. Everything typed or listed here is plain
@@ -28,36 +31,6 @@ text.
     IsTabStop="False">
     <UserControl.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-                <!-- The drop-down on the card: no slab behind the sender, a
-                     tint under the pointer and while open (style.go). -->
-                <ResourceDictionary x:Key="Default">
-                    <StaticResource x:Key="ComboBoxBackground" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
-                    <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
-                    <StaticResource x:Key="ComboBoxBackgroundFocused" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrushFocused" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Light">
-                    <StaticResource x:Key="ComboBoxBackground" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
-                    <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
-                    <StaticResource x:Key="ComboBoxBackgroundFocused" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBackgroundDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrush" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrushFocused" ResourceKey="SubtleFillColorTransparentBrush" />
-                    <StaticResource x:Key="ComboBoxBorderBrushDisabled" ResourceKey="SubtleFillColorTransparentBrush" />
-                </ResourceDictionary>
-                <!-- High contrast keeps the system's own look. -->
-                <ResourceDictionary x:Key="HighContrast" />
-            </ResourceDictionary.ThemeDictionaries>
 
             <!-- A field on the card (Entry has-frame: false): the text on the
                  card, 30 px high, a caret and nothing else. -->
@@ -115,8 +88,10 @@ text.
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <!-- The card (.card): one surface, the fields on it. -->
+    <!-- The card (.card): one surface, the fields on it; no surface of
+         its own in the compose window (Plain). -->
     <Border
+        x:Name="Card"
         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
         BorderThickness="1"
@@ -137,43 +112,8 @@ text.
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-
-            <!-- From -->
-            <TextBlock
-                x:Name="FromLabel"
-                Grid.Row="0"
-                Style="{StaticResource ComposeFieldLabelStyle}"
-                Text="{l:T Msgid='From'}" />
-            <ComboBox
-                x:Name="FromBox"
-                Grid.Row="0"
-                Grid.Column="1"
-                Height="30"
-                MinHeight="30"
-                Margin="0,0,12,0"
-                Padding="0,0,0,0"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Center"
-                AutomationProperties.AutomationId="ComposeFrom"
-                AutomationProperties.LabeledBy="{x:Bind FromLabel}"
-                SelectionChanged="OnFromSelectionChanged"
-                UseSystemFocusVisuals="False">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                        <TextBlock
-                            MaxLines="1"
-                            Text="{x:Bind}"
-                            TextTrimming="CharacterEllipsis"
-                            TextWrapping="NoWrap" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-
-            <Rectangle
-                x:Name="FromSeparator"
-                Grid.Row="1"
-                Style="{StaticResource ComposeSeparatorStyle}" />
 
             <!-- To, and the Cc/Bcc button -->
             <TextBlock
@@ -256,7 +196,10 @@ text.
                 AutomationProperties.LabeledBy="{x:Bind BccLabel}"
                 Visibility="Collapsed" />
 
-            <Rectangle Grid.Row="7" Style="{StaticResource ComposeSeparatorStyle}" />
+            <Rectangle
+                x:Name="SubjectSeparator"
+                Grid.Row="7"
+                Style="{StaticResource ComposeSeparatorStyle}" />
 
             <!-- Subject -->
             <TextBlock
@@ -272,6 +215,13 @@ text.
                 AutomationProperties.AutomationId="ComposeSubject"
                 AutomationProperties.LabeledBy="{x:Bind SubjectLabel}"
                 Style="{StaticResource ComposeFieldTextBoxStyle}" />
+
+            <!-- The hairline under the last row (the plain look only). -->
+            <Rectangle
+                x:Name="BottomSeparator"
+                Grid.Row="9"
+                Style="{StaticResource ComposeSeparatorStyle}"
+                Visibility="Collapsed" />
         </Grid>
     </Border>
 </UserControl>

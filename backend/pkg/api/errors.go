@@ -77,6 +77,10 @@ const (
 	// id on this connection (ended, timed out, another connection's;
 	// docs/api.md §4.18).
 	CodeAssistantSessionNotFound ErrorCode = 1113
+	// CodeEventProposalNotFound: no event proposal with that id (it
+	// expired, the daemon restarted, or it never existed; docs/api.md
+	// §4.18).
+	CodeEventProposalNotFound ErrorCode = 1114
 
 	// 1200–1299: authentication.
 	CodeAuthRequired ErrorCode = 1200 // credentials missing or token expired; see notify.authRequired
@@ -241,6 +245,7 @@ var codeNames = map[ErrorCode]string{
 	CodeAddressBookReadOnly:       "addressBookReadOnly",
 	CodeRevocationFailed:          "revocationFailed",
 	CodeAssistantSessionNotFound:  "assistantSessionNotFound",
+	CodeEventProposalNotFound:     "eventProposalNotFound",
 	CodeAssistantConsentRequired:  "assistantConsentRequired",
 	CodeAssistantUnavailable:      "assistantUnavailable",
 	CodeAssistantSessionBusy:      "assistantSessionBusy",

@@ -226,7 +226,7 @@ jobs:
           pattern: malachi-windows-*
           merge-multiple: true
       - name: Upload
-        # As in the Flatpak, Debian and RPM workflows: the release notes stay
+        # As in the Debian, RPM and Omarchy workflows: the release notes stay
         # manual, this only creates a draft if the tag has no release yet.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

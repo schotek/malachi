@@ -14,7 +14,9 @@
 // (renderAttachments, buildChip, remoteIndicator, chipMenu, buildSaveAll)
 // and style.go (.message-body: the text-zoom and monospace settings). The
 // state is Core's ReaderController; this view draws it and sends the clicks
-// back: to the window's commands (the command row and its menu), the
+// back: to the window's commands (a message window's title-bar commands,
+// their menu and the action card under the message; MessageView.Window.cs
+// is that window's look), the
 // MessageActionRouter (the banners, the bar, an address's New Message),
 // the AttachmentOpener and previewer (the chips), the LinkOpener (the
 // viewer's links) and the registry (an attached message's window). Every
@@ -171,6 +173,11 @@ public sealed partial class MessageView : UserControl
         // The No Accounts page's note on the update check (ui/internal/updates WizardNote).
         UpdateNote.Text = Malachi.Core.Updates.UpdateCheck.WizardNote();
         UpdateBodyFit();
+        if (mode == ReaderMode.Window)
+        {
+            // Drawn like the compose window (MessageView.Window.cs).
+            BuildWindowLook();
+        }
         chips = new MessageChips(services, this, () => HostWindow, () => FocusBody(), logger);
 
         // The issue card of a Jira message (issue_card.go): its menu acts on
@@ -243,10 +250,10 @@ public sealed partial class MessageView : UserControl
     /// <summary>What the view shows.</summary>
     public ReaderController Reader { get; }
 
-    /// <summary>The Assistant's ✦ button of a message window's command row (message_window.blp assistant_button).</summary>
-    public AppBarButton Assistant => AssistantButton;
+    /// <summary>The Assistant's ✦ button of a message window's action card (message_window.blp assistant_button).</summary>
+    public Button Assistant => AssistantButton;
 
-    /// <summary>The eWay-CRM button of a message window's command row (message_window.blp crm_button).</summary>
+    /// <summary>The eWay-CRM button of a message window's title bar (message_window.blp crm_button).</summary>
     internal Crm.CrmToolbarButton CrmButton => CrmCommand;
 
     /// <summary>The window the view is in: where its dialogs and toasts go.</summary>
@@ -426,11 +433,15 @@ public sealed partial class MessageView : UserControl
         invitation?.Close();
     }
 
-    // The command row: the window's commands (window.blp's action-name and
-    // the msg.* group of message_window.go), none for an attached message.
-    // In the main window's pane the row is the main window's own
-    // MessageCommandBar, level with the other panes' header rows as
-    // window.blp's message header bar is, so the view shows none there.
+    // A message window's commands: the window's commands (window.blp's
+    // action-name and the msg.* group of message_window.go) behind the
+    // title bar's star and menu and the action card's buttons; none for an
+    // attached message. In the main window's pane they are the main
+    // window's own MessageCommandBar, level with the other panes' header
+    // rows as window.blp's message header bar is, so the view has none
+    // there. The card's buttons are wired, not given the commands: a
+    // XamlUICommand would put its own empty label in place of a button's
+    // content (CommandBinding).
     private void WireCommands()
     {
         if (commands is not null)
@@ -445,14 +456,13 @@ public sealed partial class MessageView : UserControl
         }
         if (commands is null || Reader.Mode == ReaderMode.Pane)
         {
-            CommandRow.Visibility = Visibility.Collapsed;
             return;
         }
-        ReplyButton.Command = commands.Reply.Command;
-        ReplyAllButton.Command = commands.ReplyAll.Command;
-        ForwardButton.Command = commands.Forward.Command;
-        TrashButton.Command = commands.Trash.Command;
-        ArchiveButton.Command = commands.Archive.Command;
+        Main.CommandBinding.Bind(ReplyButton, commands.Reply);
+        Main.CommandBinding.Bind(ReplyAllButton, commands.ReplyAll);
+        Main.CommandBinding.Bind(ForwardButton, commands.Forward);
+        Main.CommandBinding.Bind(TrashButton, commands.Trash);
+        Main.CommandBinding.Bind(ArchiveButton, commands.Archive);
         // A toggle is not given the command: its click flips it before the
         // command runs, so the click runs the command and the button then
         // shows the flags (as the main window's MessageCommandBar).
@@ -490,11 +500,12 @@ public sealed partial class MessageView : UserControl
         StarGlyph.Glyph = Icons.Glyph(f.Flagged ? "starred" : "non-starred");
         ToolTipService.SetToolTip(StarButton, star);
         var trash = Outbox.TrashTooltip(f.Outbox);
-        TrashButton.Label = trash;
+        AutomationProperties.SetName(TrashButton, trash);
         ToolTipService.SetToolTip(TrashButton, trash);
         // message_window.go: the capabilities' visibility and presentReply.
         var reply = Main.ActionPresentation.ReplyLabel(f);
-        ReplyButton.Label = reply;
+        ReplyLabel.Text = reply;
+        AutomationProperties.SetName(ReplyButton, reply);
         ReplyGlyph.Glyph = Main.ActionPresentation.ReplyGlyph(f);
         ToolTipService.SetToolTip(ReplyButton, reply);
         ReplyButton.Visibility = Main.ActionPresentation.Shown(f, MessageActionKind.Reply);
@@ -502,6 +513,7 @@ public sealed partial class MessageView : UserControl
         ForwardButton.Visibility = Main.ActionPresentation.Shown(f, MessageActionKind.Forward);
         TrashButton.Visibility = Main.ActionPresentation.Shown(f, MessageActionKind.Trash);
         ArchiveButton.Visibility = Main.ActionPresentation.Shown(f, MessageActionKind.Archive);
+        ShowActionCard(f);
         var status = commands.ChangeStatus.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
         ChangeStatusItem.Visibility = status;
         ChangeStatusSeparator.Visibility = status;
@@ -842,6 +854,7 @@ public sealed partial class MessageView : UserControl
     {
         var (label, box) = RowOf(kind);
         chips.FillAddressRow(Reader.Addresses.Row(kind), label, box, Reader.Addresses.Expand, () => RowOf(kind).Box);
+        SyncRules();
     }
 
     private void FillAttachments() =>

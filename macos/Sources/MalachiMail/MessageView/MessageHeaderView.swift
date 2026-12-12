@@ -53,6 +53,34 @@ final class MessageHeaderView: NSView {
         set { chips.isHidden = !newValue }
     }
 
+    /// The message window's look: the subject is the window's title, the
+    /// date stands at the end of the From row, and the address rows are
+    /// ruled like the rows of the compose window.
+    func useWindowStyle() {
+        subjectLabel.isHidden = true
+        useRuledRows()
+    }
+
+    /// The reading pane's look: the rows of the message window under the
+    /// subject, which the pane has no title bar for; the subject is a step
+    /// smaller than a page's title.
+    func usePaneStyle() {
+        subjectLabel.font = Typo.paneSubject
+        useRuledRows()
+    }
+
+    private func useRuledRows() {
+        addresses.ruled = true
+        dateLabel.removeFromSuperview()
+        dateLabel.translatesAutoresizingMaskIntoConstraints = false
+        dateLabel.alignment = .right
+        addSubview(dateLabel)
+        NSLayoutConstraint.activate([
+            dateLabel.topAnchor.constraint(equalTo: addresses.topAnchor, constant: 5),
+            dateLabel.trailingAnchor.constraint(equalTo: addresses.trailingAnchor),
+        ])
+    }
+
     private let subjectLabel = PlainLabel(wrappingLabelWithString: "")
     private let dateLabel = PlainLabel(labelWithString: "")
     private let hintLabel = PlainLabel(wrappingLabelWithString: "")

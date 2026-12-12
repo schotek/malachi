@@ -179,10 +179,13 @@ reaches the screen as TextBlock.Text or Runs set from code, never markup.
             VerticalAlignment="Top"
             Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
-        <!-- The waiting action, the question field with Send or Stop, the footer. -->
+        <!-- The waiting action and the question field with Send or Stop, both
+             46 high and 12 above the window's bottom like the reading pane's
+             quick-reply card beside it; where the mail goes is the field's
+             tooltip. -->
         <StackPanel
             Grid.Row="5"
-            Margin="12,8,12,10"
+            Margin="12,6,12,12"
             Spacing="6">
             <StackPanel
                 x:Name="PendingRow"
@@ -213,7 +216,9 @@ reaches the screen as TextBlock.Text or Runs set from code, never markup.
                 </Grid.ColumnDefinitions>
                 <TextBox
                     x:Name="Input"
+                    MinHeight="46"
                     MaxHeight="112"
+                    Padding="10,12,6,12"
                     AcceptsReturn="True"
                     AutomationProperties.AutomationId="AssistantInput"
                     IsSpellCheckEnabled="True"
@@ -222,14 +227,11 @@ reaches the screen as TextBlock.Text or Runs set from code, never markup.
                 <Button
                     x:Name="SendButton"
                     Grid.Column="1"
+                    MinHeight="46"
                     VerticalAlignment="Bottom"
                     AutomationProperties.AutomationId="AssistantSend"
                     Style="{StaticResource AccentButtonStyle}" />
             </Grid>
-            <TextBlock
-                x:Name="Footer"
-                Style="{StaticResource DimCaptionLabelStyle}"
-                TextWrapping="Wrap" />
         </StackPanel>
     </Grid>
 </UserControl>

@@ -646,6 +646,7 @@ public static partial class Assistant
             "create_draft" => L10n.T("Saving a draft…"),
             "get_user_profile" => L10n.T("Reading your profile…"),
             "propose_profile_note" => L10n.T("Suggesting a note for your profile…"),
+            "propose_event" => L10n.T("Preparing events for your calendar…"),
             _ => L10n.T("Using a tool…"),
         };
     }

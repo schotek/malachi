@@ -159,6 +159,95 @@ public sealed class EventEditorController : IDisposable
         SyncAttendees();
     }
 
+    /// <summary>
+    /// editor.go NewEventEditorFrom: New Event filled with an event the
+    /// assistant proposed (the proposal card's Edit…;
+    /// docs/plans/assistant-event-proposals.md N11): its title, time in its
+    /// zone, place, notes, rule, left-out days and alert (null keeps the
+    /// default), in <paramref name="calendarId"/> (the card's choice). The
+    /// form counts as changed, so closing asks Save / Discard / Cancel;
+    /// <see cref="Saved"/> tells the caller to mark the item edited.
+    /// </summary>
+    public static EventEditorController FromProposal(
+        ICalendarDataSource source,
+        Api.EventInput proposed,
+        CalendarId? calendarId,
+        Cal.Env? env = null,
+        TimeProvider? time = null,
+        Cal.Sleep? sleep = null,
+        PendingWork? pending = null)
+    {
+        ArgumentNullException.ThrowIfNull(proposed);
+        var c = new EventEditorController(source, new Mode.NewEvent(), null, calendarId, env, time, sleep, pending);
+        c.Prefill(proposed);
+        return c;
+    }
+
+    private void Prefill(Api.EventInput ev)
+    {
+        var zone = Input.Zone;
+        if (ev.TimeZone is { Value: { Length: > 0 } name } && TimeZoneInfo.TryFindSystemTimeZoneById(name, out var z))
+        {
+            zone = z;
+        }
+        var input = Input with { Zone = zone };
+        if (ev.AllDay)
+        {
+            if (Cal.ParseDate(ev.StartDate, zone) is { } start)
+            {
+                var end = Cal.ParseDate(ev.EndDate, zone) is { } e && e > start ? e : Cal.AddDays(start, 1, zone);
+                input = input with { AllDay = true, Start = start, End = end };
+            }
+        }
+        else if (LocalIn(ev.Start, zone) is { } start && LocalIn(ev.End, zone) is { } end && end >= start)
+        {
+            input = input with { AllDay = false, Start = start, End = end };
+        }
+        input = input with { Title = ev.Title, Location = ev.Location ?? "", Notes = ev.Notes ?? "" };
+        if (ev.Alerts is { } alerts)
+        {
+            Alert = alerts.Count > 0 ? alerts[0] : -1;
+            input = input with { Alerts = AlertList(Alert) };
+        }
+        Input = input;
+        if (ev.Recurrence is { } r)
+        {
+            Recurrence = r;
+            RepeatChoice = Cal.RepeatOf(r, Input.Start, Input.Zone);
+            ExcludedDates = ev.ExcludedDates ?? [];
+        }
+        Dirty = true;
+    }
+
+    // A LocalDateTime ("2027-01-05T16:00:00") in zone; null when it does not read.
+    private static DateTimeOffset? LocalIn(LocalDateTime? v, TimeZoneInfo zone)
+    {
+        if (v is not { Value: { Length: > 0 } raw }
+            || !DateTime.TryParseExact(raw, "yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
+        {
+            return null;
+        }
+        return Cal.Date(t.Year, t.Month, t.Day, t.Hour, t.Minute, zone);
+    }
+
+    /// <summary>The row Except's label.</summary>
+    public static string ExcludedLabel => Cal.ExcludedDatesLabel;
+
+    /// <summary>One left-out day as the row shows it, "16 February 2027".</summary>
+    public string ExcludedTitle(CalendarDate d) =>
+        Cal.ParseDate(d, Input.Zone) is { } t ? Cal.Text.DayMonthYearText(t, Env with { Zone = Input.Zone }) : d.Value;
+
+    /// <summary>The × of a left-out day: the series keeps it.</summary>
+    public void RemoveExcludedDate(CalendarDate d)
+    {
+        if (!ExcludedDates.Contains(d))
+        {
+            return;
+        }
+        ExcludedDates = [.. ExcludedDates.Where(x => x != d)];
+        Edited();
+    }
+
     // Outputs
 
     /// <summary>What the window shows changed: it reads the controller again (Swift <c>onChange</c>).</summary>
@@ -229,6 +318,14 @@ public sealed class EventEditorController : IDisposable
 
     /// <summary>The Next Free Slot line ("" none).</summary>
     public string FreeSlotText { get; private set; } = "";
+
+    /// <summary>
+    /// The days a new series leaves out (an event the assistant proposed,
+    /// <see cref="FromProposal"/>); a change of the rule, the start's day,
+    /// All Day or the zone drops them, since they may no longer be days of
+    /// the series.
+    /// </summary>
+    public IReadOnlyList<CalendarDate> ExcludedDates { get; private set; } = [];
 
     /// <summary>Something was changed since the window opened.</summary>
     public bool Dirty { get; private set; }
@@ -403,6 +500,10 @@ public sealed class EventEditorController : IDisposable
             else
             {
                 e = e with { Recurrence = Recurrence };
+                if (Recurrence is not null && ExcludedDates.Count > 0)
+                {
+                    e = e with { ExcludedDates = ExcludedDates };
+                }
             }
             e = e with { VideoCall = VideoCall };
             if (attachments.Count > 0)
@@ -472,6 +573,7 @@ public sealed class EventEditorController : IDisposable
             return;
         }
         var input = Input with { AllDay = on };
+        ExcludedDates = [];
         if (on)
         {
             var start = Cal.StartOfDay(input.Start, input.Zone);
@@ -499,6 +601,10 @@ public sealed class EventEditorController : IDisposable
             return;
         }
         var d = Input.End - Input.Start;
+        if (Cal.DateOf(t, Input.Zone) != Cal.DateOf(Input.Start, Input.Zone))
+        {
+            ExcludedDates = [];
+        }
         Input = Input with { Start = t, End = t + (d > TimeSpan.Zero ? d : TimeSpan.Zero) };
         Edited(availability: true);
     }
@@ -524,6 +630,7 @@ public sealed class EventEditorController : IDisposable
         }
         var s = Cal.PartsOf(Input.Start, Input.Zone);
         var e = Cal.PartsOf(Input.End, Input.Zone);
+        ExcludedDates = [];
         Input = Input with
         {
             Zone = z,
@@ -624,6 +731,7 @@ public sealed class EventEditorController : IDisposable
             return;
         }
         RepeatChoice = c;
+        ExcludedDates = [];
         Recurrence = Cal.RepeatRecurrence(c, Input.Start, Input.Zone);
         Edited();
     }
@@ -632,6 +740,7 @@ public sealed class EventEditorController : IDisposable
     public void SetRecurrence(Recurrence r)
     {
         ArgumentNullException.ThrowIfNull(r);
+        ExcludedDates = [];
         Recurrence = r;
         RepeatChoice = Cal.RepeatOf(r, Input.Start, Input.Zone);
         Edited();

@@ -51,6 +51,15 @@ public sealed partial class MainWindow
     // The panel's pane state is being set from code, not by the toggle.
     private bool assistantSyncing;
 
+    // The open panel beside the panes folds Mail's sidebar and has its room
+    // (Core's PanelSidebar); panelIsPane is what the rule was last told.
+    private readonly PanelSidebar panelSidebar = new();
+    private bool panelIsPane;
+
+    // The width the user dragged the panel to while it keeps the sidebar
+    // folded, 0 for half of what the list leaves; as long as the window.
+    private double assistantDragged;
+
     /// <summary>The Assistant's actions of the main window and its message windows (null before the Integration).</summary>
     internal AssistantActions? AssistantActions => assistantActions;
 
@@ -254,7 +263,9 @@ public sealed partial class MainWindow
     }
 
     // The width the three panes are laid out for: the window's, less an
-    // open inline panel.
+    // open inline panel at its own width (a panel that folded the sidebar
+    // has another width, but the panes are still measured as beside it at
+    // its own, so that the list keeps the width it had).
     private double LayoutWidth(double window) =>
         AssistantSplit.IsPaneOpen && PaneLayout.AssistantInline(window) ? window - PaneLayout.AssistantWidth(window) : window;
 
@@ -287,6 +298,67 @@ public sealed partial class MainWindow
         }
         var inline = PaneLayout.AssistantInline(width);
         AssistantSplit.DisplayMode = inline ? SplitViewDisplayMode.Inline : SplitViewDisplayMode.Overlay;
-        AssistantSplit.OpenPaneLength = PaneLayout.AssistantWidth(width);
+        SyncPanelSidebar(AssistantSplit.IsPaneOpen && inline);
+        var own = PaneLayout.AssistantWidth(width);
+        var held = PanelFoldsSidebar;
+        AssistantSizer.Visibility = held ? Visibility.Visible : Visibility.Collapsed;
+        if (!held)
+        {
+            AssistantSplit.OpenPaneLength = own;
+            return;
+        }
+        // The list as wide as beside the sidebar and the panel at its own
+        // width; the message and the panel share the rest, half each, or
+        // as the panel's sizer was dragged.
+        var messageMinimum = Math.Max(PaneLayout.MessageMinimum, MessageCommands.MinimumWidth);
+        var beside = PaneLayout.Widths(layout.Mode, width - own, state.Settings.FolderPaneWidth, state.Settings.MessageListWidth, messageMinimum);
+        var room = width - beside.List;
+        AssistantSizer.Minimum = PaneLayout.AssistantMinimum;
+        AssistantSizer.Maximum = Math.Max(PaneLayout.AssistantMinimum, room - messageMinimum);
+        AssistantSplit.OpenPaneLength = panelSidebar.Width(own, room, assistantDragged, PaneLayout.AssistantMinimum, messageMinimum);
+    }
+
+    // The panel's sizer (MainWindow.xaml AssistantSizer): a drag gives the
+    // held panel its width, a double tap goes back to the half.
+    private void InitializeAssistantSizer()
+    {
+        AssistantSizer.IsTabStop = false;
+        AssistantSizer.ManipulationCompleted += (_, _) =>
+        {
+            if (PanelFoldsSidebar)
+            {
+                assistantDragged = AssistantSplit.OpenPaneLength;
+                ApplyLayout();
+            }
+        };
+        AssistantSizer.DoubleTapped += (_, _) =>
+        {
+            assistantDragged = 0;
+            ApplyLayout();
+        };
+    }
+
+    // The panel keeps the wide layout's sidebar folded: the list and the
+    // message stand at the window's edge at the widths they had. A folded
+    // sidebar of a narrower layout is an overlay and gives no room.
+    private bool PanelFoldsSidebar => panelSidebar.Holds && layout.SidebarInline;
+
+    // Tells the rule when the panel becomes a pane beside the others and
+    // when it stops being one (closed, or an overlay in a narrower window).
+    private void SyncPanelSidebar(bool pane)
+    {
+        if (pane == panelIsPane)
+        {
+            return;
+        }
+        panelIsPane = pane;
+        if (pane)
+        {
+            panelSidebar.Opened(sidebarShown: !mailSidebarFolded);
+        }
+        else
+        {
+            panelSidebar.Closed();
+        }
     }
 }

@@ -181,8 +181,15 @@ selected case outside text fields (Board.KeyFor), and Escape in two steps
                 x:Name="EmptyPage"
                 AutomationProperties.AutomationId="BoardEmpty"
                 Visibility="Collapsed" />
-            <boards:BoardDetailPanel x:Name="Panel" />
         </Grid>
+
+        <!-- The sliding detail panel from right under the bar, over the
+             notice and the triage's strip (macOS: the panel's top is the
+             safe area's): its top edge is the bar's divider. -->
+        <boards:BoardDetailPanel
+            x:Name="Panel"
+            Grid.Row="1"
+            Grid.RowSpan="2" />
 
         <!-- The window's toasts while the board shows (MainWindow.Mode.cs moves them here). -->
         <Grid

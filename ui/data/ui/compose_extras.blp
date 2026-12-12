@@ -2,122 +2,230 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using Gtk 4.0;
 using Adw 1;
-// Two parts of a compose pane's window layout (ui/internal/compose
-// quoted.go and write.go; macOS ComposePane makeQuoteSection and
-// ComposeAssistantBar), standalone objects the pane places itself between
-// its own children: quote_section under editor_slot, assistant_bar under
-// attachments_box. The board's inline layout has neither. Every text comes
-// from ui/internal/assistant (WriteTexts, WriteBarTitle), set in Go, so
-// this file has no translatable strings.
+// The parts of a compose pane's window layout (ui/internal/compose
+// quoted.go, card.go and write.go; macOS ComposePane makeQuoteSection and
+// makeActionCard, ComposeAssistantBar), standalone objects the pane places
+// itself: quote_split takes the editor's place (the editor becomes its
+// start child) when the window has a prepared original, action_card goes
+// under everything as the pane's last child. The board's inline layout
+// has neither. Every text comes from Go (ui/internal/assistant WriteTexts
+// and the msgids of quoted.go and card.go), so this file has no
+// translatable strings.
 //
 // The prepared original of a new reply or forward (ui/internal/composebody),
-// read-only: Go appends its view to quoted_slot. The disclosure only hides
-// the view (collapsed at first, set in Go); the checkbox decides whether
-// the draft and the message include the original.
-Box quote_section {
+// read-only: Go appends its view to quoted_slot. The split's separator is
+// the hairline over the original and its handle: dragging it shares the
+// height between the editor (the start child, placed from Go) and the
+// original; Go sets its position otherwise (quoted.go). The disclosure,
+// which says who wrote the original, only hides the view (collapsed at
+// first, set in Go); the checkbox decides whether the draft and the
+// message include the original.
+Paned quote_split {
   orientation: vertical;
+  vexpand: true;
+  resize-start-child: true;
+  shrink-start-child: false;
+  resize-end-child: false;
+  shrink-end-child: false;
 
-  Separator {}
+  styles [
+    "compose-split",
+  ]
 
-  Box {
-    spacing: 12;
-    margin-start: 12;
-    margin-end: 12;
-    margin-top: 6;
-    margin-bottom: 6;
-
-    Button quote_disclosure {
-      styles [
-        "flat",
-      ]
-
-      child: Adw.ButtonContent quote_disclosure_content {
-        icon-name: "pan-down-symbolic";
-      };
-    }
-
-    CheckButton include_quote {
-      active: true;
-      valign: center;
-    }
-  }
-
-  Box quoted_slot {
+  end-child: Box quote_section {
     orientation: vertical;
-    height-request: 180;
 
-    styles [
-      "view",
-    ]
-  }
+    Box {
+      spacing: 12;
+      margin-start: 12;
+      margin-end: 12;
+      margin-top: 4;
+      margin-bottom: 4;
+
+      Button quote_disclosure {
+        styles [
+          "flat",
+          "dim-label",
+          "compose-quote-disclosure",
+        ]
+
+        child: Adw.ButtonContent quote_disclosure_content {
+          icon-name: "pan-end-symbolic";
+          can-shrink: true;
+        };
+      }
+
+      Box {
+        hexpand: true;
+      }
+
+      CheckButton include_quote {
+        active: true;
+        valign: center;
+
+        styles [
+          "dim-label",
+          "compose-quote-include",
+        ]
+      }
+    }
+
+    Box quoted_slot {
+      orientation: vertical;
+      vexpand: true;
+
+      styles [
+        "view",
+      ]
+    }
+  };
 }
 
-// The assistant's bar: shown by Go while the In App target can run, never
-// in comment mode. It writes a reply, a forward's introduction or a
-// message from the optional instruction (assistantpanel.Writer), shows the
-// answer as plain text (never markup) and puts it into the editor only on
-// Replace.
-Box assistant_bar {
+// The action card under the editor: the attachment tiles (attachments_box
+// of compose_pane.blp, moved in from Go as the first child), the
+// assistant's row and the row
+// [Formatting] [Attach] [Insert Image] … From <account> [Send].
+// A comment has no attachments, no From and no assistant row (Go hides
+// them).
+Box action_card {
   orientation: vertical;
-  spacing: 8;
-  margin-start: 12;
-  margin-end: 12;
+  margin-start: 14;
+  margin-end: 14;
   margin-top: 6;
-  margin-bottom: 6;
+  margin-bottom: 14;
 
-  Button assistant_bar_disclosure {
-    halign: start;
+  styles [
+    "action-card",
+  ]
 
-    styles [
-      "flat",
-    ]
-
-    child: Adw.ButtonContent assistant_bar_title {
-      icon-name: "pan-down-symbolic";
-    };
-  }
-
-  Box assistant_bar_contents {
+  // The assistant's row: shown by Go while the In App target can run,
+  // never in comment mode. One field for an instruction between the
+  // Assistant button (the ready-made rewrites, compose.blp
+  // rewrite_popover) and the arrow that sends it; over them the preview of
+  // what the assistant writes (plain text, never markup), open from the
+  // start of a request, and the buttons that come with the finished text.
+  Box assistant_row {
     orientation: vertical;
     spacing: 8;
+    margin-start: 10;
+    margin-end: 10;
+    margin-top: 8;
+    margin-bottom: 8;
+    visible: false;
+
+    Stack assistant_preview_stack {
+      height-request: 120;
+      visible: false;
+
+      styles [
+        "assistant-preview",
+      ]
+
+      StackPage {
+        name: "wait";
+
+        child: Box {
+          spacing: 8;
+          halign: center;
+          valign: center;
+
+          Adw.Spinner {}
+
+          Label assistant_wait_label {
+            use-markup: false;
+
+            styles [
+              "dim-label",
+            ]
+          }
+        };
+      }
+
+      StackPage {
+        name: "text";
+
+        child: ScrolledWindow assistant_preview_scroll {
+          hscrollbar-policy: never;
+
+          child: TextView assistant_preview {
+            editable: false;
+            cursor-visible: false;
+            wrap-mode: word_char;
+            top-margin: 6;
+            bottom-margin: 6;
+            left-margin: 8;
+            right-margin: 8;
+          };
+        };
+      }
+    }
+
+    Box assistant_result_buttons {
+      spacing: 8;
+      visible: false;
+
+      Button assistant_replace {
+        styles [
+          "suggested-action",
+        ]
+      }
+
+      Button assistant_retry {}
+
+      Button assistant_discard {
+        use-underline: true;
+      }
+    }
 
     Box {
       spacing: 8;
 
-      Button assistant_bar_write {}
+      Button assistant_button {
+        valign: center;
+        focus-on-click: false;
 
-      Entry assistant_bar_instruction {
+        styles [
+          "flat",
+          "assistant-button",
+        ]
+
+        child: Box {
+          Image assistant_button_icon {}
+
+          Adw.Spinner assistant_button_spinner {
+            visible: false;
+          }
+        };
+      }
+
+      Entry assistant_instruction {
         hexpand: true;
+        valign: center;
       }
 
-      Box assistant_bar_spinner {
-        visible: false;
+      Label assistant_brand {
+        use-markup: false;
+        ellipsize: end;
+        valign: center;
 
-        Adw.Spinner {}
+        styles [
+          "dim-label",
+          "caption",
+        ]
+      }
+
+      Button assistant_go {
+        icon-name: "go-up-symbolic";
+        valign: center;
+
+        styles [
+          "circular",
+          "suggested-action",
+        ]
       }
     }
 
-    ScrolledWindow assistant_bar_preview_scroll {
-      height-request: 100;
-      hscrollbar-policy: never;
-      visible: false;
-
-      styles [
-        "card",
-      ]
-
-      child: TextView assistant_bar_preview {
-        editable: false;
-        cursor-visible: false;
-        wrap-mode: word_char;
-        top-margin: 6;
-        bottom-margin: 6;
-        left-margin: 8;
-        right-margin: 8;
-      };
-    }
-
-    Label assistant_bar_error {
+    Label assistant_note {
       use-markup: false;
       wrap: true;
       xalign: 0;
@@ -125,23 +233,83 @@ Box assistant_bar {
 
       styles [
         "error",
+        "caption",
+      ]
+    }
+  }
+
+  Separator {
+    visible: bind assistant_row.visible;
+  }
+
+  Box {
+    spacing: 4;
+    margin-start: 8;
+    margin-end: 8;
+    margin-top: 8;
+    margin-bottom: 8;
+
+    ToggleButton format_toggle {
+      icon-name: "format-text-rich-symbolic";
+      valign: center;
+      focus-on-click: false;
+
+      styles [
+        "flat",
       ]
     }
 
-    Box assistant_bar_buttons {
-      spacing: 8;
-      halign: end;
-      visible: false;
+    Button attach_button {
+      icon-name: "mail-attachment-symbolic";
+      action-name: "compose.attach";
+      valign: center;
 
-      Button assistant_bar_discard {
+      styles [
+        "flat",
+      ]
+    }
+
+    Button card_image_button {
+      icon-name: "insert-image-symbolic";
+      action-name: "compose.insert-image";
+      valign: center;
+      focus-on-click: false;
+
+      styles [
+        "flat",
+      ]
+    }
+
+    Box {
+      hexpand: true;
+    }
+
+    Label card_from_label {
+      valign: center;
+
+      styles [
+        "dim-label",
+      ]
+    }
+
+    // from_row (compose_pane.blp) is appended here from Go.
+    Box from_slot {
+      valign: center;
+    }
+
+    Button send_button {
+      action-name: "compose.send";
+      valign: center;
+      margin-start: 8;
+
+      child: Adw.ButtonContent send_content {
+        icon-name: "mail-send-symbolic";
         use-underline: true;
-      }
+      };
 
-      Button assistant_bar_replace {
-        styles [
-          "suggested-action",
-        ]
-      }
+      styles [
+        "suggested-action",
+      ]
     }
   }
 }

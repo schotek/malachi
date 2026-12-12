@@ -13,6 +13,7 @@ package editor
 import (
 	"log/slog"
 	"strconv"
+	"strings"
 
 	"github.com/diamondburned/gotk4-webkitgtk/pkg/javascriptcore/v6"
 	"github.com/diamondburned/gotk4-webkitgtk/pkg/webkit/v6"
@@ -63,6 +64,10 @@ type Editor struct {
 	// ReadOnly shows the body without editing it (ReadOnlyDocument); set
 	// before Load.
 	ReadOnly bool
+
+	// bottomPadding is the room kept under the document's last line
+	// (SetBottomPadding), in CSS pixels.
+	bottomPadding int
 }
 
 // New builds an editor from data/ui/editor.blp. Call Load to show content.
@@ -197,6 +202,54 @@ func (e *Editor) Exec(command, argument string) {
 	}
 }
 
+// SetBottomPadding keeps px CSS pixels of room under the last line of the
+// document, for what floats over the end of the view (the compose window's
+// formatting pill). It is the body's own style, so it is no part of HTML.
+func (e *Editor) SetBottomPadding(px int) {
+	if px < 0 {
+		px = 0
+	}
+	e.bottomPadding = px
+	e.applyBottomPadding()
+}
+
+func (e *Editor) applyBottomPadding() {
+	if !e.ready {
+		return
+	}
+	e.eval("document.body.style.paddingBottom = '" + strconv.Itoa(e.bottomPadding) + "px'")
+}
+
+// TrimQuoteDisplay is for a read-only view of a quoted original, for
+// showing only: the empty blocks it opens with go, and so does the line
+// that says who wrote it when it is attribution (the panel's heading says
+// that). HTML and Text report the trimmed document afterwards: a caller
+// that needs the original whole reads them before (compose/quoted.go).
+// Ignored for an editable view and until the document is ready.
+func (e *Editor) TrimQuoteDisplay(attribution string) {
+	if !e.ready || !e.ReadOnly {
+		return
+	}
+	e.eval(trimQuoteJS + "(" + jsString(strings.TrimSpace(attribution)) + ")")
+}
+
+// trimQuoteJS is TrimQuoteDisplay's function (macOS ComposeEditorView
+// trimQuoteDisplay): leading blank nodes go, then a first element whose
+// text is the attribution, then the blank nodes after it.
+const trimQuoteJS = `(function (a) {
+  var b = document.body;
+  function blank(n) {
+    if (n.nodeType === 3) { return !n.textContent.trim(); }
+    if (n.nodeType !== 1) { return true; }
+    return n.tagName === 'BR' || (!n.textContent.trim() && !n.querySelector('img,hr,table'));
+  }
+  while (b.firstChild && blank(b.firstChild)) { b.removeChild(b.firstChild); }
+  var f = b.firstElementChild;
+  if (a && f && f.textContent.trim() === a) { b.removeChild(f); }
+  while (b.firstChild && blank(b.firstChild)) { b.removeChild(b.firstChild); }
+  b.style.marginTop = '4px';
+})`
+
 // FocusStart focuses the body with the caret at its beginning.
 func (e *Editor) FocusStart() {
 	e.GrabFocus()
@@ -260,6 +313,9 @@ func (e *Editor) onMessage(v *javascriptcore.Value) {
 	case "ready":
 		e.ready = true
 		e.log.Debug("bridge ready")
+		if e.bottomPadding != 0 {
+			e.applyBottomPadding()
+		}
 		if e.OnReady != nil {
 			e.OnReady()
 		}

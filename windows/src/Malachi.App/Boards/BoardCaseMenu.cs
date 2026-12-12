@@ -9,12 +9,14 @@
 // to Board, Remind Me ▸, Archive, Delete (where the account can delete),
 // Unstar (only for a case on the board because of a star and not done,
 // Board.CanUnstar); Reply (Comment on an
-// issue tracker's account), Show in Mail. The items run BoardActions, as
+// issue tracker's account), Show in Mail; then Add Deadline to Calendar…
+// (or Show in Calendar once the deadline's event exists). The items run BoardActions, as
 // the detail's buttons do; the controller reports the change.
 
 using System;
 using Malachi.Core.Api;
 using Malachi.Core.Boards;
+using Malachi.Core.Calendars;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
@@ -60,6 +62,30 @@ internal static class BoardCaseMenu
             actions.ReplyLabel(c.Account), () => actions.Reply(id), actions.CanReply(id), "BoardMenuReply"));
         menu.Items.Add(BoardMenuItem.Make(
             Board.Text.ShowInMail, () => actions.ShowInMail(id), actions.CanShowInMail(id), "BoardMenuShowInMail"));
+        AddDeadlineItems(menu, id, actions);
         return menu;
+    }
+
+    /// <summary>
+    /// The deadline's items after a separator: Add Deadline to Calendar…
+    /// while it offers that, Show in Calendar once its event exists; nothing
+    /// for a case without a deadline.
+    /// </summary>
+    public static void AddDeadlineItems(MenuFlyout menu, BoardCaseId id, BoardActions actions)
+    {
+        ArgumentNullException.ThrowIfNull(menu);
+        ArgumentNullException.ThrowIfNull(actions);
+        if (actions.CanAddToCalendar(id))
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(BoardMenuItem.Make(
+                Board.Text.AddDeadlineToCalendar, () => actions.AddToCalendar(id), automationId: "BoardMenuAddToCalendar"));
+        }
+        else if (actions.CanShowDeadlineEvent(id))
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(BoardMenuItem.Make(
+                Cal.ShowInCalendar, () => actions.ShowDeadlineEvent(id), automationId: "BoardMenuShowInCalendar"));
+        }
     }
 }

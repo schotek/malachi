@@ -478,6 +478,13 @@ func (s *Server) AssistantProfileChanged(n api.AssistantProfileChangedNotificati
 	s.broadcast(api.NotifyAssistantProfileChanged, n)
 }
 
+// Server also implements the optional api.EventProposalNotifier.
+var _ api.EventProposalNotifier = (*Server)(nil)
+
+func (s *Server) EventProposalChanged(n api.EventProposalChangedNotification) {
+	s.broadcast(api.NotifyEventProposalChanged, n)
+}
+
 // Server also implements the optional api.AssistantEventNotifier: an
 // assistant event goes to the session's connection alone.
 var _ api.AssistantEventNotifier = (*Server)(nil)

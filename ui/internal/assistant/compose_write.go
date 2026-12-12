@@ -58,6 +58,44 @@ type WriteStrings struct {
 	// Quoted is the heading of the panel with the prepared original;
 	// Include its checkbox (Include in Reply, Include in Forward).
 	Quoted, Include string
+	// Required and Change are the field's placeholder where an instruction
+	// is needed: for a new message with nothing written, and for text
+	// already written.
+	Required, Change string
+	// NeedMessage and NeedChange are what the bar says when it was asked
+	// without that instruction.
+	NeedMessage, NeedChange string
+	// Writing is what the field shows while the assistant works.
+	Writing string
+}
+
+// NeedsInstruction says whether an empty instruction is refused for a
+// window of mode: always once the message has text of the user's own
+// (hasText: the assistant then changes that text), and for a new message
+// or a draft, which have no original to write from.
+func NeedsInstruction(mode WriteMode, hasText bool) bool {
+	return hasText || mode == WriteNew || mode == WriteEdit
+}
+
+// Placeholder is the placeholder of the bar's field for a window of mode
+// whose message has text of the user's own or not (hasText).
+func (s WriteStrings) Placeholder(mode WriteMode, hasText bool) string {
+	switch {
+	case hasText:
+		return s.Change
+	case NeedsInstruction(mode, false):
+		return s.Required
+	}
+	return s.Instruction
+}
+
+// Need is the line under the field when it was asked without the
+// instruction it needs.
+func (s WriteStrings) Need(hasText bool) string {
+	if hasText {
+		return s.NeedChange
+	}
+	return s.NeedMessage
 }
 
 // WriteTexts returns the fixed texts of the bar and of the quoted panel
@@ -70,11 +108,23 @@ func WriteTexts(tr Translator, mode WriteMode) WriteStrings {
 		Quoted: tr.T("Quoted Message"),
 		// TRANSLATORS: A checkbox in the compose window: whether the reply includes the quoted message.
 		Include: tr.T("Include in Reply"),
+		// TRANSLATORS: Placeholder of the assistant's field in the compose window of a new, still empty message.
+		Required: tr.T("What should the message say?"),
+		// TRANSLATORS: Placeholder of the assistant's field in the compose window once the message has text.
+		Change: tr.T("How should the assistant change the text?"),
+		// TRANSLATORS: Shown under the assistant's field in the compose window when it was left empty.
+		NeedMessage: tr.T("Enter what the message should say."),
+		// TRANSLATORS: Shown under the assistant's field in the compose window when it was left empty.
+		NeedChange: tr.T("Enter how the text should change."),
+		// TRANSLATORS: Shown in the assistant's field of the compose window while the assistant writes.
+		Writing: tr.T("The assistant is writing…"),
 	}
 	switch mode {
 	case WriteForward:
 		// TRANSLATORS: A button of the assistant's bar in the compose window of a forward.
 		s.Write = tr.T("Write an Introduction")
+		// TRANSLATORS: Placeholder of the assistant's field in the compose window of a forward; without an instruction the assistant writes the introduction from the forwarded message.
+		s.Instruction = tr.T("Write an introduction: what should it say? (optional)")
 		// TRANSLATORS: A checkbox in the compose window: whether the forward includes the forwarded message.
 		s.Include = tr.T("Include in Forward")
 	case WriteNew, WriteEdit:
@@ -83,6 +133,8 @@ func WriteTexts(tr Translator, mode WriteMode) WriteStrings {
 	default:
 		// TRANSLATORS: A button of the assistant's bar in the compose window of a reply.
 		s.Write = tr.T("Write a Reply")
+		// TRANSLATORS: Placeholder of the assistant's field in the compose window of a reply; without an instruction the assistant writes the reply from the message replied to.
+		s.Instruction = tr.T("Write a reply: what should it say? (optional)")
 	}
 	return s
 }

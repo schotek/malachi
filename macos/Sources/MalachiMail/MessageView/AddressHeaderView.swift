@@ -39,6 +39,33 @@ final class AddressHeaderView: NSView {
     private var lists: [[Address]] = [[], [], []]
     private var expanded = false
 
+    /// The message window's look: more room between the rows and a
+    /// hairline in it, as between the rows of the compose window.
+    var ruled = false {
+        didSet {
+            grid.rowSpacing = ruled ? 17 : 6
+            needsDisplay = true
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        if ruled {
+            needsDisplay = true
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard ruled else { return }
+        let shown = rows.indices.filter { !grid.row(at: $0).isHidden }.map { convert(rows[$0].flow.bounds, from: rows[$0].flow) }
+        NSColor.separatorColor.setFill()
+        for (above, below) in zip(shown, shown.dropFirst()) {
+            let y = ((above.minY + below.maxY) / 2).rounded()
+            NSRect(x: 0, y: y, width: bounds.width, height: 1).fill()
+        }
+    }
+
     init() {
         let rows = [Row(L10n.T("From")), Row(L10n.T("To")), Row(L10n.T("Cc"))]
         for r in rows {

@@ -123,6 +123,9 @@ type Assistant struct {
 
 	// profile is the user's profile (assistant_profile.go).
 	profile profileState
+	// proposals are the event proposals of the panels' cards
+	// (assistant_event_proposals.go).
+	proposals eventProposalState
 	// rpc is the application's RPC client once AttachBoardTriage gave it
 	// (nil before): the prompts of every assistant request come from the
 	// daemon through it (assistant_prompter.go).

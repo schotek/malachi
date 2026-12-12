@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Vladislav Janeček
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file>qml/Txt.qml</file>
+        <file>qml/Heading.qml</file>
+        <file>qml/Rule.qml</file>
+        <file>qml/PaneDivider.qml</file>
+        <file>qml/Pill.qml</file>
+        <file>qml/StatusPill.qml</file>
+        <file>qml/InternalPill.qml</file>
+        <file>qml/IssueCard.qml</file>
+        <file>qml/InvitationCard.qml</file>
+        <file>qml/KeyHint.qml</file>
+        <file>qml/ActionStyleQuestion.qml</file>
+        <file>qml/PushButton.qml</file>
+        <file>qml/ToggleSwitch.qml</file>
+        <file>qml/HighlightText.qml</file>
+        <file>qml/Sidebar.qml</file>
+        <file>qml/MessageRow.qml</file>
+        <file>qml/MessageList.qml</file>
+        <file>qml/HtmlBody.qml</file>
+        <file>qml/MessageView.qml</file>
+        <file>qml/WebSlot.qml</file>
+        <file>qml/WebBox.qml</file>
+        <file>qml/WebPool.qml</file>
+        <file>qml/PrintView.qml</file>
+        <file>qml/ConversationCard.qml</file>
+        <file>qml/ChatBubble.qml</file>
+        <file>qml/ConversationView.qml</file>
+        <file>qml/ReadingPane.qml</file>
+        <file>qml/MessageWindow.qml</file>
+        <file>qml/AttachedMessageWindow.qml</file>
+        <file>qml/Question.qml</file>
+        <file>qml/Picker.qml</file>
+        <file>qml/Toast.qml</file>
+        <file>qml/HelpSheet.qml</file>
+        <file>qml/SaveDialogs.qml</file>
+        <file>qml/QuickReply.qml</file>
+        <file>qml/ComposeWindow.qml</file>
+        <file>qml/ComposePane.qml</file>
+        <file>qml/RecipientRow.qml</file>
+        <file>qml/ComposeEditor.qml</file>
+        <file>qml/AttachDialogs.qml</file>
+        <file>qml/FormField.qml</file>
+        <file>qml/ChoiceField.qml</file>
+        <file>qml/WizardServer.qml</file>
+        <file>qml/WizardResult.qml</file>
+        <file>qml/WizardWindow.qml</file>
+        <file>qml/PreferenceRow.qml</file>
+        <file>qml/TextSheet.qml</file>
+        <file>qml/PreferencesWindow.qml</file>
+        <file>qml/CheckRow.qml</file>
+        <file>qml/ListEditor.qml</file>
+        <file>qml/JiraWizardWindow.qml</file>
+        <file>qml/AiAccountWindow.qml</file>
+        <file>qml/ChatGptWindow.qml</file>
+        <file>qml/SignatureBadge.qml</file>
+        <file>qml/BulkStrip.qml</file>
+        <file>qml/SignatureWindow.qml</file>
+        <file>qml/RuleEditorWindow.qml</file>
+        <file>qml/ContactsWindow.qml</file>
+        <file>qml/AddContactSheet.qml</file>
+        <file>qml/KeyImportSheet.qml</file>
+        <file>qml/JiraAccountWindow.qml</file>
+        <file>qml/CalendarFill.qml</file>
+        <file>qml/CalendarItem.qml</file>
+        <file>qml/CalendarWeek.qml</file>
+        <file>qml/CalendarMonth.qml</file>
+        <file>qml/CalendarAgenda.qml</file>
+        <file>qml/MiniMonth.qml</file>
+        <file>qml/CalendarSidebar.qml</file>
+        <file>qml/CalendarPage.qml</file>
+        <file>qml/BoardPage.qml</file>
+        <file>qml/BoardItem.qml</file>
+        <file>qml/BoardRow.qml</file>
+        <file>qml/BoardPromise.qml</file>
+        <file>qml/BoardDetail.qml</file>
+        <file>qml/BoardReplyEditor.qml</file>
+        <file>qml/AssistantPanel.qml</file>
+        <file>qml/AssistantItem.qml</file>
+        <file>qml/ComposeAssistant.qml</file>
+        <file>qml/AssistantRuns.qml</file>
+        <file>qml/CalendarChoice.qml</file>
+        <file>qml/CalendarDetail.qml</file>
+        <file>qml/CalendarQuestion.qml</file>
+        <file>qml/EventNumberField.qml</file>
+        <file>qml/EventDatePopup.qml</file>
+        <file>qml/EventZonePopup.qml</file>
+        <file>qml/EventRepeatPopup.qml</file>
+        <file>qml/EventEditorWindow.qml</file>
+        <file>qml/CalDAVWizardWindow.qml</file>
+        <file>qml/TipArea.qml</file>
+        <file alias="malachi-omarchy.png">../../share/malachi-omarchy.png</file>
+    </qresource>
+</RCC>

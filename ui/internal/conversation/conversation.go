@@ -144,15 +144,15 @@ type Model struct {
 	// are not in Items (sent cards older than the oldest member shown are
 	// left out then, and not counted).
 	Earlier int
-	// MarkRead is the member opening the conversation marks read (after
-	// the usual delay): the newest message card that is neither a queued
-	// message of the outbox nor a sent card, when it is unread; "" when it is read or
-	// there is none. Older unread members stay unread, and events are
-	// never marked. The model recomputes it after every change; a client
-	// acts on it when the conversation is opened (and may when a member
-	// arrives while the pane shows the end), never after a flag change: a
-	// member the user marked unread stays unread.
-	MarkRead api.MessageID
+	// MarkRead are the members opening the conversation marks read (after
+	// the usual delay), in the order of Items: every unread message card,
+	// folded or not, and answer to an invitation, but no queued message of
+	// the outbox, sent card, event or member left out (Earlier); nil when
+	// there is none. The model recomputes it after every change; a client
+	// acts on it when the conversation is opened, never after an arrival
+	// or a flag change: a member the user marked unread stays unread until
+	// the conversation is opened again.
+	MarkRead []api.MessageID
 	// ScrollTo is the index into Items the pane scrolls to when it opens
 	// the conversation: the newest item; -1 when Items is empty. Whether
 	// an arrival scrolls (only when the pane was at the end) is the
@@ -446,22 +446,19 @@ func withSent(items []Item, sent, members []api.MessageSummary, cut bool, accoun
 	return append(out, items[i:]...)
 }
 
-// markRead is the newest message card (or answer to an invitation) that
-// is neither queued in the outbox nor a sent card when it is unread, else
-// "".
-func markRead(items []Item) api.MessageID {
-	for i := len(items) - 1; i >= 0; i-- {
-		it := items[i]
+// markRead are the unread message cards (and answers to an invitation) that
+// are neither queued in the outbox nor sent cards, in the order of items;
+// nil when there is none.
+func markRead(items []Item) []api.MessageID {
+	var out []api.MessageID
+	for _, it := range items {
 		reply := it.Kind == ItemEvent && IsInvitationReply(it.Message)
-		if (it.Kind != ItemMessage && !reply) || it.Message.Outbox != nil || it.Sent {
+		if (it.Kind != ItemMessage && !reply) || it.Message.Outbox != nil || it.Sent || !it.Unread {
 			continue
 		}
-		if it.Unread {
-			return it.Message.ID
-		}
-		return ""
+		out = append(out, it.Message.ID)
 	}
-	return ""
+	return out
 }
 
 // mine reports whether the user of account wrote member s (Item.Mine).

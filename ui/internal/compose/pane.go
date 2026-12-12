@@ -32,10 +32,13 @@ import (
 type Layout int
 
 const (
-	// LayoutWindow: the compose window's content as it always was. The
-	// window keeps its toolbar, its title, the close question, Escape and
-	// the assistant's rewrite; Send and Ctrl+S reach the pane from the
-	// window's own ShortcutController and action-name buttons.
+	// LayoutWindow: the compose window's content: the header fields as
+	// plain ruled rows, the editor with the formatting pill over its end,
+	// the quoted original and the action card with the attachments, the
+	// assistant's row, From and Send (quoted.go, card.go). The window
+	// keeps its title, the draft's status, the draft menu, the close
+	// question and Escape; Ctrl+Enter and Ctrl+S reach the pane from the
+	// window's own ShortcutController.
 	LayoutWindow Layout = iota
 	// LayoutInline: a reply edited in place in the board's case detail.
 	// No From row (the reply is from-locked), the editor in its sized
@@ -71,8 +74,8 @@ type End struct {
 	Text string
 }
 
-// Pane is the content of a compose window (compose_pane.blp): the card of
-// header fields (or the comment's), the formatting bar, the editor, the
+// Pane is the content of a compose window (compose_pane.blp): the header
+// fields (or the comment's card), the formatting bar, the editor, the
 // attachment chips, the status line, the draft behind them
 // (draftController over composeForm, below) and the compose and Format
 // actions. compose.Window embeds one for LayoutWindow/OwnerWindow; the
@@ -91,11 +94,13 @@ type Pane struct {
 	params  Params
 	options PaneOptions
 
-	fromBox       *gtk.Box
-	fromSeparator *gtk.Separator
-	from          *gtk.DropDown
-	to, cc, bcc   *recipientField
-	subjectEntry  *gtk.Entry
+	// from is the From identities: a row of the window layout's action
+	// card (card.go); the inline layout shows none. fromFull are the whole
+	// identities ("Name <address>") of its items, their tooltips.
+	from         *gtk.DropDown
+	fromFull     []string
+	to, cc, bcc  *recipientField
+	subjectEntry *gtk.Entry
 
 	// The Cc and Bcc lines start hidden; the button reveals them, and
 	// each carries the separator above it.
@@ -114,11 +119,12 @@ type Pane struct {
 	visibilityGroup *adw.ToggleGroup
 	commentOptions  []jira.VisibilityOption
 
-	editorSlot *gtk.Box
-	attBox     *gtk.FlowBox
-	status     *gtk.Label
-	toolbar    *gtk.Box
-	plainHint  *gtk.Label
+	editorOverlay *gtk.Overlay
+	editorSlot    *gtk.Box
+	attBox        *gtk.FlowBox
+	status        *gtk.Label
+	toolbar       *gtk.Box
+	plainHint     *gtk.Label
 
 	bold, italic, underline *gtk.ToggleButton
 	ul, ol, quote           *gtk.ToggleButton
@@ -128,6 +134,7 @@ type Pane struct {
 	linkEntry               *gtk.Entry
 	linkApply               *gtk.Button
 	colorButton             *gtk.ColorDialogButton
+	imageButton             *gtk.Button
 	clearButton             *gtk.Button
 
 	// LayoutInline only: the footer's own Attach, Discard and Send
@@ -138,11 +145,16 @@ type Pane struct {
 
 	editor *editor.Editor
 	// body is how the body is shown: a window's prepared original apart
-	// from the editor (quoted, nil without one; quoted.go). bar is the
-	// window layout's assistant bar, which the window wires (write.go).
-	body        composebody.Layout
-	quoted      *quotedPart
-	bar         *barWidgets
+	// from the editor (quoted, nil without one; quoted.go). card is the
+	// window layout's action card and bar its assistant's row, which the
+	// window wires (card.go, write.go).
+	body   composebody.Layout
+	quoted *quotedPart
+	card   *cardWidgets
+	bar    *barWidgets
+	// hasOwnText is whether the editor holds text of the user's own, as
+	// OnOwnText last heard it.
+	hasOwnText  bool
 	group       *gio.SimpleActionGroup
 	actions     map[string]*gio.SimpleAction
 	blockAction *gio.SimpleAction
@@ -202,6 +214,10 @@ type Pane struct {
 	OnLost func()
 	// OnSendFailed reports a completed, failed send to the board host.
 	OnSendFailed func()
+	// OnOwnText: LayoutWindow only, the editor came to hold text of the
+	// user's own, or none any more (the assistant's row asks for a message
+	// or for a change of what is written, write.go).
+	OnOwnText func(has bool)
 	// DiscardStored: OwnerBoard only, Discard deletes the stored draft
 	// through this instead of a plain draft.delete (the board's
 	// board.discardDraft, which also unlinks it from the case).
@@ -236,8 +252,6 @@ func NewPane(m *Manager, p Params, opts PaneOptions) *Pane {
 		params:        p,
 		options:       opts,
 		root:          b.GetObject("pane_root").Cast().(*gtk.Box),
-		fromBox:       b.GetObject("from_box").Cast().(*gtk.Box),
-		fromSeparator: b.GetObject("from_separator").Cast().(*gtk.Separator),
 		from:          b.GetObject("from_row").Cast().(*gtk.DropDown),
 		to:            recipientFieldFrom(b, "to"),
 		cc:            recipientFieldFrom(b, "cc"),
@@ -249,6 +263,7 @@ func NewPane(m *Manager, p Params, opts PaneOptions) *Pane {
 		ccSep:         b.GetObject("cc_separator").Cast().(*gtk.Separator),
 		bccSep:        b.GetObject("bcc_separator").Cast().(*gtk.Separator),
 		headerRows:    b.GetObject("header_rows").Cast().(*gtk.Box),
+		editorOverlay: b.GetObject("editor_overlay").Cast().(*gtk.Overlay),
 		editorSlot:    b.GetObject("editor_slot").Cast().(*gtk.Box),
 		attBox:        b.GetObject("attachments_box").Cast().(*gtk.FlowBox),
 		status:        b.GetObject("draft_status").Cast().(*gtk.Label),
@@ -266,6 +281,7 @@ func NewPane(m *Manager, p Params, opts PaneOptions) *Pane {
 		linkEntry:     b.GetObject("link_entry").Cast().(*gtk.Entry),
 		linkApply:     b.GetObject("link_apply").Cast().(*gtk.Button),
 		colorButton:   b.GetObject("color_button").Cast().(*gtk.ColorDialogButton),
+		imageButton:   b.GetObject("image_button").Cast().(*gtk.Button),
 		clearButton:   b.GetObject("clear_button").Cast().(*gtk.Button),
 		actions:       make(map[string]*gio.SimpleAction),
 		chips:         make(map[string]gtk.Widgetter),
@@ -321,6 +337,12 @@ func NewPane(m *Manager, p Params, opts PaneOptions) *Pane {
 		// The user's own text is marked once, not after a crash's reload.
 		pn.editorLoaded(opts.Owner, opts.Layout == LayoutWindow && p.OwnHTML != "")
 		p.OwnHTML = ""
+		if opts.Layout == LayoutWindow {
+			// What the editor holds is known after a flush (a draft opened
+			// from Drafts has its text already); the flush's report is no
+			// edit (editorChanged).
+			pn.flushEditor(pn.noteOwnText)
+		}
 	}
 	pn.editor.OnCrashed = func() {
 		if pn.dc.draft.closed {
@@ -367,17 +389,10 @@ func NewPane(m *Manager, p Params, opts PaneOptions) *Pane {
 	pn.applyCommentMode()
 
 	if opts.Layout == LayoutInline {
-		pn.fromBox.SetVisible(false)
-		pn.fromSeparator.SetVisible(false)
 		pn.buildInlineFooter()
 		pn.wireInlineShortcuts()
 	} else {
 		pn.buildWindowParts()
-		pn.root.Append(pn.status)
-		pn.status.SetMarginStart(12)
-		pn.status.SetMarginEnd(12)
-		pn.status.SetMarginTop(4)
-		pn.status.SetMarginBottom(4)
 	}
 	pn.root.InsertActionGroup("compose", pn.group)
 	return pn
@@ -390,10 +405,10 @@ func (p *Pane) Widget() gtk.Widgetter { return p.root }
 
 // ActionGroup is the pane's "compose.*" actions (Send, Attach, Save,
 // Discard, Insert Image, Format): the pane always inserts it on its own
-// root (compose.insert-image and the Format controls live in the
-// pane's toolbar in both layouts), and compose.Window additionally
-// inserts it on the window itself so its header bar's Send, Attach and
-// menu button (outside the pane's widget tree) resolve it too.
+// root (Send, Attach, Insert Image and the Format controls live in the
+// pane in both layouts), and compose.Window additionally inserts it on
+// the window itself so its header bar's menu button and its shortcuts
+// (outside the pane's widget tree) resolve it too.
 func (p *Pane) ActionGroup() *gio.SimpleActionGroup { return p.group }
 
 // IsComment reports the comment mode, for a host deciding whether to show
@@ -420,8 +435,9 @@ func (p *Pane) InitialFocus() gtk.Widgetter {
 // built-in factory uses a label that never elides, so a long
 // "Name <address>" would become the compose window's minimum width; this
 // one elides and, as everywhere, shows the account's own text as plain
-// text rather than markup.
-func fromFactory() *gtk.SignalListItemFactory {
+// text rather than markup. The item's tooltip is the whole identity
+// (fromFull): beside Send the row has room for the address alone.
+func (p *Pane) fromFactory() *gtk.SignalListItemFactory {
 	f := gtk.NewSignalListItemFactory()
 	f.ConnectSetup(func(obj *coreglib.Object) {
 		item, ok := obj.Cast().(*gtk.ListItem)
@@ -447,8 +463,23 @@ func fromFactory() *gtk.SignalListItemFactory {
 		if s, ok := item.Item().Cast().(*gtk.StringObject); ok {
 			l.SetLabel(s.String())
 		}
+		tip := ""
+		if i := item.Position(); i < uint(len(p.fromFull)) {
+			tip = p.fromFull[i]
+		}
+		l.SetTooltipText(tip)
 	})
 	return f
+}
+
+// renderFromTooltip gives the From row the whole identity of the one it
+// shows as its tooltip.
+func (p *Pane) renderFromTooltip() {
+	tip := i18n.T("From")
+	if i := p.from.Selected(); i < uint(len(p.fromFull)) {
+		tip = p.fromFull[i]
+	}
+	p.from.SetTooltipText(tip)
 }
 
 // setAccounts fills the From row, keeping the selected identity when it is
@@ -463,6 +494,7 @@ func (p *Pane) setAccounts(accounts []api.Account, placeholder bool) {
 	}
 	p.accounts = accounts
 	labels := make([]string, 0, len(accounts))
+	full := make([]string, 0, len(accounts))
 	selected := uint(0)
 	found := false
 	for i, a := range accounts {
@@ -470,23 +502,36 @@ func (p *Pane) setAccounts(accounts []api.Account, placeholder bool) {
 		if name == "" {
 			name = a.Config.Name
 		}
-		labels = append(labels, widget.FormatAddress(api.Address{Name: name, Address: a.Config.Email}))
+		whole := widget.FormatAddress(api.Address{Name: name, Address: a.Config.Email})
+		// Beside Send the card has room for the address alone; the whole
+		// identity is the item's tooltip.
+		label := a.Config.Email
+		if label == "" {
+			label = whole
+		}
+		labels, full = append(labels, label), append(full, whole)
 		if a.ID == selectedID {
 			selected = uint(i)
 			found = true
 		}
 	}
+	p.fromFull = full
 	p.settingFrom = true
-	p.from.SetFactory(&fromFactory().ListItemFactory)
+	p.from.SetFactory(&p.fromFactory().ListItemFactory)
 	p.from.SetModel(gtk.NewStringList(labels))
 	p.from.SetSelected(selected)
 	p.settingFrom = false
+	p.renderFromTooltip()
 	// A reply or a forward goes out from the account the original is in:
 	// its quoted pictures and forwarded files were copied into that
 	// account, and the reply belongs to that mailbox's conversation.
 	p.from.SetSensitive(len(accounts) > 1 && !(p.fromLocked() && found))
+	placeholderNote := i18n.T("Using placeholder account")
 	if placeholder && !p.isComment() {
-		p.setStatus(i18n.T("Using placeholder account"))
+		p.setStatus(placeholderNote)
+	} else if p.status.Label() == placeholderNote {
+		// The accounts arrived: the note of the placeholder goes.
+		p.setStatus("")
 	}
 }
 
@@ -535,6 +580,7 @@ func (p *Pane) wireRows() {
 		p.dc.markDirty()
 	})
 	p.from.NotifyProperty("selected", func() {
+		p.renderFromTooltip()
 		if p.settingFrom {
 			return
 		}
@@ -658,9 +704,9 @@ func (p *Pane) flushEditor(done func()) {
 	})
 }
 
-// setSendEnabled toggles the Send action: compose.blp's header bar button
-// (window layout) and the footer's own Send button (inline layout) are
-// both bound to it by action-name, so either follows automatically; the
+// setSendEnabled toggles the Send action: the action card's Send (window
+// layout) and the footer's own Send button (inline layout) are both
+// bound to it by action-name, so either follows automatically; the
 // inline footer button's own sensitivity is also set directly (belt and
 // braces: it has no accelerator of its own to race, but its action-name
 // resolves through two different inserted action groups, pane.go
@@ -740,11 +786,29 @@ func (p *Pane) commentVisibility() api.CommentVisibility {
 // editorChanged is the editor's "changed": the one a flush produces
 // reports what is being saved; only other content is an edit.
 func (p *Pane) editorChanged() {
+	p.noteOwnText()
 	if p.flushed.echo(p.editor.HTML()) {
 		return
 	}
 	p.dc.markDirty()
 }
+
+// noteOwnText tells the host when the editor came to hold text of the
+// user's own, or none any more (OnOwnText).
+func (p *Pane) noteOwnText() {
+	has := strings.TrimSpace(p.editor.Text()) != ""
+	if has == p.hasOwnText {
+		return
+	}
+	p.hasOwnText = has
+	if p.OnOwnText != nil {
+		p.OnOwnText(has)
+	}
+}
+
+// HasOwnText reports whether the editor holds text of the user's own, as
+// it last reported.
+func (p *Pane) HasOwnText() bool { return p.hasOwnText }
 
 // flushEcho remembers the content a flush's own report carried: the
 // editor's "changed" with the same content is that report, not an edit.

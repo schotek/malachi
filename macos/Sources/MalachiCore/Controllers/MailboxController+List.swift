@@ -158,9 +158,10 @@ public final class ListController {
     public var onSeveralSelected: (@MainActor (Int) -> Void)?
     /// The per-message actions changed with the selection or its flags.
     public var onActionFlagsChanged: (@MainActor (ActionFlags) -> Void)?
-    /// The mark-as-read timer fired for the selected message (actions.go
-    /// `scheduleMarkRead` → `markRead`); the actions phase sets the flag.
-    public var onMarkRead: (@MainActor (MessageID) -> Void)?
+    /// The mark-as-read timer fired for the selected message, or the unread
+    /// members of the selected conversation (actions.go `scheduleMarkRead` →
+    /// `setSeenIDs`); the actions phase sets the flag.
+    public var onMarkRead: (@MainActor ([MessageID]) -> Void)?
     /// The list's share of outbox.go `refreshOutboxViews` ran (the outbox
     /// listing reloaded when it was shown); the reader's share follows.
     public var onOutboxRefreshed: (@MainActor (AccountID) -> Void)?
@@ -175,7 +176,6 @@ public final class ListController {
     /// (`refetchMembers`).
     private var refetchAfter: Set<ThreadID> = []
     private var markReadTask: Task<Void, Never>?
-    private var markReadID: MessageID?
     private var settingsToken: Settings.ChangeToken?
     private var closed = false
     /// Show in Mail (`reveal`, MailboxController+Reveal): the message to
@@ -281,12 +281,13 @@ public final class ListController {
             loadThreadPage(k, gen)
             return
         }
-        let params = k.isUnified
+        var params = k.isUnified
             ? Unified.messageParams(filter: mailbox.model.listFilter)
             : MessageListParams(
                 accountId: k.account, folderId: k.folder, page: Page(limit: API.Limits.defaultPageLimit),
-                sort: .dateDesc, filter: mailbox.model.listFilter
+                filter: mailbox.model.listFilter
             )
+        params.sort = listSort(k)
         mailbox.perform(API.MessageList.self, params) { [weak self] outcome in
             guard let self, gen == self.mailbox.model.listGen else { return }
             defer { self.finishReveal() }
@@ -329,12 +330,13 @@ public final class ListController {
     /// Runs thread.list for folder `k`, first page (threads.go
     /// `loadThreadPage`); `gen` is the list generation the reply belongs to.
     private func loadThreadPage(_ k: FolderKey, _ gen: UInt64) {
-        let params = k.isUnified
+        var params = k.isUnified
             ? Unified.threadParams(filter: mailbox.model.listFilter)
             : ThreadListParams(
                 accountId: k.account, folderId: k.folder, page: Page(limit: API.Limits.defaultPageLimit),
-                sort: .dateDesc, filter: mailbox.model.listFilter
+                filter: mailbox.model.listFilter
             )
+        params.sort = listSort(k)
         mailbox.perform(API.ThreadList.self, params) { [weak self] outcome in
             guard let self, gen == self.mailbox.model.listGen else { return }
             defer { self.finishReveal() }
@@ -400,12 +402,13 @@ public final class ListController {
         mailbox.model.loadingMore = true
         showLoadMore()
         if m.grouped {
-            let params = k.isUnified
+            var params = k.isUnified
                 ? Unified.threadParams(filter: m.listFilter, cursor: cursor)
                 : ThreadListParams(
                     accountId: k.account, folderId: k.folder, page: Page(cursor: cursor, limit: API.Limits.defaultPageLimit),
-                    sort: .dateDesc, filter: m.listFilter
+                    filter: m.listFilter
                 )
+            params.sort = listSort(k)
             mailbox.perform(API.ThreadList.self, params) { [weak self] outcome in
                 guard let self, gen == self.mailbox.model.listGen else { return }
                 self.mailbox.model.loadingMore = false
@@ -421,12 +424,13 @@ public final class ListController {
             }
             return
         }
-        let params = k.isUnified
+        var params = k.isUnified
             ? Unified.messageParams(filter: m.listFilter, cursor: cursor)
             : MessageListParams(
                 accountId: k.account, folderId: k.folder, page: Page(cursor: cursor, limit: API.Limits.defaultPageLimit),
-                sort: .dateDesc, filter: m.listFilter
+                filter: m.listFilter
             )
+        params.sort = listSort(k)
         mailbox.perform(API.MessageList.self, params) { [weak self] outcome in
             guard let self, gen == self.mailbox.model.listGen else { return }
             self.mailbox.model.loadingMore = false
@@ -532,6 +536,20 @@ public final class ListController {
     /// marked read.
     public var inOutbox: Bool {
         folderRole == .outbox
+    }
+
+    /// The order folder `k` is listed in: the lists with date sections (the
+    /// inbox and All Inboxes, see `usesDateSections`) ask for the flagged
+    /// rows first, so the Flagged section is whole on the first page instead
+    /// of filling up as older pages arrive; every other folder newest first.
+    func listSort(_ k: FolderKey) -> SortOrder {
+        Self.usesDateSections(unified: k.isUnified, role: folderRole(k)) ? .flaggedFirst : .dateDesc
+    }
+
+    /// Whether a folder listing (not a search) is shown in date sections
+    /// with Flagged first: the inbox of an account and All Inboxes.
+    public static func usesDateSections(unified: Bool, role: FolderRole) -> Bool {
+        unified || role == .inbox
     }
 
     private func folderRole(_ k: FolderKey?) -> FolderRole {
@@ -885,8 +903,8 @@ public final class ListController {
     }
 
     /// window.go `onMessageRowSelected` for the current `selectedKey`. A
-    /// conversation row shows the whole conversation and marks only the
-    /// member `Conversation.build` picks (`markConversationRead`).
+    /// conversation row shows the whole conversation and marks the
+    /// members `Conversation.build` picks (`markConversationRead`).
     private func announceSelection() {
         let rows = selectedRows
         if rows.count != selectedKeys.count {
@@ -898,7 +916,7 @@ public final class ListController {
             onSelectedMessageChanged?(nil)
             onSeveralSelected?(rows.count)
             refreshActionFlags()
-            scheduleMarkRead(nil)
+            scheduleMarkRead([])
             return
         }
         let row = rows.first
@@ -912,22 +930,21 @@ public final class ListController {
         if let row, row.showsConversation, let tid = row.key.thread {
             markConversationRead(tid)
         } else if let row, !mailbox.model.inOutbox(row.message) {
-            scheduleMarkRead(row.message.id)
+            scheduleMarkRead([row.message.id])
         } else {
-            scheduleMarkRead(nil) // the daemon refuses flags on outbox messages
+            scheduleMarkRead([]) // the daemon refuses flags on outbox messages
         }
     }
 
-    /// Arms the mark-as-read timer for the member opening conversation
-    /// `tid` marks read (`Conversation.Model.markRead`: the newest message
-    /// that is not an event, when it is unread; older unread members stay
-    /// unread), once the folder members are known; nothing when the
+    /// Arms the mark-as-read timer for the members opening conversation
+    /// `tid` marks read (`Conversation.Model.markRead`: every unread one but
+    /// events), once the folder members are known; nothing when the
     /// selection has moved on by then, or when thread.get fails. The
     /// conversation view's controller calls it again when the members
     /// arrive after such a failure (`ConversationController.membersChanged`).
     func markConversationRead(_ tid: ThreadID) {
         // The previous selection's timer goes now, whatever the wait.
-        scheduleMarkRead(nil)
+        scheduleMarkRead([])
         ensureMembers(tid) { [weak self] in
             guard let self, let row = self.selectedRow, row.key == ListKey(thread: tid), row.showsConversation,
                   let thread = row.summary, let mem = self.mailbox.model.members[tid], mem.complete else { return }
@@ -1039,18 +1056,20 @@ public final class ListController {
         mailbox.model.flagTarget(row)
     }
 
-    /// Arms the mark-as-read timer for the newly selected message,
-    /// cancelling any pending one; nil only cancels (actions.go
-    /// `scheduleMarkRead`). A message that is read already, or unknown to
-    /// the list, arms nothing.
-    private func scheduleMarkRead(_ id: MessageID?) {
+    /// Arms the mark-as-read timer for what was newly selected, a message or
+    /// the unread members of a conversation, cancelling any pending one;
+    /// none only cancels (actions.go `scheduleMarkRead`). A message that is
+    /// read already, or unknown to the list, is left out.
+    private func scheduleMarkRead(_ ids: [MessageID]) {
         markReadTask?.cancel()
         markReadTask = nil
-        markReadID = id
-        guard let id, let found = mailbox.model.message(id), !hasFlag(found.summary.flags, .seen) else { return }
+        let unread = ids.filter { id in
+            mailbox.model.message(id).map { !hasFlag($0.summary.flags, .seen) } ?? false
+        }
+        guard !unread.isEmpty else { return }
         let delay = settings.markReadDelay
         if delay <= 0 {
-            onMarkRead?(id)
+            onMarkRead?(unread)
             return
         }
         let wait = markReadTick * delay
@@ -1058,9 +1077,7 @@ public final class ListController {
             try? await Task.sleep(for: wait)
             guard let self, !Task.isCancelled, !self.closed else { return }
             self.markReadTask = nil
-            if self.markReadID == id {
-                self.onMarkRead?(id)
-            }
+            self.onMarkRead?(unread)
         }
     }
 

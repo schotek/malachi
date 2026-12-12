@@ -50,9 +50,9 @@ type convFanout struct {
 	// chatShown: the chat is the layout shown; started: showLayout ran
 	// once (before, neither is shown).
 	chatShown, started bool
-	// markRead arms the window's delayed mark-read for a member
+	// markRead arms the window's delayed mark-read for members
 	// (Window.scheduleMarkRead).
-	markRead func(api.MessageID)
+	markRead func([]api.MessageID)
 	// onChange is the host's own part of a change (the spinner), before
 	// the layouts.
 	onChange func(convChange)
@@ -76,7 +76,7 @@ func (f *convFanout) shown() convLayout {
 }
 
 // changed hands a change of the controller to both layouts; a conversation
-// opened arms the mark-read of its newest member that is not an event,
+// opened arms the mark-read of its unread members (never an event),
 // after the usual delay and once per selection (takeMarkRead: nothing
 // while the members are on their way or after thread.get failed).
 func (f *convFanout) changed(ch convChange) {
@@ -86,8 +86,8 @@ func (f *convFanout) changed(ch convChange) {
 	f.timelineLayout.changed(ch)
 	f.chatLayout.changed(ch)
 	if ch == convOpened {
-		if id := f.ctrl.takeMarkRead(); id != "" && f.markRead != nil {
-			f.markRead(id)
+		if ids := f.ctrl.takeMarkRead(); len(ids) > 0 && f.markRead != nil {
+			f.markRead(ids)
 		}
 	}
 }

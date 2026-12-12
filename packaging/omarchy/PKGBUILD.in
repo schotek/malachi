@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 Vladislav Janeček
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Filled in by scripts/build-omarchy.sh: the daemon and the app are built
+# before makepkg runs and only staged here, so there is no source array and
+# nothing to compile, as with the rpm (packaging/rpm/malachi.spec.in).
+
+pkgname=malachi-omarchy
+pkgver=@PKGVER@
+pkgrel=1
+pkgdesc='Mail client for Omarchy'
+arch=('@ARCH@')
+url='https://malachimail.app'
+# The daemon and its API are AGPL-3.0-only (dual-licensed, see LICENSING.md);
+# the Qt interface and everything else GPL-3.0-or-later. malachi-mcp also
+# carries third-party code under permissive licences, listed in
+# THIRD-PARTY-NOTICES.md beside the licences in
+# /usr/share/licenses/malachi-omarchy.
+license=('AGPL-3.0-only' 'GPL-3.0-or-later')
+# The shared libraries come from the ELF scan of scripts/build-omarchy.sh
+# (the packages owning what the binaries link); the rest is what no ELF
+# header says: Qt's Wayland platform plugin, the Secret Service the daemon
+# keeps passwords and tokens in, and the icon theme the icon installs into.
+depends=(@DEPENDS@ 'qt6-wayland' 'gnome-keyring' 'hicolor-icon-theme')
+optdepends=(
+    'xdg-utils: open links and attachments in other applications'
+    'libcanberra: play the new-mail sound of the sound theme'
+)
+# The GTK client's package carries the same daemon and bridge.
+conflicts=('malachi')
+# Go binaries and an app that links a Go archive: nothing for the debug
+# package to extract, and the build already decides what they carry.
+options=('!strip' '!debug')
+
+package() {
+    cp -a '@STAGE@/.' "$pkgdir/"
+}

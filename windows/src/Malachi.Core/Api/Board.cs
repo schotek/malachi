@@ -456,9 +456,25 @@ public sealed record BoardAnnotation
 /// <summary>api.BoardDue: a deadline with the quote it comes from; a client always shows the quote next to the date.</summary>
 public sealed record BoardDue
 {
-    /// <summary>The deadline.</summary>
+    /// <summary>The deadline; a deadline of a day (<see cref="AllDay"/>) is noon UTC of <see cref="Date"/>.</summary>
     [JsonPropertyName("at")]
     public required DateTimeOffset At { get; init; }
+
+    /// <summary>The message names a day and no time; <see cref="Date"/> is that day. Left out when false.</summary>
+    [JsonPropertyName("allDay")]
+    public bool? AllDay { get; init; }
+
+    /// <summary>With <see cref="AllDay"/>: the day the message names.</summary>
+    [JsonPropertyName("date")]
+    public CalendarDate? Date { get; init; }
+
+    /// <summary>
+    /// <see cref="At"/> is when an event the user attends begins (a meeting,
+    /// a party), not a moment by which something is due. Meaningless with
+    /// <see cref="AllDay"/> (the daemon stores false then). Left out when false.
+    /// </summary>
+    [JsonPropertyName("starts")]
+    public bool? Starts { get; init; }
 
     /// <summary>The sentence of the message the deadline comes from, as found in it.</summary>
     [JsonPropertyName("quote")]
@@ -467,6 +483,15 @@ public sealed record BoardDue
     /// <summary>A member of the case's thread.</summary>
     [JsonPropertyName("messageId")]
     public required MessageId MessageId { get; init; }
+
+    /// <summary>
+    /// The calendar event the user made of this deadline
+    /// (<c>board.linkEvent</c>), while it exists in the daemon's calendar
+    /// cache and the deadline is the one it was made of; ignored by
+    /// <c>board.annotate</c>.
+    /// </summary>
+    [JsonPropertyName("eventId")]
+    public CalendarEventId? EventId { get; init; }
 }
 
 /// <summary>
@@ -994,6 +1019,30 @@ public sealed record BoardSetDraftParams
 public sealed record BoardSetDraftResult
 {
     /// <summary>The case, with its draft.</summary>
+    [JsonPropertyName("case")]
+    public required BoardCase Case { get; init; }
+}
+
+/// <summary>
+/// api.BoardLinkEventParams: the user made calendar event
+/// <see cref="EventId"/> of the case's deadline (the New Event window opened
+/// from it was saved). The link holds for that deadline only.
+/// </summary>
+public sealed record BoardLinkEventParams
+{
+    /// <summary>The case; its annotation counts and has a deadline.</summary>
+    [JsonPropertyName("caseId")]
+    public required BoardCaseId CaseId { get; init; }
+
+    /// <summary>An event in the daemon's calendar cache.</summary>
+    [JsonPropertyName("eventId")]
+    public required CalendarEventId EventId { get; init; }
+}
+
+/// <summary>api.BoardLinkEventResult.</summary>
+public sealed record BoardLinkEventResult
+{
+    /// <summary>The case, with <see cref="BoardDue.EventId"/>.</summary>
     [JsonPropertyName("case")]
     public required BoardCase Case { get; init; }
 }

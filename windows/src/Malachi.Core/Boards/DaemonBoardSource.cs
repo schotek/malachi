@@ -8,7 +8,7 @@
 // account.list for the accounts' names, board.get for a case's
 // conversation when it is selected, and the user's decisions written back
 // with board.setState, setDone, remind, archive, trash, unflag,
-// discardDraft and setCommitment; an archive or a Delete is taken back with
+// discardDraft, linkEvent and setCommitment; an archive or a Delete is taken back with
 // message.move and board.setDone (UndoArchive). Every user write ends the mark of a case back
 // from a reminder (RemindedAt) at once, as the daemon does.
 //
@@ -578,6 +578,37 @@ public sealed partial class DaemonBoardSource : IBoardSource, IBoardArchiveUndoe
                 return r.Case;
             });
 
+    /// <summary>
+    /// board.linkEvent: the user saved event <paramref name="calendarEvent"/>
+    /// made of case <paramref name="id"/>'s deadline. Shown at once; a
+    /// refusal takes it back and is only logged (the event exists either
+    /// way, the link is a convenience).
+    /// </summary>
+    public void LinkEvent(CalendarEventId calendarEvent, BoardCaseId id)
+    {
+        scope.VerifyAccess();
+        if (stopped || !Snapshot.Cases.Any(c => c.Id == id))
+        {
+            return;
+        }
+        var token = Lay(s => WithCase(s, id, c => c.Annotation is { } a ? c with { Annotation = a with { DueEvent = calendarEvent } } : c));
+        writesInFlight++;
+        scope.Perform(
+            client, API.BoardLinkEvent, new BoardLinkEventParams { CaseId = id, EventId = calendarEvent }, outcome =>
+            {
+                writesInFlight--;
+                if (outcome.TryGetValue(out var r, out var error))
+                {
+                    Store(Convert(r.Case));
+                }
+                else
+                {
+                    LogCallFailed(API.BoardLinkEvent.Name, error);
+                }
+                Lift(token);
+            });
+    }
+
     /// <summary>Ticks a promise off (or reopens it).</summary>
     public void SetCommitmentDone(bool done, BoardCommitmentId id)
     {
@@ -685,6 +716,9 @@ public sealed partial class DaemonBoardSource : IBoardSource, IBoardArchiveUndoe
             Due = a.Due?.At.ToUniversalTime(),
             DueQuote = a.Due?.Quote ?? "",
             DueMessage = a.Due?.MessageId,
+            DueAllDay = a.Due?.AllDay ?? false,
+            DueStarts = (a.Due?.Starts ?? false) && !(a.Due?.AllDay ?? false),
+            DueEvent = a.Due?.EventId,
             Tasks = a.Tasks,
             Source = a.Source,
             At = a.At.ToUniversalTime(),

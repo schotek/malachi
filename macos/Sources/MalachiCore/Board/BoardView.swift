@@ -340,6 +340,11 @@ extension Board {
         /// The conversation could not be loaded: the note offers
         /// `Text.tryAgain` (`BoardController.retryMessages`).
         public var messagesRetry: Bool
+        /// The deadline offers Add to Calendar… (`Board.deadlineOffered`).
+        public var dueOffered: Bool = false
+        /// The event the user made of the deadline: In Calendar, with Show
+        /// in Calendar.
+        public var dueEvent: EventID?
     }
 
     /// The Today page's deadline groups; the raw value is the order.
@@ -362,6 +367,10 @@ extension Board {
         public var spokenTitle: String
         public var person: String
         public var quote: String
+        /// The deadline offers Add to Calendar… (`Board.deadlineOffered`).
+        public var offered: Bool = false
+        /// The event the user made of the deadline (In Calendar).
+        public var event: EventID?
     }
 
     public struct DueGroup: Sendable, Equatable {
@@ -651,7 +660,8 @@ extension Board {
                     caseID: c.id, label: ctx.dueLabel(due), title: title.text, titleIsAssistant: title.assistant,
                     spokenTitle: title.spoken,
                     person: cleanLine(c.person, max: Cap.person),
-                    quote: cleanLine(annotation(of: c, annotated: true)?.dueQuote ?? "", max: Cap.quote)))
+                    quote: cleanLine(annotation(of: c, annotated: true)?.dueQuote ?? "", max: Cap.quote),
+                    offered: deadlineOffered(c, annotated: true), event: deadlineLinked(c, annotated: true)))
         }
         return DueGroupKind.allCases.compactMap { k in
             groups[k].map { DueGroup(kind: k, title: Text.dueGroupTitle(k), items: $0) }
@@ -927,7 +937,9 @@ extension Board {
                 canArchive: c.canArchive, canDelete: accounts[c.account]?.canDelete ?? false,
                 conversationTitle: Text.conversation(max(1, c.messageCount)),
                 messages: messages, messagesLoading: c.messages == nil && !c.messagesFailed,
-                messagesNote: messagesNote, messagesRetry: c.messages == nil && c.messagesFailed
+                messagesNote: messagesNote, messagesRetry: c.messages == nil && c.messagesFailed,
+                dueOffered: Board.deadlineOffered(c, annotated: annotated),
+                dueEvent: Board.deadlineLinked(c, annotated: annotated)
             )
         }
 

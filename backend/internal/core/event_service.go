@@ -1348,7 +1348,11 @@ func (s *eventService) Create(ctx context.Context, p api.EventCreateParams) (*ap
 	if err != nil {
 		return nil, err
 	}
-	return &api.EventCreateResult{Event: out, Invitations: invitationsSent(res.Invitations)}, nil
+	var failed []api.Date
+	for _, t := range res.ExcludedFailed {
+		failed = append(failed, ev.DateOf(t))
+	}
+	return &api.EventCreateResult{Event: out, Invitations: invitationsSent(res.Invitations), ExcludedFailed: failed}, nil
 }
 
 func invitationsSent(v api.InvitationsSent) api.InvitationsSent {
@@ -1499,6 +1503,9 @@ func (s *eventService) Update(ctx context.Context, p api.EventUpdateParams) (*ap
 	}
 	if err := checkMail(p.Mail); err != nil {
 		return nil, err
+	}
+	if len(p.Event.ExcludedDates) > 0 {
+		return nil, api.NewError(api.CodeInvalidArgument, "excludedDates are for event.create only")
 	}
 	sh, prov, err := b.writeTarget(ctx, string(p.EventID), p.RecurrenceID, p.ETag)
 	if err != nil {

@@ -339,6 +339,9 @@ final class AssistantUserView: NSView, AssistantItemView {
         translatesAutoresizingMaskIntoConstraints = false
         let column = FillStackView(fillingViews: [label, text])
         column.spacing = 2
+        // The user's own words: a bubble in a wash of the accent colour.
+        bubble.fill = NSColor.controlAccentColor.withAlphaComponent(0.14)
+        bubble.layer?.cornerRadius = 14
         bubble.addSubview(column)
         addSubview(bubble)
         NSLayoutConstraint.activate([
@@ -472,13 +475,11 @@ final class AssistantDraftView: NSView, AssistantItemView {
 
     init(_ content: AssistantPanelController.Content, open: @escaping () -> Void) {
         let t = Assistant.panelTexts()
-        button = NSButton(title: t.openDraft, target: nil, action: nil)
+        button = CapsuleButton(title: t.openDraft, target: nil, action: nil)
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         CalloutCard.show("doc.text", .info, in: symbol)
         label.stringValue = t.draftReady
-        button.bezelStyle = .push
-        button.controlSize = .small
         button.target = self
         button.action = #selector(clicked(_:))
         self.open = open
@@ -489,7 +490,7 @@ final class AssistantDraftView: NSView, AssistantItemView {
         row.spacing = CalloutCard.spacing
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
-        CalloutCard.install(row, in: self, margins: NSEdgeInsets())
+        CalloutCard.install(row, in: self, margins: NSEdgeInsets()).useOutlineStyle()
     }
 
     @available(*, unavailable)
@@ -522,9 +523,9 @@ final class AssistantMessageLineView: NSView, AssistantItemView {
 
     private let symbol = CalloutCard.symbolView()
     private let label = assistantLabel(size: 12)
-    private let retryButton = NSButton(title: Assistant.panelTexts().tryAgain, target: nil, action: nil)
-    private let offerButton = NSButton(title: "", target: nil, action: nil)
-    private let buttons = FlowView(spacing: 6, lineSpacing: 4)
+    private let retryButton = CapsuleButton(title: Assistant.panelTexts().tryAgain, target: nil, action: nil)
+    private let offerButton = CapsuleButton(title: "", target: nil, action: nil)
+    private let buttons = FlowView(spacing: 8, lineSpacing: 8)
     /// The text over the buttons.
     private var column: NSStackView?
     private let retry: () -> Void
@@ -553,12 +554,9 @@ final class AssistantMessageLineView: NSView, AssistantItemView {
         self.offer = offer
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        retryButton.bezelStyle = .push
-        retryButton.controlSize = .small
+        buttons.usesAlignmentRects = true
         retryButton.target = self
         retryButton.action = #selector(retryClicked(_:))
-        offerButton.bezelStyle = .push
-        offerButton.controlSize = .small
         offerButton.target = self
         offerButton.action = #selector(offerClicked(_:))
         // What the line offers first, then Try Again; a hidden button
@@ -848,12 +846,10 @@ final class AssistantCalendarView: NSView, AssistantItemView {
     private var open: (() -> Void)?
 
     init(_ content: AssistantPanelController.Content, open: @escaping () -> Void) {
-        button = NSButton(title: Cal.showInCalendar, target: nil, action: nil)
+        button = CapsuleButton(title: Cal.showInCalendar, target: nil, action: nil)
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         CalloutCard.show("calendar", .info, in: symbol)
-        button.bezelStyle = .push
-        button.controlSize = .small
         button.target = self
         button.action = #selector(clicked(_:))
         self.open = open
@@ -865,7 +861,7 @@ final class AssistantCalendarView: NSView, AssistantItemView {
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         button.setContentHuggingPriority(.required, for: .horizontal)
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
-        CalloutCard.install(row, in: self, margins: NSEdgeInsets())
+        CalloutCard.install(row, in: self, margins: NSEdgeInsets()).useOutlineStyle()
         update(content)
     }
 

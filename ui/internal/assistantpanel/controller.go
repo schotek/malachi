@@ -54,6 +54,11 @@ const (
 	// profile (propose_profile_note), by its id: the view reads its text
 	// from the daemon and offers Save, Edit… and Dismiss.
 	ContentProposal
+	// ContentEventProposal is events the assistant proposed for the
+	// calendar (propose_event), by the proposal's id (Proposal): the view
+	// shows the card of EventProposalStore's proposal
+	// (calendar.ProposalCardOf) with Add, Edit… and Dismiss.
+	ContentEventProposal
 )
 
 // Offer is the button of an error item beyond Try Again.
@@ -89,7 +94,8 @@ type Content struct {
 	Calendar assistant.CalendarRef
 	// Offer is the error's other button.
 	Offer Offer
-	// Proposal is the proposal card's id.
+	// Proposal is the proposal card's id (a profile note's or, for
+	// ContentEventProposal, the event proposal's).
 	Proposal string
 }
 
@@ -1750,6 +1756,10 @@ func (c *Controller) handle(events []assistant.Event) {
 			} else if tool == "propose_profile_note" && !e.IsError {
 				if id, ok := assistant.ParseProposalResult(e.ResultText); ok {
 					c.append(Content{Kind: ContentProposal, Proposal: id})
+				}
+			} else if tool == "propose_event" && !e.IsError {
+				if id, ok := assistant.ParseEventProposalResult(e.ResultText); ok {
+					c.append(Content{Kind: ContentEventProposal, Proposal: id})
 				}
 			} else if tool != "" && !e.IsError && !c.calendarCarded {
 				// The first event a list_events or get_event result of the

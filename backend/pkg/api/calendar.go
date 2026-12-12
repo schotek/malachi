@@ -25,6 +25,7 @@ const (
 	MaxMailTextBytes        = 4 << 10 // MailText.Subject, MailText.Text each
 	MaxCommentBytes         = 2 << 10
 	MaxEventAttendeesIn     = 100 // EventInput.Attendees
+	MaxExcludedDates        = 100 // EventInput.ExcludedDates
 	MaxEventAttendeesStored = 500 // Event.Attendees (attendeeCount counts all)
 	MaxInvitationAttendees  = 50  // InvitationCard.Attendees
 	MaxEventAlerts          = 4
@@ -648,6 +649,11 @@ type EventInput struct {
 	// KeepRecurrence: an update of a complex rule keeps it as it is
 	// (Recurrence ignored).
 	KeepRecurrence bool `json:"keepRecurrence,omitempty"`
+	// ExcludedDates are days on which the series has no instance
+	// (EXDATE), ≤ MaxExcludedDates: event.create only, with Recurrence.
+	// Each is a day of an instance (a timed event's local date in
+	// TimeZone), none twice, and at least one instance remains.
+	ExcludedDates []Date `json:"excludedDates,omitempty"`
 	// Alerts in minutes before start, ≤ MaxEventAlerts values of
 	// 0–MaxAlertMinutes. nil (absent or null) = the default alert of
 	// calendar.preferences; empty = none. Not omitempty, so that an empty
@@ -917,6 +923,11 @@ type EventCreateParams struct {
 type EventCreateResult struct {
 	Event       Event           `json:"event"`
 	Invitations InvitationsSent `json:"invitations"`
+	// ExcludedFailed are excluded dates whose instance the server still
+	// has: Graph takes no exceptions with a new series, so the daemon
+	// deletes those instances after the create, and a delete may fail.
+	// The event exists either way.
+	ExcludedFailed []Date `json:"excludedFailed,omitempty"`
 }
 
 // EventUpdateParams: Event replaces every field of the scope's target.

@@ -112,7 +112,7 @@ func (w *Window) conversationPane() *conversationHost {
 	h.timeline = newConversationView(h, b)
 	h.chat = newConversationChat(h, b)
 	h.timelineLayout, h.chatLayout = h.timeline, h.chat
-	h.markRead = w.scheduleMarkRead
+	h.markRead = func(ids []api.MessageID) { w.scheduleMarkRead(ids...) }
 	h.onChange = func(ch convChange) {
 		h.spin(ch)
 		w.updateQuickReply()

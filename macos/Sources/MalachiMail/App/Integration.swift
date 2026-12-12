@@ -135,8 +135,8 @@ final class Integration {
     private func wireActions() {
         windows.delegate = messageActions
         mainWindow?.messageActions = messageActions
-        list.onMarkRead = { [weak self] id in
-            self?.actions.markRead(id)
+        list.onMarkRead = { [weak self] ids in
+            self?.actions.setSeen(ids, true)
         }
         list.onActionFlagsChanged = { [weak self] _ in
             self?.mainWindow?.mailToolbar.validateVisibleItems()
@@ -170,6 +170,12 @@ final class Integration {
             self?.state.rules.controller.applies(to: account) ?? false
         }
         state.rules.currentAccount = { [weak self] in self?.mailbox.model.selected?.account }
+        state.hooks.composeFrom = { [weak self] in
+            guard let self else { return nil }
+            return Capabilities.newMessageFrom(
+                self.mailbox.model.accounts, folder: self.mailbox.model.selected?.account,
+                message: self.list.selectedRow?.message.accountId)
+        }
         state.rules.liveFolders = { [weak self] in self?.mailbox.model.folders ?? [:] }
         // Undo of moves (ActionsController+Undo): the toast with its button
         // over the main window's content (Mail or Board), ⌘Z through the

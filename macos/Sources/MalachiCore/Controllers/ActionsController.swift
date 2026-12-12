@@ -157,8 +157,8 @@ public final class ActionsController {
 
     // MARK: Seen
 
-    /// Sets the seen flag on message `id` (actions.go `markRead`; the
-    /// mark-as-read timer's target). A message read already is left alone.
+    /// Sets the seen flag on message `id` (actions.go `markRead`). A
+    /// message read already is left alone.
     public func markRead(_ id: MessageID) {
         setSeen([id], true)
     }

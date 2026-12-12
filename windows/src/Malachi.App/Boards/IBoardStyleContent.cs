@@ -7,6 +7,7 @@
 // whether it holds the detail beside its cases (the List's pane) or leaves
 // it to the page's sliding panel.
 
+using Malachi.Core.Api;
 using Malachi.Core.Controllers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -36,4 +37,13 @@ public interface IBoardStyleContent
 
     /// <summary>Gives the keyboard to the style: the selected case's row or card, else the first.</summary>
     bool FocusContent();
+
+    /// <summary>
+    /// Gives the keyboard back to the style after the panel closed: the row
+    /// or card of <paramref name="id"/> (the case the panel showed) when the
+    /// style still shows it, else the style's list with no row. The focus
+    /// follows the last input: a click leaves no focus rectangle, Escape does
+    /// (macOS: the table becomes first responder, no row highlights).
+    /// </summary>
+    bool FocusCase(BoardCaseId? id);
 }

@@ -5,11 +5,12 @@
 // (wireAssistant's bar, updateAssistant, writeWithAssistant, the bar's
 // cancel in windowWillClose); GTK: ui/internal/assistantpanel/writer.go
 // (Writer, which the window drives) and ui/data/ui/compose_extras.blp
-// (assistant_bar). The compose window's assistant bar (the In App target):
-// at the bottom of the pane's content (ComposePane.AssistantBar), shown
+// (assistant_bar). The compose window's assistant row (the In App target):
+// in the action card under the editor (ComposePane.AssistantBar), shown
 // while the one-shot requests can run (AssistantController.CanRunInApp, the
 // rewrite's condition) and never in comment mode. It writes a reply, a
-// forward's introduction or a message from an optional instruction, the
+// forward's introduction or a message, or changes the text already written,
+// from an instruction (needed or optional as ComposeAssistantRow says), the
 // user's own text (the editor, flushed) and the prepared original under it
 // (ComposeWriteController, the daemon's prompt of purpose write), previews the answer
 // as plain text, and only Replace puts it into the editor: the editor takes
@@ -20,7 +21,9 @@
 // first request ever asks for consent on this window (the request's hook,
 // the rewrite's question). A change of provider, the bar becoming
 // unavailable and the window closing end a running request and clear the
-// bar; the bar names the provider in effect.
+// row; the row names the provider in effect. While the request runs the row
+// says so and its arrow is Stop (the row's CancelRequested); a stopped or
+// failed run puts the instruction back into the field.
 //
 // Windows differences: macOS compares the assistant's provider generation;
 // here the application's InAppProviderChanged says the provider changed, as

@@ -452,14 +452,14 @@ func (c *conversationController) refresh(tid api.ThreadID) {
 	}
 }
 
-// takeMarkRead is the member opening the conversation marks read
-// (conversation.Model.MarkRead), once per selection: "" before the members
+// takeMarkRead are the members opening the conversation marks read
+// (conversation.Model.MarkRead), once per selection: nil before the members
 // arrived, after thread.get failed (nothing is marked without them), and
 // every time after the first. A member the user marks unread afterwards
 // stays unread.
-func (c *conversationController) takeMarkRead() api.MessageID {
+func (c *conversationController) takeMarkRead() []api.MessageID {
 	if c.model == nil || c.listing || c.markTaken {
-		return ""
+		return nil
 	}
 	c.markTaken = true
 	return c.model.MarkRead

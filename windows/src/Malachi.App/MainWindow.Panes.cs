@@ -67,6 +67,7 @@ public sealed partial class MainWindow
         SidebarSizer.IsTabStop = false;
         ListSplitter.ManipulationCompleted += (_, _) => SavePaneWidths();
         SidebarSizer.ManipulationCompleted += (_, _) => SavePaneWidths();
+        InitializeAssistantSizer();
         SidebarPane.FolderChosen += (_, _) => Navigate(layout.FolderChosen);
         ListPane.MessageChosen += (_, _) =>
         {
@@ -223,8 +224,11 @@ public sealed partial class MainWindow
 
     private void OnPaneToggleRequested(TitleBar sender, object args)
     {
-        if (mailSidebarFolded && layout.Mode == PaneMode.Wide)
+        if ((mailSidebarFolded || panelSidebar.Holds) && layout.Mode == PaneMode.Wide)
         {
+            // The sidebar is the user's from here on, under an open
+            // Assistant panel as well.
+            panelSidebar.Toggled();
             mailSidebarFolded = false;
             ApplyLayout();
             return;
@@ -290,8 +294,20 @@ public sealed partial class MainWindow
         var inline = layout.SidebarInline;
         // The toolbar's sidebar toggle folded the wide layout's sidebar
         // (MainWindow.Toolbars.cs): the list and the message take its room.
-        var folded = inline && mailSidebarFolded;
-        var room = folded ? content + PaneLayout.ClampSidebar(state.Settings.FolderPaneWidth) : content;
+        // The open Assistant panel folds it too (MainWindow.Assistant.cs):
+        // the list is laid out as beside the sidebar and the panel at its
+        // own width, so it keeps the width it had, and the message has
+        // what the panel leaves.
+        var folded = inline && (mailSidebarFolded || panelSidebar.Holds);
+        var room = content;
+        if (inline && panelSidebar.Holds)
+        {
+            room = Root.ActualWidth - PaneLayout.AssistantWidth(Root.ActualWidth);
+        }
+        else if (folded)
+        {
+            room = content + PaneLayout.ClampSidebar(state.Settings.FolderPaneWidth);
+        }
         var widths = PaneLayout.Widths(layout.Mode, room, state.Settings.FolderPaneWidth, state.Settings.MessageListWidth, messageMinimum);
         PaneSplit.DisplayMode = inline ? SplitViewDisplayMode.Inline : SplitViewDisplayMode.Overlay;
         PaneSplit.OpenPaneLength = widths.Sidebar;

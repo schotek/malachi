@@ -90,6 +90,10 @@ public final class BoardMessagesGate: BoardSource, BoardArchiveUndoer {
         inner.unflag(id)
     }
 
+    public func linkEvent(_ event: EventID, of id: Board.CaseID) {
+        inner.linkEvent(event, of: id)
+    }
+
     public func loadMessages(of id: Board.CaseID) {
         guard isOpen else {
             held = id

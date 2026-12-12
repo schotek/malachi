@@ -79,6 +79,7 @@ public sealed partial class EventEditorPane : UserControl
         StartLabel.Text = Cal.FieldLabel(Cal.Field.Start);
         EndLabel.Text = Cal.FieldLabel(Cal.Field.End);
         RepeatLabel.Text = Cal.FieldLabel(Cal.Field.Repeat);
+        ExceptLabel.Text = EventEditorController.ExcludedLabel;
         LocationLabel.Text = Cal.FieldLabel(Cal.Field.Location);
         AttendeesLabel.Text = Cal.FieldLabel(Cal.Field.Attendees);
         AvailabilityLabel.Text = Cal.FieldLabel(Cal.Field.Availability);
@@ -213,6 +214,7 @@ public sealed partial class EventEditorPane : UserControl
             {
                 RepeatBox.SelectedIndex = repeat;
             }
+            RenderExcept(c);
             RenderAlerts(c);
             if (!string.Equals(LocationBox.Text, input.Location, StringComparison.Ordinal))
             {

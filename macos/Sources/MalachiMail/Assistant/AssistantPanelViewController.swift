@@ -61,7 +61,7 @@ final class AssistantPanelViewController: NSViewController {
     /// nil shows Claude's (`Assistant.panelTexts().footer`).
     var footerText: (@MainActor () -> String)?
     private let chip = AssistantContextChip()
-    private let actionsFlow = FlowView(spacing: 6, lineSpacing: 6)
+    private let actionsFlow = FlowView(spacing: 8, lineSpacing: 8)
     private var actionButtons: [NSButton] = []
     private let selectionBar = AssistantSelectionBar()
     private let transcript = AssistantTranscriptView()
@@ -70,7 +70,6 @@ final class AssistantPanelViewController: NSViewController {
     private let pendingCancel = NSButton()
     let input = AssistantInputView()
     private let sendButton = NSButton()
-    private let footer = assistantLabel(size: 11, color: .secondaryLabelColor)
 
     /// The quick actions, in the order of the row: the calendar's last,
     /// shown only while `hasCalendar` says so.
@@ -89,6 +88,10 @@ final class AssistantPanelViewController: NSViewController {
     /// The application's profile, for the proposal cards; nil shows them
     /// without their text.
     let profile: ProfileStore?
+    /// The application's event proposals and what their cards need
+    /// (`AssistantPanelHost` sets both).
+    var eventProposals: EventProposalStore?
+    var eventProposalHooks = AssistantEventProposalView.Hooks()
 
     init(controller: AssistantPanelController, profile: ProfileStore? = nil) {
         self.controller = controller
@@ -105,7 +108,9 @@ final class AssistantPanelViewController: NSViewController {
 
     override func loadView() {
         let texts = Assistant.panelTexts()
-        let root = NSView()
+        // The page's own background, as the list and the reading pane
+        // beside it (the inspector's grey read as another application).
+        let root = ContentBackgroundView()
 
         // The header: the title and the subtitle, New Conversation at the
         // end. The titles take all the width beside the button and wrap
@@ -114,10 +119,10 @@ final class AssistantPanelViewController: NSViewController {
         let titles = FillStackView(fillingViews: [titleLabel, subtitleLabel])
         titles.spacing = 1
 
-        newButton.image = Icon.symbol("square.and.pencil", size: .regular, description: texts.newConversation)
+        newButton.image = Self.glyph(Icon.symbol("square.and.pencil", size: .toolbar, description: texts.newConversation))
         newButton.imagePosition = .imageOnly
-        newButton.bezelStyle = .accessoryBarAction
         newButton.isBordered = false
+        newButton.contentTintColor = .secondaryLabelColor
         newButton.toolTip = texts.newConversation
         newButton.setAccessibilityLabel(texts.newConversation)
         newButton.target = self
@@ -126,10 +131,11 @@ final class AssistantPanelViewController: NSViewController {
         newButton.setContentHuggingPriority(.required, for: .horizontal)
         newButton.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        profileButton.image = Icon.symbol("person.text.rectangle", size: .regular, description: Assistant.profileTexts().editProfile)
+        profileButton.image = Self.glyph(
+            Icon.symbol("person.text.rectangle", size: .toolbar, description: Assistant.profileTexts().editProfile))
         profileButton.imagePosition = .imageOnly
-        profileButton.bezelStyle = .accessoryBarAction
         profileButton.isBordered = false
+        profileButton.contentTintColor = .secondaryLabelColor
         profileButton.target = self
         profileButton.action = #selector(openProfile(_:))
         profileButton.translatesAutoresizingMaskIntoConstraints = false
@@ -148,7 +154,7 @@ final class AssistantPanelViewController: NSViewController {
             titles.bottomAnchor.constraint(equalTo: header.bottomAnchor),
             titles.leadingAnchor.constraint(equalTo: header.leadingAnchor),
             titles.trailingAnchor.constraint(equalTo: profileButton.leadingAnchor, constant: -8),
-            profileButton.trailingAnchor.constraint(equalTo: newButton.leadingAnchor, constant: -4),
+            profileButton.trailingAnchor.constraint(equalTo: newButton.leadingAnchor, constant: -10),
             profileButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             newButton.trailingAnchor.constraint(equalTo: header.trailingAnchor),
             newButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
@@ -172,14 +178,15 @@ final class AssistantPanelViewController: NSViewController {
 
         // The quick actions, wrapping when the panel is narrow.
         for a in Self.quickActions {
-            let b = NSButton(title: Assistant.panelLabel(a), target: self, action: #selector(quickAction(_:)))
-            b.bezelStyle = .push
-            b.controlSize = .small
-            b.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            let b = CapsuleButton(title: Assistant.panelLabel(a), target: self, action: #selector(quickAction(_:)))
+            // A size under the transcript's buttons: six of them stand
+            // over the conversation.
+            b.controlSize = .regular
             b.tag = Self.quickActions.firstIndex(of: a) ?? -1
             actionButtons.append(b)
             actionsFlow.addView(b)
         }
+        actionsFlow.usesAlignmentRects = true
 
         // The bar while the selection is not what the conversation is about.
         selectionBar.onNewConversation = { [weak self] in
@@ -191,8 +198,8 @@ final class AssistantPanelViewController: NSViewController {
         selectionBar.isHidden = true
 
         let top = FillStackView(fillingViews: [header, chipRow, actionsFlow, selectionBar])
-        top.spacing = 8
-        top.edgeInsets = NSEdgeInsets(top: 10, left: Self.inset, bottom: 10, right: Self.inset)
+        top.spacing = 10
+        top.edgeInsets = NSEdgeInsets(top: 12, left: Self.inset, bottom: 10, right: Self.inset)
 
         // The transcript.
         transcript.makeView = { [weak self] item in
@@ -233,36 +240,60 @@ final class AssistantPanelViewController: NSViewController {
         input.onSubmit = { [weak self] in self?.send() }
         input.onCancel = { [weak self] in self?.controller.cancelPending() }
         input.onTextChange = { [weak self] in self?.updateSendButton() }
-        sendButton.bezelStyle = .push
+        // The field and its button in one card, as the quick reply under a
+        // message: the field has no box of its own, the button is a capsule
+        // in the accent colour with an arrow (Stop while a question runs).
+        input.plain = true
+        sendButton.bezelStyle = .rounded
+        sendButton.controlSize = .large
+        if #available(macOS 26.0, *) {
+            sendButton.borderShape = .capsule
+        }
+        sendButton.imagePosition = .imageOnly
+        sendButton.imageScaling = .scaleNone
+        sendButton.widthAnchor.constraint(equalToConstant: AssistantInputView.sendWidth).isActive = true
+        sendButton.title = ""
+        sendButton.bezelColor = .controlAccentColor
         sendButton.target = self
         sendButton.action = #selector(sendOrStop(_:))
         sendButton.translatesAutoresizingMaskIntoConstraints = false
         sendButton.setContentHuggingPriority(.required, for: .horizontal)
         sendButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let inputRow = NSView()
+        let inputRow = NSBox()
+        inputRow.boxType = .custom
+        inputRow.titlePosition = .noTitle
+        inputRow.cornerRadius = 16
+        inputRow.borderWidth = 1
+        inputRow.borderColor = Tint.cardBorder
+        inputRow.fillColor = Tint.cardFill
+        inputRow.contentViewMargins = .zero
         inputRow.translatesAutoresizingMaskIntoConstraints = false
-        inputRow.addSubview(input)
-        inputRow.addSubview(sendButton)
-        NSLayoutConstraint.activate([
-            input.topAnchor.constraint(equalTo: inputRow.topAnchor),
-            input.bottomAnchor.constraint(equalTo: inputRow.bottomAnchor),
-            input.leadingAnchor.constraint(equalTo: inputRow.leadingAnchor),
-            sendButton.leadingAnchor.constraint(equalTo: input.trailingAnchor, constant: 6),
-            sendButton.trailingAnchor.constraint(equalTo: inputRow.trailingAnchor),
-            sendButton.bottomAnchor.constraint(equalTo: input.bottomAnchor),
-        ])
+        if let content = inputRow.contentView {
+            content.addSubview(input)
+            content.addSubview(sendButton)
+            NSLayoutConstraint.activate([
+                input.topAnchor.constraint(equalTo: content.topAnchor, constant: AssistantInputView.cardPadding),
+                input.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -AssistantInputView.cardPadding),
+                input.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 6),
+                sendButton.leadingAnchor.constraint(equalTo: input.trailingAnchor, constant: 6),
+                sendButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -8),
+                sendButton.centerYAnchor.constraint(
+                    equalTo: input.bottomAnchor, constant: -(input.minimumHeight + 2) / 2),
+            ])
+        }
 
-        footer.stringValue = texts.footer
+        // Where the mail goes is the field's tooltip: a line under the
+        // card made the panel's card stand higher than the quick reply's.
+        input.toolTip = texts.footer
 
-        let bottom = FillStackView(fillingViews: [pendingRow, inputRow, footer])
+        let bottom = FillStackView(fillingViews: [pendingRow, inputRow])
         bottom.spacing = 6
-        bottom.edgeInsets = NSEdgeInsets(top: 8, left: Self.inset, bottom: 10, right: Self.inset)
+        bottom.edgeInsets = NSEdgeInsets(
+            top: 8, left: Self.inset, bottom: AssistantInputView.cardBottom, right: Self.inset)
 
-        let topRule = NSBox()
-        topRule.boxType = .separator
-        let bottomRule = NSBox()
-        bottomRule.boxType = .separator
-        for v in [top, topRule, transcript, bottomRule, bottom] as [NSView] {
+        // One sheet: no rules between the header, the transcript and the
+        // question card.
+        for v in [top, transcript, bottom] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(v)
             NSLayoutConstraint.activate([
@@ -274,10 +305,8 @@ final class AssistantPanelViewController: NSViewController {
         // under it or not.
         NSLayoutConstraint.activate([
             top.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor),
-            topRule.topAnchor.constraint(equalTo: top.bottomAnchor),
-            transcript.topAnchor.constraint(equalTo: topRule.bottomAnchor),
-            bottomRule.topAnchor.constraint(equalTo: transcript.bottomAnchor),
-            bottom.topAnchor.constraint(equalTo: bottomRule.bottomAnchor),
+            transcript.topAnchor.constraint(equalTo: top.bottomAnchor),
+            bottom.topAnchor.constraint(equalTo: transcript.bottomAnchor),
             bottom.bottomAnchor.constraint(equalTo: root.bottomAnchor),
         ])
         view = root
@@ -339,6 +368,8 @@ final class AssistantPanelViewController: NSViewController {
             }
         case .proposal:
             return AssistantProposalView(item.content, store: profile)
+        case .eventProposal:
+            return AssistantEventProposalView(item.content, store: eventProposals, hooks: eventProposalHooks)
         case .error, .note:
             return AssistantMessageLineView(
                 item.content,
@@ -376,7 +407,7 @@ final class AssistantPanelViewController: NSViewController {
     /// state, its spinner among it.
     private func updateState() {
         let c = controller
-        footer.stringValue = footerText?() ?? Assistant.panelTexts().footer
+        input.toolTip = footerText?() ?? Assistant.panelTexts().footer
         subtitleLabel.stringValue = c.subtitle
         if c.isPinned {
             let symbol = c.pinned.count > 1
@@ -402,13 +433,21 @@ final class AssistantPanelViewController: NSViewController {
     private func updateSendButton() {
         let texts = Assistant.panelTexts()
         let c = controller
+        let label = c.running ? texts.stop : mn(texts.send)
+        sendButton.image = AssistantInputView.sendImage(
+            Icon.symbol(c.running ? "stop.fill" : "arrow.up", size: .regular, description: label))
+        sendButton.toolTip = label
+        sendButton.setAccessibilityLabel(label)
         if c.running {
-            sendButton.title = texts.stop
             sendButton.isEnabled = !c.closed
         } else {
-            sendButton.title = mn(texts.send)
             sendButton.isEnabled = !c.closed && (!Self.blank(input.text) || c.pending == .action(.draftReply))
         }
+    }
+
+    /// A header glyph at the size of the action cards' glyphs.
+    private static func glyph(_ image: NSImage) -> NSImage {
+        image.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)) ?? image
     }
 
     private static func blank(_ s: String) -> Bool {
@@ -610,14 +649,12 @@ final class AssistantSelectionBar: NSView {
         CalloutCard.show("envelope.badge", .info, in: symbol)
         symbol.translatesAutoresizingMaskIntoConstraints = false
         let label = assistantLabel(t.anotherSelected, size: 12)
-        let buttons = FlowView(spacing: 6, lineSpacing: 6)
+        let buttons = FlowView(spacing: 8, lineSpacing: 8)
+        buttons.usesAlignmentRects = true
         for (title, action) in [
             (t.newConversation, #selector(newConversation(_:))), (t.addToConversation, #selector(add(_:))),
         ] {
-            let b = NSButton(title: title, target: self, action: action)
-            b.bezelStyle = .push
-            b.controlSize = .small
-            b.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            let b = CapsuleButton(title: title, target: self, action: action)
             buttons.addView(b)
         }
         let column = FillStackView(fillingViews: [label, buttons])
@@ -633,7 +670,7 @@ final class AssistantSelectionBar: NSView {
             column.topAnchor.constraint(equalTo: content.topAnchor),
             column.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
-        CalloutCard.install(content, in: self, margins: NSEdgeInsets())
+        CalloutCard.install(content, in: self, margins: NSEdgeInsets()).useOutlineStyle()
     }
 
     @available(*, unavailable)

@@ -94,6 +94,13 @@ public static class IconGlyphs
         ["format-indent-more"] = G(0xE9B2),
         ["insert-link"] = G(0xE71B),
         ["insert-image"] = G(0xE8B9),
+        // The compose window's action card (macOS Icons.swift
+        // format-text-rich: the Formatting toggle) and its assistant row:
+        // the arrow that sends the instruction (Up) and Stop while the
+        // assistant works.
+        ["format-text-rich"] = G(0xE8D2),
+        ["go-up"] = G(0xE74A),
+        ["media-playback-stop"] = G(0xE71A),
         ["edit-clear"] = G(0xE75C),
         ["x-office-address-book"] = G(0xE779),
         ["document-open-recent"] = G(0xE823),

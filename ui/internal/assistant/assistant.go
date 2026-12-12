@@ -315,6 +315,9 @@ func ActivityLabel(tr Translator, tool string) string {
 	case "propose_profile_note":
 		// TRANSLATORS: The assistant panel's activity line while the assistant suggests a note for the user's profile.
 		return tr.T("Suggesting a note for your profile…")
+	case "propose_event":
+		// TRANSLATORS: The assistant panel's activity line while the assistant prepares events for the user to add to the calendar.
+		return tr.T("Preparing events for your calendar…")
 	}
 	return tr.T("Using a tool…")
 }

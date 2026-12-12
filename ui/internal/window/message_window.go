@@ -14,6 +14,8 @@ import (
 	"github.com/schotek/malachi/ui/internal/assistant"
 	"github.com/schotek/malachi/ui/internal/compose"
 	"github.com/schotek/malachi/ui/internal/conversation"
+	"github.com/schotek/malachi/ui/internal/i18n"
+	"github.com/schotek/malachi/ui/internal/jira"
 	"github.com/schotek/malachi/ui/internal/printing"
 	"github.com/schotek/malachi/ui/internal/widget"
 )
@@ -22,6 +24,14 @@ import (
 // from data/ui/message_window.blp and, like the main window, only displays
 // what it is given. Its actions live in the window-local "msg" group and
 // call back into the main window, which owns the model and the RPCs.
+//
+// The window is drawn like the compose window (macOS MessageWindowController
+// and MessageActionCard): the header bar holds the subject, the star and
+// More Actions; the notes about the message (the outbox, bulk mail, remote
+// images, pictures on the server) are quiet rows under the address rows;
+// the invitation card and the issue card are outlined; and Archive, Trash,
+// the Assistant's menu, Forward, Reply All and Reply are in a card under
+// the message.
 type MessageWindow struct {
 	*adw.Window
 
@@ -48,7 +58,11 @@ type MessageWindow struct {
 	star   *gtk.ToggleButton
 	menu   *gtk.MenuButton
 	toasts *adw.ToastOverlay
-	banner *adw.Banner // delivery state of an outbox message (outbox.go)
+	// The delivery state of an outbox message (outbox.go), a quiet row
+	// under the headers: its text and the button that retries.
+	outboxNote   *gtk.Box
+	outboxLabel  *gtk.Label
+	outboxAction *gtk.Button
 }
 
 // messageShortcuts are the msg.* accelerators of a message window; the
@@ -78,9 +92,13 @@ func newMessageWindow(w *Window, s api.MessageSummary) *MessageWindow {
 		star:   b.GetObject("star_button").Cast().(*gtk.ToggleButton),
 		menu:   b.GetObject("message_menu").Cast().(*gtk.MenuButton),
 		toasts: b.GetObject("toast_overlay").Cast().(*adw.ToastOverlay),
-		banner: b.GetObject("outbox_banner").Cast().(*adw.Banner),
+
+		outboxNote:   b.GetObject("outbox_note").Cast().(*gtk.Box),
+		outboxLabel:  b.GetObject("outbox_label").Cast().(*gtk.Label),
+		outboxAction: b.GetObject("outbox_action").Cast().(*gtk.Button),
 	}
 	mw.SetApplication(&w.app.Application)
+	rememberMessageWindowSize(mw.Window, w.settings)
 	mw.view = newMessageView(w, &mw.Window.Window, b)
 	mw.view.load = func() { w.loadRemoteImages(id) }
 	mw.view.trust = func() { w.trustSender(id) }
@@ -90,6 +108,14 @@ func newMessageWindow(w *Window, s api.MessageSummary) *MessageWindow {
 	mw.view.onQuoted = func(on bool) { w.setWindowQuoted(mw, on) }
 	mw.view.foldOpen = mw.quoted.IsRevealed
 	mw.view.onFold = mw.quoted.Set
+	// The cards that stay cards are outlined in this window: the page's
+	// background inside a hairline, rounded like the action card.
+	if mw.view.card != nil {
+		outlineCard(mw.view.card)
+	}
+	if mw.view.invitation != nil {
+		outlineCard(mw.view.invitation.widget())
+	}
 
 	// The "msg" action group: the header buttons and the menu bind to it,
 	// so their sensitivity follows the actions. Moves and trash close the
@@ -166,13 +192,31 @@ func newMessageWindow(w *Window, s api.MessageSummary) *MessageWindow {
 	} {
 		b.GetObject(obj).Cast().(*gtk.Button).SetVisible(supported)
 	}
-	w.presentReply(b.GetObject("reply_button").Cast().(*gtk.Button), st.comment)
+	// Reply reads Comment for an issue (presentReply's face, on the card's
+	// labelled button).
+	replyLabel, replyIcon := jira.ReplyLabel(st.comment, i18n.Tr), "mail-reply-sender-symbolic"
+	if st.comment {
+		replyIcon = commentIcon
+	}
+	replyContent := b.GetObject("reply_content").Cast().(*adw.ButtonContent)
+	replyContent.SetIconName(replyIcon)
+	replyContent.SetLabel(replyLabel)
+	b.GetObject("reply_button").Cast().(*gtk.Button).SetTooltipText(replyLabel)
 	b.GetObject("forward_button").Cast().(*gtk.Button).SetSensitive(st.forward)
+	// With neither Archive nor Trash (an issue) the card hugs its buttons
+	// at the column's end.
+	if !st.supported.Trash && !st.supported.Archive {
+		b.GetObject("action_card_spacer").Cast().(*gtk.Box).SetVisible(false)
+		b.GetObject("action_card").Cast().(*gtk.Box).SetHAlign(gtk.AlignEnd)
+	}
 	b.GetObject("trash_button").Cast().(*gtk.Button).SetTooltipText(trashTooltip(outbox))
 	mw.star.SetSensitive(!outbox)
 	// "clicked" fires for user clicks only, not for SetActive from Go.
 	mw.star.ConnectClicked(func() { w.toggleFlagged(id) })
-	mw.banner.ConnectButtonClicked(func() { w.retryOutbox(id) })
+	mw.outboxAction.ConnectClicked(func() { w.retryOutbox(id) })
+	// As the notes' other buttons (newMessageView): the row may go while
+	// the button holds the focus.
+	mw.outboxAction.SetFocusOnClick(false)
 	for _, r := range []struct {
 		id   string
 		kind compose.Kind
@@ -220,8 +264,40 @@ func (mw *MessageWindow) show(s api.MessageSummary, lm *loadedMessage) {
 	setStar(mw.star, hasFlag(s.Flags, api.FlagFlagged))
 	mw.s = s
 	mw.view.render(s, lm)
-	renderOutboxBanner(mw.banner, msg)
+	mw.renderOutbox(msg)
 	if mw.crm != nil {
 		mw.crm.refresh()
 	}
+}
+
+// renderOutbox shows the delivery state of m (nil while message.get has not
+// answered) on the window's quiet row (renderOutboxBanner for the main
+// window's banner). The text may carry the backend's error message: plain
+// text, no markup.
+func (mw *MessageWindow) renderOutbox(m *api.Message) {
+	var o *api.OutboxInfo
+	if m != nil {
+		o = m.Outbox
+	}
+	title, button, shown := outboxBannerText(o)
+	if (!shown || button == "") && mw.outboxNote.FocusChild() != nil {
+		// The button about to go may hold the focus (newMessageView).
+		mw.view.stack.GrabFocus()
+	}
+	mw.outboxLabel.SetUseMarkup(false)
+	mw.outboxLabel.SetLabel(title)
+	mw.outboxAction.SetLabel(button)
+	mw.outboxAction.SetVisible(button != "")
+	mw.outboxNote.SetVisible(shown)
+}
+
+// outlineCard gives a card of the message view (the issue card, the
+// invitation card) the message window's look: outlined instead of filled
+// (.outline-card in ui/internal/style).
+func outlineCard(c interface {
+	AddCSSClass(string)
+	RemoveCSSClass(string)
+}) {
+	c.RemoveCSSClass("card")
+	c.AddCSSClass("outline-card")
 }

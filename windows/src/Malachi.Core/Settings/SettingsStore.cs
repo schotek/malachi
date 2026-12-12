@@ -52,6 +52,12 @@ public sealed class SettingsStore : IDisposable
     /// <summary>The step of the text zoom control.</summary>
     public const int TextZoomStep = 10;
 
+    /// <summary>The message window's smallest width, message_window.blp's width-request.</summary>
+    public const int MessageWindowMinWidth = 360;
+
+    /// <summary>The message window's smallest height, message_window.blp's height-request.</summary>
+    public const int MessageWindowMinHeight = 294;
+
     /// <summary>The gschema enum ToolbarDisplayMode's nicks (ui/internal/toolbar DisplayMode).</summary>
     public static readonly IReadOnlyList<string> ToolbarDisplayModeNicks = ["icon", "icon-and-label", "label"];
 
@@ -61,6 +67,8 @@ public sealed class SettingsStore : IDisposable
         new(SettingsKey.WindowWidth, "window-width", "i", 1200),
         new(SettingsKey.WindowHeight, "window-height", "i", 760),
         new(SettingsKey.WindowMaximized, "window-maximized", "b", false),
+        new(SettingsKey.MessageWindowWidth, "message-window-width", "i", 1000),
+        new(SettingsKey.MessageWindowHeight, "message-window-height", "i", 780),
         new(SettingsKey.FolderPaneWidth, "folder-pane-width", "i", 240),
         new(SettingsKey.MessageListWidth, "message-list-width", "i", 380),
         new(SettingsKey.CollapsedFolders, "collapsed-folders", "as", Array.Empty<string>()),
@@ -177,6 +185,22 @@ public sealed class SettingsStore : IDisposable
     {
         get => GetBoolean(SettingsKey.WindowMaximized);
         set => SetBoolean(SettingsKey.WindowMaximized, value);
+    }
+
+    /// <summary>
+    /// The size a new message window opens at in effective pixels: the last
+    /// size the user gave one, never smaller than
+    /// <see cref="MessageWindowMinWidth"/> × <see cref="MessageWindowMinHeight"/>.
+    /// </summary>
+    public (int Width, int Height) MessageWindowSize
+    {
+        get => (Math.Max(GetInt32(SettingsKey.MessageWindowWidth), MessageWindowMinWidth),
+            Math.Max(GetInt32(SettingsKey.MessageWindowHeight), MessageWindowMinHeight));
+        set
+        {
+            SetInt32(SettingsKey.MessageWindowWidth, Math.Max(value.Width, MessageWindowMinWidth));
+            SetInt32(SettingsKey.MessageWindowHeight, Math.Max(value.Height, MessageWindowMinHeight));
+        }
     }
 
     /// <summary>The width of the folder sidebar.</summary>

@@ -63,12 +63,24 @@ public static partial class Assistant
         var quoted = L10n.T("Quoted Message");
         // TRANSLATORS: A checkbox in the compose window: whether the reply includes the quoted message.
         var include = L10n.T("Include in Reply");
+        // TRANSLATORS: Placeholder of the assistant's field in the compose window of a new, still empty message.
+        var required = L10n.T("What should the message say?");
+        // TRANSLATORS: Placeholder of the assistant's field in the compose window once the message has text.
+        var change = L10n.T("How should the assistant change the text?");
+        // TRANSLATORS: Shown under the assistant's field in the compose window when it was left empty.
+        var needMessage = L10n.T("Enter what the message should say.");
+        // TRANSLATORS: Shown under the assistant's field in the compose window when it was left empty.
+        var needChange = L10n.T("Enter how the text should change.");
+        // TRANSLATORS: Shown in the assistant's field of the compose window while the assistant writes.
+        var writing = L10n.T("The assistant is writing…");
         string write;
         switch (mode)
         {
             case AssistantWriteMode.Forward:
                 // TRANSLATORS: A button of the assistant's bar in the compose window of a forward.
                 write = L10n.T("Write an Introduction");
+                // TRANSLATORS: Placeholder of the assistant's field in the compose window of a forward; without an instruction the assistant writes the introduction from the forwarded message.
+                instruction = L10n.T("Write an introduction: what should it say? (optional)");
                 // TRANSLATORS: A checkbox in the compose window: whether the forward includes the forwarded message.
                 include = L10n.T("Include in Forward");
                 break;
@@ -79,9 +91,22 @@ public static partial class Assistant
             default:
                 // TRANSLATORS: A button of the assistant's bar in the compose window of a reply.
                 write = L10n.T("Write a Reply");
+                // TRANSLATORS: Placeholder of the assistant's field in the compose window of a reply; without an instruction the assistant writes the reply from the message replied to.
+                instruction = L10n.T("Write a reply: what should it say? (optional)");
                 break;
         }
-        return new WriteStrings { Instruction = instruction, Write = write, Quoted = quoted, Include = include };
+        return new WriteStrings
+        {
+            Instruction = instruction,
+            Write = write,
+            Quoted = quoted,
+            Include = include,
+            Required = required,
+            Change = change,
+            NeedMessage = needMessage,
+            NeedChange = needChange,
+            Writing = writing,
+        };
     }
 
     /// <summary>

@@ -207,6 +207,43 @@ final class ComposeEditorView: NSView, EditorView {
         web.run("window.malachi.exec(\(jsString(command)), \(arg))")
     }
 
+    /// Room under the last line of the document, for what floats over the
+    /// end of the view (the compose window's formatting capsule). It is the
+    /// body's own style, so it is not part of `html()`.
+    func setBottomPadding(_ points: CGFloat) {
+        bottomPadding = max(0, points)
+        applyBottomPadding()
+    }
+
+    private var bottomPadding: CGFloat = 0
+
+    private func applyBottomPadding() {
+        guard isReady else { return }
+        web.run("document.body.style.paddingBottom = '\(Int(bottomPadding))px'")
+    }
+
+    /// A read-only view of a quoted original, for showing only: the empty
+    /// blocks it opens with go, and so does the line that says who wrote
+    /// it when it is `attribution` (the panel's heading says that).
+    func trimQuoteDisplay(attribution: String) {
+        guard isReady, readOnly else { return }
+        web.run("""
+            (function (a) {
+              var b = document.body;
+              function blank(n) {
+                if (n.nodeType === 3) { return !n.textContent.trim(); }
+                if (n.nodeType !== 1) { return true; }
+                return n.tagName === 'BR' || (!n.textContent.trim() && !n.querySelector('img,hr,table'));
+              }
+              while (b.firstChild && blank(b.firstChild)) { b.removeChild(b.firstChild); }
+              var f = b.firstElementChild;
+              if (a && f && f.textContent.trim() === a) { b.removeChild(f); }
+              while (b.firstChild && blank(b.firstChild)) { b.removeChild(b.firstChild); }
+              b.style.marginTop = '4px';
+            })(\(jsString(attribution.trimmingCharacters(in: .whitespacesAndNewlines))))
+            """)
+    }
+
     /// editor.FocusStart: focuses the view and, once the bridge runs, puts
     /// the caret at the start of the body.
     func focusStart() {
@@ -280,6 +317,7 @@ final class ComposeEditorView: NSView, EditorView {
             isReady = true
             reportedUnavailable = false
             log.debug("bridge ready")
+            applyBottomPadding()
             onReady?()
         case "changed":
             lastHTML = message.html

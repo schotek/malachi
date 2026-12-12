@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/schotek/malachi/backend/pkg/api"
+	"github.com/schotek/malachi/ui/internal/zonename"
 )
 
 // The event editor (New Event / Edit Event): where a new event starts,
@@ -208,7 +209,9 @@ func EventInput(in Input, zone *time.Location) api.EventInput {
 	const layout = "2006-01-02T15:04:05"
 	out.Start = api.LocalDateTime(in.Start.In(zone).Format(layout))
 	out.End = api.LocalDateTime(in.End.In(zone).Format(layout))
-	out.TimeZone = api.TimeZone(zone.String())
+	// By its IANA name: Go names the process's zone "Local", which the
+	// daemon refuses ("timeZone is not an IANA zone").
+	out.TimeZone = api.TimeZone(zonename.Of(zone))
 	return out
 }
 

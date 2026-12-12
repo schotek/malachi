@@ -139,6 +139,25 @@ func ComposeAccounts(accounts []api.Account) []api.Account {
 	return out
 }
 
+// NewMessageFrom is the account a new message is written from: the
+// account of the folder the main window shows, else the account of its
+// selected message (the unified inbox is of no account), when that account
+// composes; "" leaves the compose window its first identity.
+func NewMessageFrom(accounts []api.Account, folder, message api.AccountID) api.AccountID {
+	list := ComposeAccounts(accounts)
+	for _, id := range []api.AccountID{folder, message} {
+		if id == "" {
+			continue
+		}
+		for _, a := range list {
+			if a.ID == id {
+				return id
+			}
+		}
+	}
+	return ""
+}
+
 // CanComposeNew reports whether New Message is offered: while no account
 // is known (the compose window writes from a placeholder identity until
 // the list arrives) or when some account composes; never for issue-tracker

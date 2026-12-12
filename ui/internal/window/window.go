@@ -130,10 +130,10 @@ type Window struct {
 	spinTimers map[api.MessageID]glib.SourceHandle
 	savingAll  map[api.MessageID]bool
 
-	// markReadSource is the pending mark-as-read timer, 0 when none;
-	// markReadID is the message it will mark.
+	// markReadSource is the pending mark-as-read timer of the message or
+	// the conversation's unread members last selected, 0 when none
+	// (scheduleMarkRead).
 	markReadSource glib.SourceHandle
-	markReadID     api.MessageID
 
 	// hasAccounts mirrors account.list. It starts true: "unknown" must not
 	// show the No Accounts page before the daemon has answered.
@@ -469,7 +469,7 @@ func New(app *adw.Application, c *client.Client, log *slog.Logger, s *settings.S
 	// The main window lives as long as the application: no unbinding.
 	as.bindAssistantButton(w.assistButton, "win", true, w.syncAssistantActions, w.openAssistantPanel,
 		func() int { return len(w.selectedRows()) })
-	w.assistantPanel = newAssistantPanel(w, b)
+	w.assistantPanel = watchPanelFolders(w, newAssistantPanel(w, b))
 	// Sign In… on the panel's "Reconnect to ChatGPT" line (chatgpt.go).
 	w.assistantPanel.ctl.ReconnectProvider = as.reconnectChatGPT
 	// The quick-reply bar under the reading pane's pages (its ✦ is bound
@@ -884,7 +884,7 @@ func (w *Window) onMessageRowSelected(row *gtk.ListBoxRow) {
 		w.outboxBanner.SetRevealed(false)
 		w.draftBanner.SetRevealed(false)
 		w.setMessageActionsSensitive(false)
-		w.scheduleMarkRead("")
+		w.scheduleMarkRead()
 		return
 	}
 	r, ok := w.rowForWidget(row)
@@ -903,7 +903,7 @@ func (w *Window) onMessageRowSelected(row *gtk.ListBoxRow) {
 	w.setMessageActionsSensitive(true)
 	w.innerSplit.SetShowContent(true)
 	if w.model.inOutbox(s) {
-		w.scheduleMarkRead("") // the daemon refuses flags on outbox messages
+		w.scheduleMarkRead() // the daemon refuses flags on outbox messages
 	} else {
 		w.scheduleMarkRead(s.ID)
 	}

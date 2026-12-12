@@ -58,6 +58,12 @@ final class EventEditorViewController: NSViewController, NSTextFieldDelegate, NS
 
     private var grid = NSGridView()
     private var availabilityRow: NSGridRow?
+    /// The row Except: the days a proposed series leaves out, each a
+    /// button with × (`EventEditorController.excludedDates`); hidden
+    /// without any.
+    private var exceptRow: NSGridRow?
+    private let exceptLine = NSStackView()
+    private var exceptShown: [CalendarDay] = []
     /// Notes and the chips under the grid: Notes takes the height left.
     private let notesBlock = NSView()
     private var calendarIDs: [CalendarID] = []
@@ -367,6 +373,7 @@ final class EventEditorViewController: NSViewController, NSTextFieldDelegate, NS
             [label(.start), line([startDate, startTime, zoneButton], spacer: true)],
             [label(.end), line([endDate, endTime])],
             [label(.repeat), line([repeatPopup])],
+            [exceptLabel(), exceptLine],
             [label(.location), line([locationField, videoButton], fill: true)],
             [label(.attendees), attendeeBox],
             [label(.availability), availability],
@@ -382,12 +389,16 @@ final class EventEditorViewController: NSViewController, NSTextFieldDelegate, NS
             grid.row(at: i).yPlacement = .center
         }
         // The tall rows keep their label level with the first line.
-        for i in [6, 7] {
+        for i in [7, 8] {
             grid.row(at: i).yPlacement = .top
             grid.cell(atColumnIndex: 0, rowIndex: i).yPlacement = .top
         }
         grid.row(at: 0).bottomPadding = 4
-        availabilityRow = grid.row(at: 7)
+        availabilityRow = grid.row(at: 8)
+        exceptRow = grid.row(at: 5)
+        exceptLine.orientation = .horizontal
+        exceptLine.alignment = .centerY
+        exceptLine.spacing = 6
         let notesLabel = label(.notes)
         notesLabel.translatesAutoresizingMaskIntoConstraints = false
         let fieldColumn = NSStackView(views: [notesScroll, chips])
@@ -411,6 +422,43 @@ final class EventEditorViewController: NSViewController, NSTextFieldDelegate, NS
             notesScroll.widthAnchor.constraint(equalTo: fieldColumn.widthAnchor),
             chips.widthAnchor.constraint(equalTo: fieldColumn.widthAnchor),
         ])
+    }
+
+    /// The label of the row Except.
+    private func exceptLabel() -> NSView {
+        let l = NSTextField(labelWithString: controller.excludedLabel)
+        l.font = Typo.body
+        l.textColor = .secondaryLabelColor
+        l.alignment = .right
+        return l
+    }
+
+    /// The row Except: a small button per left-out day; clicking one puts
+    /// the day back into the series.
+    private func renderExcept() {
+        let days = controller.excludedDates
+        exceptRow?.isHidden = days.isEmpty
+        guard days != exceptShown else { return }
+        exceptShown = days
+        for v in exceptLine.arrangedSubviews {
+            exceptLine.removeArrangedSubview(v)
+            v.removeFromSuperview()
+        }
+        for d in days {
+            let b = NSButton(title: controller.excludedTitle(d), target: self, action: #selector(removeExcluded(_:)))
+            b.bezelStyle = .inline
+            b.controlSize = .small
+            b.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: nil)
+            b.imagePosition = .imageTrailing
+            b.identifier = NSUserInterfaceItemIdentifier(d.rawValue)
+            b.setAccessibilityLabel(L10n.T("Except %s", controller.excludedTitle(d)))
+            exceptLine.addArrangedSubview(b)
+        }
+    }
+
+    @objc private func removeExcluded(_ sender: NSButton) {
+        guard let raw = sender.identifier?.rawValue else { return }
+        controller.removeExcludedDate(CalendarDay(raw))
     }
 
     // MARK: Showing the state
@@ -458,6 +506,7 @@ final class EventEditorViewController: NSViewController, NSTextFieldDelegate, NS
         if let i = controller.repeatChoices.firstIndex(of: controller.repeatChoice) {
             repeatPopup.selectItem(at: i)
         }
+        renderExcept()
         if alertsAllDay != input.allDay || !alertValues.contains(controller.alert) {
             fillAlerts()
         }

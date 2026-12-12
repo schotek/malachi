@@ -203,6 +203,20 @@ check's banner (MainWindow.Updates.cs), shown in every mode.
                             BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}"
                             BorderThickness="1,1,0,0" />
                         <assistants:AssistantPanel x:Name="AssistantPanelView" AutomationProperties.AutomationId="AssistantPanel" />
+                        <!-- The panel's width while it keeps the sidebar
+                             folded (MainWindow.Assistant.cs sets the range). -->
+                        <tk:PropertySizer
+                            x:Name="AssistantSizer"
+                            Width="8"
+                            AutomationProperties.AccessibilityView="Raw"
+                            HorizontalAlignment="Left"
+                            Background="Transparent"
+                            Binding="{x:Bind AssistantSplit.OpenPaneLength, Mode=TwoWay}"
+                            IsDragInverted="True"
+                            IsThumbVisible="False"
+                            Maximum="480"
+                            Minimum="280"
+                            Visibility="Collapsed" />
                     </Grid>
                 </SplitView.Pane>
 

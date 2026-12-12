@@ -165,6 +165,9 @@ func (p *boardPage) applyActionsSensitivity(vm board.ViewModel) {
 	// Remind… is a MenuButton (its popover is built on open), not an
 	// action: its sensitivity follows the selection directly.
 	p.remindButton.SetSensitive(on)
+	if p.panel != nil {
+		p.panel.remind.SetSensitive(on)
+	}
 	if on {
 		p.w.boardMoveToAction.SetState(glib.NewVariantString(string(vm.Detail.State.API())))
 	}
@@ -320,6 +323,9 @@ func (p *boardPage) showCaseContextMenu(anchor *gtk.Widget, id board.CaseID, x, 
 	m := gio.NewMenu()
 	m.AppendSection("", top)
 	m.AppendSection("", bottom)
+	if deadline := p.deadlineMenu(*d); deadline != nil {
+		m.AppendSection("", deadline)
+	}
 
 	pm := gtk.NewPopoverMenuFromModel(m)
 	pm.InsertActionGroup("boardctx", group)

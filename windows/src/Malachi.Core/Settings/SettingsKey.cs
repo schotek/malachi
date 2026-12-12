@@ -23,6 +23,12 @@ public enum SettingsKey
     /// <summary><c>window-maximized</c>.</summary>
     WindowMaximized,
 
+    /// <summary><c>message-window-width</c>.</summary>
+    MessageWindowWidth,
+
+    /// <summary><c>message-window-height</c>.</summary>
+    MessageWindowHeight,
+
     /// <summary><c>folder-pane-width</c>.</summary>
     FolderPaneWidth,
 

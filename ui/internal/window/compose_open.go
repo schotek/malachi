@@ -32,6 +32,21 @@ import (
 // and copies its pictures, which can take longer than an ordinary call.
 const composeTimeout = 30 * time.Second
 
+// NewMessageAccount is the account New Message writes from
+// (capabilities.NewMessageFrom): the account of the folder the window
+// shows, in the unified inbox (which is of no account) that of the
+// selected message; "" leaves the compose window its first identity.
+func (w *Window) NewMessageAccount() api.AccountID {
+	var folder, message api.AccountID
+	if k := w.model.selected; !isUnifiedKey(k) {
+		folder = k.Account
+	}
+	if s, ok := w.selectedMessage(); ok {
+		message = s.AccountID
+	}
+	return capabilities.NewMessageFrom(w.model.accounts, folder, message)
+}
+
 // openCompose opens a reply or forward of message id from the main window
 // (openComposeFrom).
 func (w *Window) openCompose(kind compose.Kind, id api.MessageID) {

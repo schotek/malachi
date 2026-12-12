@@ -60,6 +60,10 @@ public static class ViewerDocument
 
     private const string ColumnTail =
         " !important; position: relative !important; left: min(calc((100vw - 100%) / 2), max(0px, calc((100% - 900px) / 2))) !important; }\n"
+        // The column's first block loses its top margin: a message that
+        // opens with a paragraph starts as far under the headers as one
+        // that opens with bare text, and as plain text does.
+        + "#malachi-column > :first-child { margin-top: 0 !important; }\n"
         + "img { max-width: 100%; }\n"
         + "pre { white-space: pre-wrap; }\n"
         + "table { max-width: 100%; }\n"

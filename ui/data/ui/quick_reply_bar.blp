@@ -7,9 +7,12 @@ using Adw 1;
 // w5-quick-reply-message.svg). The window appends it to reading_column in
 // window.blp under message_stack, so that it is a fixed row at the bottom
 // of the pane under a single message and under a conversation shown as
-// chat (hidden on every other page and in the timeline), a line above it,
-// its content in a clamp of the column's width with the column's side
-// insets. From the leading end: the mode button (icon and label, its menu
+// chat (hidden on every other page and in the timeline). It is a card on
+// the page, as the action card of the compose window and of a message
+// window (style action-card): no line above it, in a clamp of the
+// column's width with the column's side insets; the field has no box of
+// its own, the mode, the Assistant and Open in a Window are flat, Send is
+// the suggested action. From the leading end: the mode button (icon and label, its menu
 // built from Go: Reply, Reply All, Forward…; the icon alone in a narrow
 // pane), on an issue a plain Comment label instead; the field of one to
 // five lines (the assistant panel's, then it scrolls) with its
@@ -21,8 +24,6 @@ Box conversation_reply_bar {
   orientation: vertical;
   visible: false;
 
-  Separator {}
-
   Adw.Clamp conversation_reply_clamp {
     maximum-size: 900;
     tightening-threshold: 900;
@@ -32,11 +33,20 @@ Box conversation_reply_bar {
       spacing: 8;
       margin-start: 16;
       margin-end: 16;
-      margin-top: 8;
-      margin-bottom: 8;
+      margin-top: 6;
+      margin-bottom: 12;
+
+      styles [
+        "action-card",
+        "quick-reply-card",
+      ]
 
       MenuButton conversation_reply_mode {
         valign: end;
+
+        styles [
+          "flat",
+        ]
 
         child: Adw.ButtonContent conversation_reply_mode_content {
           icon-name: "mail-reply-sender-symbolic";
@@ -75,7 +85,7 @@ Box conversation_reply_bar {
           max-content-height: 112;
 
           styles [
-            "assistant-input",
+            "quick-reply-input",
           ]
 
           child: TextView conversation_reply_text {
@@ -107,11 +117,19 @@ Box conversation_reply_bar {
       MenuButton conversation_reply_assistant {
         valign: end;
         visible: false;
+
+        styles [
+          "flat",
+        ]
       }
 
       Button conversation_reply_open {
         icon-name: "window-new-symbolic";
         valign: end;
+
+        styles [
+          "flat",
+        ]
       }
 
       Button conversation_reply_send {

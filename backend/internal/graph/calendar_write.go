@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -267,9 +268,44 @@ func (p *CalendarProvider) Create(ctx context.Context, cal calsync.StoredCalenda
 			return undo(err)
 		}
 	}
+	failed := p.excludeInstances(ctx, created.ID, &ev)
 	res := p.result(ctx, cal, created.ID)
 	res.Invitations = invitationsOf(len(ev.Attendees), true)
+	res.ExcludedFailed = failed
 	return res, nil
+}
+
+// excludeInstances deletes the instances of a new series that its EXDATEs
+// name: Graph's recurrence takes no exceptions, so they are made after the
+// create. It returns the EXDATEs whose instance is still there (listing or
+// deleting failed); the series stays either way.
+func (p *CalendarProvider) excludeInstances(ctx context.Context, id string, ev *calendar.Event) []time.Time {
+	if len(ev.EXDates) == 0 {
+		return nil
+	}
+	first, last := ev.EXDates[0], ev.EXDates[len(ev.EXDates)-1]
+	insts, err := p.instances(ctx, id, calsync.Window{From: first.AddDate(0, 0, -1), To: last.AddDate(0, 0, 2)}, PriorityHigh)
+	if err != nil {
+		return slices.Clone(ev.EXDates)
+	}
+	byKey := map[api.DateOrTime]*graphEvent{}
+	for _, gi := range insts {
+		if inst, ok := p.eventOf(false, gi, ev); ok {
+			byKey[recurrenceIDOf(gi, ev, inst)] = gi
+		}
+	}
+	var failed []time.Time
+	for _, t := range ev.EXDates {
+		gi := byKey[ev.KeyOf(t)]
+		if gi == nil {
+			failed = append(failed, t)
+			continue
+		}
+		if err := p.c.calDo(ctx, calReq{method: http.MethodDelete, url: eventPath(gi.ID), prio: PriorityHigh}); err != nil && !isItemGone(err) {
+			failed = append(failed, t)
+		}
+	}
+	return failed
 }
 
 // recurrenceIDFor is the instance a write is about.

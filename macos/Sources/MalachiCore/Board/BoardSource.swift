@@ -120,6 +120,10 @@ public protocol BoardSource: AnyObject {
     /// Removes the star from the messages that keep the case hot
     /// (`Detail.canUnstar`); the rules then decide where the case goes.
     func unflag(_ id: Board.CaseID)
+    /// Records that the user made calendar event `event` of the case's
+    /// deadline (the New Event window opened from it was saved): the
+    /// deadline then shows In Calendar.
+    func linkEvent(_ event: EventID, of id: Board.CaseID)
     /// Loads the case's conversation into `Case.messages` unless it is
     /// there for the case's current version already.
     func loadMessages(of id: Board.CaseID)
@@ -139,6 +143,9 @@ extension BoardSource {
             onNotice?(o.text)
         }
     }
+
+    /// A source without events behind its cases (test fakes): nothing.
+    public func linkEvent(_ event: EventID, of id: Board.CaseID) {}
 
     /// No drafts behind the cases: the link goes, nothing can fail.
     public func discardDraft(_ draft: DraftID, account: AccountID, of id: Board.CaseID) async throws {
@@ -246,6 +253,15 @@ public final class InMemoryBoardSource: BoardSource {
     public func unflag(_ id: Board.CaseID) {
         guard snapshot.cases.contains(where: { $0.id == id }) else { return }
         onNotice?(Board.Text.later)
+    }
+
+    /// The tests' link: the deadline shows In Calendar.
+    public func linkEvent(_ event: EventID, of id: Board.CaseID) {
+        update(id) { c in
+            if c.annotation?.due != nil {
+                c.annotation?.dueEvent = event
+            }
+        }
     }
 
     /// The samples carry their messages; a case without any gets none.

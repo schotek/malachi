@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Vladislav Janeček
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[Desktop Entry]
+Type=Application
+Name=Malachi Mail
+GenericName=Email Client
+Comment=Read and send email
+Exec=malachi-omarchy
+Icon=malachi-omarchy
+Terminal=false
+Categories=Network;Email;Qt;
+Keywords=mail;email;imap;
+StartupWMClass=malachi-omarchy

@@ -105,6 +105,7 @@ const (
 	MethodBoardUnflag         = "board.unflag"
 	MethodBoardDiscardDraft   = "board.discardDraft"
 	MethodBoardSetDraft       = "board.setDraft"
+	MethodBoardLinkEvent      = "board.linkEvent"
 	MethodBoardQueue          = "board.queue"
 	MethodBoardAnnotate       = "board.annotate"
 	MethodBoardCommit         = "board.commit"
@@ -157,6 +158,11 @@ const (
 	MethodAssistantProfileSet     = "assistant.profileSet"
 	MethodAssistantProfilePropose = "assistant.profilePropose"
 	MethodAssistantProfileResolve = "assistant.profileResolve"
+
+	// Events an assistant proposed (docs/api.md §4.18).
+	MethodAssistantEventPropose         = "assistant.eventPropose"
+	MethodAssistantEventProposalGet     = "assistant.eventProposalGet"
+	MethodAssistantEventProposalResolve = "assistant.eventProposalResolve"
 
 	// The daemon's assistant over ai accounts (docs/api.md §4.18).
 	MethodAssistantPrompt         = "assistant.prompt"
@@ -219,6 +225,7 @@ const (
 	NotifyAssistantProfileChanged = "notify.assistantProfileChanged"
 	NotifyAssistantEvent          = "notify.assistantEvent"
 	NotifyAssistantUsageChanged   = "notify.assistantUsageChanged"
+	NotifyEventProposalChanged    = "notify.eventProposalChanged"
 
 	NotifyContactsChanged = "notify.contactsChanged"
 
@@ -252,7 +259,7 @@ var AllMethods = []string{
 	MethodContactSearch,
 	MethodIssueTransitions, MethodIssueTransition,
 	MethodBoardList, MethodBoardGet, MethodBoardSetState, MethodBoardSetDone, MethodBoardRemind,
-	MethodBoardArchive, MethodBoardTrash, MethodBoardUnflag, MethodBoardDiscardDraft, MethodBoardSetDraft, MethodBoardQueue, MethodBoardAnnotate,
+	MethodBoardArchive, MethodBoardTrash, MethodBoardUnflag, MethodBoardDiscardDraft, MethodBoardSetDraft, MethodBoardLinkEvent, MethodBoardQueue, MethodBoardAnnotate,
 	MethodBoardCommit, MethodBoardSetCommitment, MethodBoardPreferences, MethodBoardSetPreferences,
 	MethodBoardRunStart, MethodBoardRunEnd,
 	MethodAccountDiscoverCalDAV, MethodAccountListCalDAVCalendars,
@@ -264,6 +271,7 @@ var AllMethods = []string{
 	MethodAccountDetectEway,
 	MethodCrmLookup, MethodCrmSearch, MethodCrmSave, MethodCrmRemove,
 	MethodAssistantProfileGet, MethodAssistantProfileSet, MethodAssistantProfilePropose, MethodAssistantProfileResolve,
+	MethodAssistantEventPropose, MethodAssistantEventProposalGet, MethodAssistantEventProposalResolve,
 	MethodAssistantPrompt, MethodAssistantSessionStart, MethodAssistantSessionSend, MethodAssistantSessionStop,
 	MethodAssistantProviderModels, MethodAssistantUsage,
 	MethodAddressBookList, MethodAddressBookSet,
@@ -282,7 +290,7 @@ var AllNotifications = []string{
 	NotifyNewMessage, NotifySyncState, NotifyAuthRequired, NotifyAccountsChanged, NotifyMessagesChanged,
 	NotifyBoardChanged, NotifyDraftsChanged,
 	NotifyCalendarChanged, NotifyCalendarState, NotifyEventAlert, NotifyInvitationsChanged,
-	NotifyAssistantProfileChanged, NotifyAssistantEvent, NotifyAssistantUsageChanged,
+	NotifyAssistantProfileChanged, NotifyAssistantEvent, NotifyAssistantUsageChanged, NotifyEventProposalChanged,
 	NotifyContactsChanged,
 	NotifyUpdateChanged,
 	NotifyRulesChanged,

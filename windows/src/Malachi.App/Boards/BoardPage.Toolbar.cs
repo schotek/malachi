@@ -15,6 +15,7 @@
 // and accounts.
 
 using System.Collections.Generic;
+using System.Linq;
 using Malachi.App.Commands;
 using Malachi.App.Main;
 using Malachi.App.Toolbars;
@@ -92,5 +93,10 @@ public sealed partial class BoardPage
         // The sidebar toggle folds the List's side pane, which only the List has.
         sidebarButton.IsEnabled = listStyle;
         detail.ApplyToolbar(listStyle ? listDetailRun : DefaultRun(Toolbar.Bar.BoardList, Toolbar.Section.Detail));
+        // The grouped bar (BoardDetailView.CaseBar) in every style: in the
+        // List with the actions of the user's Case Detail section, in
+        // Columns and Today with all of them.
+        detail.Grouped = true;
+        detail.SetGroupItems(listStyle ? listDetailRun.Select(e => e.Id) : null);
     }
 }

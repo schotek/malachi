@@ -43,9 +43,9 @@ func (s *messageService) List(ctx context.Context, p api.MessageListParams) (*ap
 	switch sortOrder {
 	case "":
 		sortOrder = api.SortDateDesc
-	case api.SortDateDesc, api.SortDateAsc:
+	case api.SortDateDesc, api.SortDateAsc, api.SortFlaggedFirst:
 	default:
-		return nil, api.NewError(api.CodeInvalidArgument, "sort must be dateDesc or dateAsc")
+		return nil, api.NewError(api.CodeInvalidArgument, "sort must be dateDesc, dateAsc or flaggedFirst")
 	}
 	listFilter := p.EffectiveFilter()
 	switch listFilter {

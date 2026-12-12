@@ -215,7 +215,17 @@ public sealed partial class MainWindow
     {
         if (layout.Mode == PaneMode.Wide)
         {
-            mailSidebarFolded = !mailSidebarFolded;
+            if (panelSidebar.Holds)
+            {
+                // Folded by the open Assistant panel: the toggle shows it,
+                // and it is the user's from here on.
+                panelSidebar.Toggled();
+                mailSidebarFolded = false;
+            }
+            else
+            {
+                mailSidebarFolded = !mailSidebarFolded;
+            }
             ApplyLayout();
             return;
         }

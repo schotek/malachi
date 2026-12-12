@@ -241,9 +241,16 @@ final class InvitationCardView: NSView {
             outer.bottomAnchor.constraint(greaterThanOrEqualTo: column.bottomAnchor),
             fit, columnAfterTile, tileHeight,
         ])
-        CalloutCard.install(outer, in: self, margins: margins)
+        card = CalloutCard.install(outer, in: self, margins: margins)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
+    }
+
+    private var card: CalloutCard?
+
+    /// The message window's look (`CalloutCard.useOutlineStyle`).
+    func useOutlineStyle() {
+        card?.useOutlineStyle()
     }
 
     private var proposeRow: NSStackView?

@@ -48,7 +48,9 @@ final class ComposeManager {
     /// follows notify.accountsChanged (`Manager.Invalidate`).
     func install(into state: AppState) {
         state.hooks.composeNew = { [weak self] in
-            self?.open(ComposeParams(kind: .new))
+            // From starts at the account the main window shows.
+            guard let self else { return }
+            self.open(ComposeParams(kind: .new, accountID: self.state.hooks.composeFrom?()))
         }
         state.hooks.openMailto = { [weak self] url in
             self?.openMailto(url)

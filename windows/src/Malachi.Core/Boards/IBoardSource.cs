@@ -111,6 +111,16 @@ public interface IBoardSource
     void Unflag(BoardCaseId id);
 
     /// <summary>
+    /// Records that the user made calendar event <paramref name="calendarEvent"/>
+    /// of case <paramref name="id"/>'s deadline (the New Event window opened
+    /// from it was saved): the deadline then shows In Calendar. A source
+    /// without events behind its cases (test fakes) does nothing.
+    /// </summary>
+    void LinkEvent(CalendarEventId calendarEvent, BoardCaseId id)
+    {
+    }
+
+    /// <summary>
     /// Loads the case's conversation into <see cref="Board.Case.Messages"/>
     /// unless it is there for the case's current version already.
     /// </summary>

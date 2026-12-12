@@ -29,7 +29,7 @@
 //
 // Go's Translator is the gettext shim here (L10n, keys = the GTK msgids),
 // as in JiraView.swift. Where Swift cannot follow Go literally: an empty Go
-// id ("") is nil here (`Item.message` of the truncated row, `markRead`),
+// id ("") is nil here (`Item.message` of the truncated row),
 // and the account of `build`, `merge` and `mergeSent` may be left out (nil: nobody's
 // mail is the user's own) by a caller that reads only what does not depend
 // on it, as the list controller does for the member to mark read.
@@ -148,15 +148,15 @@ public enum Conversation {
         /// in `items` (sent cards older than the oldest member shown are
         /// left out then, and not counted).
         public var earlier = 0
-        /// The member opening the conversation marks read (after the usual
-        /// delay): the newest message card that is neither a queued message
-        /// of the outbox nor a sent card, when it is unread; nil when it is
-        /// read or there is none. Older unread members stay unread, and events are never
-        /// marked. The model recomputes it after every change; a client acts
-        /// on it when the conversation is opened (and may when a member
-        /// arrives while the pane shows the end), never after a flag
-        /// change: a member the user marked unread stays unread.
-        public var markRead: MessageID?
+        /// The members opening the conversation marks read (after the usual
+        /// delay), in the order of `items`: every unread message card,
+        /// folded or not, and answer to an invitation, but no queued message
+        /// of the outbox, sent card, event or member left out (`earlier`).
+        /// The model recomputes it after every change; a client acts on it
+        /// when the conversation is opened, never after an arrival or a flag
+        /// change: a member the user marked unread stays unread until the
+        /// conversation is opened again.
+        public var markRead: [MessageID] = []
         /// The index into `items` the pane scrolls to when it opens the
         /// conversation: the newest item; -1 when `items` is empty. Whether
         /// an arrival scrolls (only when the pane was at the end) is the
@@ -455,16 +455,15 @@ public enum Conversation {
         return out
     }
 
-    /// conversation.markRead: the newest message card (or answer to an
-    /// invitation) that is neither queued in the outbox nor a sent card
-    /// when it is unread, else nil.
-    private static func markRead(_ items: [Item]) -> MessageID? {
-        for it in items.reversed() {
+    /// conversation.markRead: the unread message cards (and answers to an
+    /// invitation) that are neither queued in the outbox nor sent cards, in
+    /// the order of `items`.
+    private static func markRead(_ items: [Item]) -> [MessageID] {
+        items.compactMap { it in
             let reply = it.kind == .event && it.message.map(isInvitationReply) == true
-            guard it.kind == .message || reply, !it.sent, let s = it.message, s.outbox == nil else { continue }
-            return it.unread ? s.id : nil
+            guard it.kind == .message || reply, it.unread, !it.sent, let s = it.message, s.outbox == nil else { return nil }
+            return s.id
         }
-        return nil
     }
 
     /// conversation.mine for the caller of `singleModel` (the reading

@@ -187,6 +187,7 @@ const boardSamplesEnv = "MALACHI_BOARD_SAMPLES"
 // from New, after the client and the Assistant's board triage exist.
 func (w *Window) setupBoardMode() {
 	w.registerBoardActions()
+	w.registerBoardDeadlineActions()
 	wireModeSwitch(w, w.modeSwitchMail)
 	w.modeSwitchMail.SetActiveName(board.InitialMode.Nick())
 	w.watchBoardAutoStart()

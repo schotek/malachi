@@ -233,6 +233,23 @@ extension MainWindowController {
         actions.onShowInMail = { [weak self] c in
             self?.showInMail(c)
         }
+        if boardSource != nil {
+            // Add to Calendar… of a deadline: New Event filled from it, in a
+            // calendar of the case's account; once saved, the case links
+            // the event (board.linkEvent). Nothing is created before Save.
+            actions.onAddToCalendar = { [weak self] c in
+                guard let self,
+                      let event = Board.deadlineEvent(c, annotated: self.board.source.snapshot.annotated)
+                else { return }
+                let source = self.board.source
+                EventEditorManager.shared.openFromDeadline(event, account: c.account) { eventID in
+                    source.linkEvent(eventID, of: c.id)
+                }
+            }
+            actions.onShowEvent = { [weak self] event, day in
+                self?.showInCalendar(eventID: event, recurrenceID: nil, day: day)
+            }
+        }
         // As the compose window asks before it discards a message.
         let alerts = state.alerts
         actions.confirmDiscard = { [weak self] in

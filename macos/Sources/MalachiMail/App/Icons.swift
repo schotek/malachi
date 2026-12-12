@@ -85,6 +85,7 @@ enum Icon {
         "format-indent-more": "text.quote",
         "insert-link": "link",
         "insert-image": "photo",
+        "format-text-rich": "textformat",
         "edit-clear": "eraser",
         "x-office-address-book": "person.text.rectangle",
         "document-open-recent": "clock.arrow.circlepath",

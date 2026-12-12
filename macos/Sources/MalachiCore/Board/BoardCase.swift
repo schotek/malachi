@@ -170,6 +170,15 @@ extension Board {
         public var dueQuote: String
         /// The message the sentence is in.
         public var dueMessage: MessageID?
+        /// `due` names a day and no time (noon UTC of that day).
+        public var dueAllDay: Bool
+        /// `due` is when an event the user attends begins (a meeting, a
+        /// party), not a moment by which something is due; false with
+        /// `dueAllDay`.
+        public var dueStarts: Bool
+        /// The calendar event the user made of the deadline
+        /// (`board.linkEvent`); nil when none.
+        public var dueEvent: EventID?
         public var tasks: [String]
         /// Names the assistant (a model name); "" when unknown.
         public var source: String
@@ -181,8 +190,8 @@ extension Board {
 
         public init(
             state: State?, title: String, summary: String = "", why: String = "", due: Date? = nil,
-            dueQuote: String = "", dueMessage: MessageID? = nil, tasks: [String] = [], source: String = "",
-            at: Date? = nil, stale: Bool = false
+            dueQuote: String = "", dueMessage: MessageID? = nil, dueAllDay: Bool = false, dueStarts: Bool = false,
+            dueEvent: EventID? = nil, tasks: [String] = [], source: String = "", at: Date? = nil, stale: Bool = false
         ) {
             self.state = state
             self.title = title
@@ -191,6 +200,9 @@ extension Board {
             self.due = due
             self.dueQuote = dueQuote
             self.dueMessage = dueMessage
+            self.dueAllDay = dueAllDay
+            self.dueStarts = dueStarts
+            self.dueEvent = dueEvent
             self.tasks = tasks
             self.source = source
             self.at = at

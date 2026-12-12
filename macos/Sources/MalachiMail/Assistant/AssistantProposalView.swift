@@ -33,9 +33,9 @@ final class AssistantProposalView: NSView, AssistantItemView {
 
     init(_ content: AssistantPanelController.Content, store: ProfileStore?) {
         let t = Assistant.profileTexts()
-        saveButton = NSButton(title: t.save, target: nil, action: nil)
-        editButton = NSButton(title: t.edit, target: nil, action: nil)
-        dismissButton = NSButton(title: t.dismiss, target: nil, action: nil)
+        saveButton = CapsuleButton(title: t.save, target: nil, action: nil)
+        editButton = CapsuleButton(title: t.edit, target: nil, action: nil)
+        dismissButton = CapsuleButton(title: t.dismiss, target: nil, action: nil)
         buttons = NSStackView(views: [saveButton, editButton, dismissButton])
         if case .proposal(let id) = content {
             self.id = id
@@ -48,8 +48,6 @@ final class AssistantProposalView: NSView, AssistantItemView {
         CalloutCard.show("person.text.rectangle", .info, in: symbol)
         title.stringValue = t.proposalTitle
         for (b, action) in [(saveButton, #selector(save(_:))), (editButton, #selector(edit(_:))), (dismissButton, #selector(dismiss(_:)))] {
-            b.bezelStyle = .push
-            b.controlSize = .small
             b.target = self
             b.action = action
         }
@@ -66,7 +64,7 @@ final class AssistantProposalView: NSView, AssistantItemView {
         for v in [text, detail] {
             v.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
         }
-        CalloutCard.install(column, in: self, margins: NSEdgeInsets())
+        CalloutCard.install(column, in: self, margins: NSEdgeInsets()).useOutlineStyle()
         token = store?.observe { [weak self] in self?.refresh() }
         refresh()
     }

@@ -27,18 +27,19 @@ protocol ComposePaneHost: AnyObject {
 }
 
 /// The content of a compose window (compose.blp, ui/internal/compose/compose.go):
-/// the card of header fields, the attachment chips, the formatting bar, the
-/// editor and the status line, the draft behind them
+/// the header fields, the editor and the action card under it (attachments,
+/// the assistant's row, the formatting bar behind its toggle, From and
+/// Send), the draft behind them
 /// (`ComposeDraftController` over `ComposeForm`) and the compose and Format
 /// actions of the menu bar, which reach the pane through the responder
 /// chain (`MalachiActions`). Every string shown from mail data is plain
 /// text.
 ///
 /// Two layouts (`Options.Layout`): `.window` is the compose window's
-/// content as it always was (the window keeps its toolbar, its title, the
-/// close question, Escape and the assistant's rewrite, and forwards the
-/// actions to the pane when it is first responder itself, and wires the
-/// assistant's bar); `.inline` is a
+/// content (the window keeps its title bar with the draft's status and
+/// menu, the close question, Escape and the assistant's rewrite, forwards
+/// the actions to the pane when it is first responder itself, and wires the
+/// assistant's row; Send with ⌘↩ is the card's); `.inline` is a
 /// reply edited in place in the board's case detail: no From row (the
 /// reply is from-locked; the detail shows the account), the editor in its
 /// sized mode (it takes the height of its document between a minimum and a
@@ -50,8 +51,9 @@ protocol ComposePaneHost: AnyObject {
 /// The window layout shows a new reply's or forward's original, as
 /// `draft.create` prepared it, in a read-only panel under the editor
 /// (`ComposeBodyLayout`): its disclosure only hides it, its checkbox decides
-/// whether the draft and the message include it. Below it sits the
-/// assistant's bar (`composeAssistantBar`), which the window wires. The
+/// whether the draft and the message include it. Below it sits the action
+/// card with the assistant's row (`composeAssistantBar`), which the window
+/// wires. The
 /// inline layout keeps the body whole: the board's reply is a saved draft.
 @MainActor
 final class ComposePane: NSViewController, NSTextFieldDelegate {
@@ -117,13 +119,19 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
     /// The issue and its visibility in place of `header` in comment mode
     /// (ComposePane+Comment.swift); nil for an e-mail.
     private(set) lazy var commentHeader: CommentHeaderView? = params.comment.map { CommentHeaderView(comment: $0) }
-    let formatToolbar = FormatToolbar()
+    let formatToolbar: FormatToolbar
     let chips = AttachmentChipsView()
     let statusLabel = NSTextField(labelWithString: "")
     private let plainHint = NSTextField(labelWithString: L10n.T("This message will be sent as plain text."))
     private let plainHintRow: NSView
 
-    /// Inline layout: the footer's buttons.
+    /// The formatting bar's toggle in the action card, and the bar's
+    /// capsule floating over the card while the toggle is on.
+    private var formatToggle: NSButton?
+    private let formatCapsule = PassthroughView()
+    private var imageButton: NSButton?
+
+    /// The footer's buttons (inline), the action card's (window).
     private(set) var attachButton: NSButton?
     private(set) var discardButton: NSButton?
     private(set) var sendButton: NSButton?
@@ -172,8 +180,9 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
         self.options = options
         bodyLayout = options.layout == .window
             ? ComposeBodyLayout(params) : ComposeBodyLayout(ComposeParams(kind: .edit, bodyHTML: params.bodyHTML))
-        quotedEditor = bodyLayout.quotedHTML.isEmpty ? nil : ComposeEditorView(readOnly: true)
-        header = ComposeHeaderView(showsFrom: options.layout == .window)
+        quotedEditor = bodyLayout.quotedHTML.isEmpty ? nil : ComposeEditorView(sized: true, readOnly: true)
+        header = ComposeHeaderView(showsFrom: false, plain: options.layout == .window)
+        formatToolbar = FormatToolbar(flat: options.layout == .window)
         draft = ComposeDraftController(client: state.client, settings: state.settings, placeholder: { [weak controller] in
             controller?.placeholder ?? true
         }, owner: options.owner)
@@ -219,6 +228,17 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
         editor.load(bodyHTML: bodyLayout.editorHTML)
         if let quotedEditor {
             quotedEditor.load(bodyHTML: bodyLayout.quotedHTML)
+            // The plain text of the original is taken once, whole; what
+            // the view then shows is trimmed for the eye only.
+            quotedEditor.onReady = { [weak self, weak quotedEditor] in
+                quotedEditor?.flush {
+                    guard let self, let quotedEditor else { return }
+                    if self.quotedPlain == nil {
+                        self.quotedPlain = quotedEditor.text()
+                    }
+                    quotedEditor.trimQuoteDisplay(attribution: self.params.attribution)
+                }
+            }
             quotedEditor.onCrashed = { [weak self, weak quotedEditor] in
                 guard let self else { return }
                 quotedEditor?.load(bodyHTML: self.bodyLayout.quotedHTML)
@@ -265,7 +285,8 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
     }
 
     /// The plain text of the prepared original ("" without one).
-    var quotedText: String { quotedEditor?.text() ?? "" }
+    var quotedText: String { quotedPlain ?? quotedEditor?.text() ?? "" }
+    private var quotedPlain: String?
 
     /// The window really closes (or the host drops the pane): pending
     /// suggestion searches must not touch the rows after this, and the
@@ -283,9 +304,9 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
 
     // MARK: Layout
 
-    /// compose.blp `content`: the card, the attachment chips, the formatting
-    /// bar, the plain-text hint, the editor, the quoted original, the
-    /// assistant's bar and the status line, top to bottom.
+    /// The window layout: the header rows, the plain-text hint, the editor,
+    /// the quoted original and the action card, top to bottom. The status
+    /// line is the window's (its title bar shows `statusLabel`).
     private func buildContent() -> NSView {
         let editorBox = makeEditorBox()
         editorBox.setContentHuggingPriority(.defaultLow, for: .vertical)
@@ -294,21 +315,53 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
         minimumEditorHeight.priority = .defaultHigh
         minimumEditorHeight.isActive = true
         configureStatusLabel()
-        let statusRow = Self.inset(statusLabel, top: 4, left: 12, bottom: 4, right: 12)
+        statusLabel.alignment = .right
+        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        statusLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 260).isActive = true
+        let top = commentHeader.map { Self.inset($0, top: 12, left: 12, bottom: 6, right: 12) }
+            ?? Self.inset(header, top: 0, left: 4, bottom: 0, right: 4)
 
         let root = FillStackView()
         root.spacing = 0
-        for v in [
-            Self.inset(commentHeader.map { $0 as NSView } ?? header, top: 12, left: 12, bottom: 6, right: 12),
-            chips, formatToolbar, plainHintRow, editorBox, makeQuoteSection(), composeAssistantBar, statusRow,
-        ] {
+        // The page never runs out under the window's edge: what does not
+        // fit is taken from the quoted original and the editor, not
+        // clipped off the action card.
+        root.setClippingResistancePriority(.required, for: .vertical)
+        // The formatting capsule floats over the end of the editor.
+        let editorArea = NSView()
+        editorArea.translatesAutoresizingMaskIntoConstraints = false
+        editorArea.wantsLayer = true
+        editorArea.addSubview(editorBox)
+        editorSlot = editorArea
+        let capsule = makeFormatCapsule()
+        editorArea.addSubview(capsule)
+        NSLayoutConstraint.activate([
+            editorBox.topAnchor.constraint(equalTo: editorArea.topAnchor),
+            editorBox.bottomAnchor.constraint(equalTo: editorArea.bottomAnchor),
+            editorBox.leadingAnchor.constraint(equalTo: editorArea.leadingAnchor),
+            editorBox.trailingAnchor.constraint(equalTo: editorArea.trailingAnchor),
+            capsule.bottomAnchor.constraint(equalTo: editorArea.bottomAnchor, constant: -4),
+            capsule.leadingAnchor.constraint(equalTo: editorArea.leadingAnchor),
+            capsule.trailingAnchor.constraint(equalTo: editorArea.trailingAnchor),
+        ])
+        editorArea.setContentHuggingPriority(.defaultLow, for: .vertical)
+        editorArea.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        for v in [top, plainHintRow, editorArea, makeQuoteSection(), makeActionCard()] {
             root.addArrangedSubview(v)
         }
-        for v in root.arrangedSubviews where v !== editorBox {
+        for v in root.arrangedSubviews where v !== editorArea {
             v.setContentHuggingPriority(.required, for: .vertical)
         }
 
-        let container = NSView()
+        // One sheet of the text background from the title bar down: the
+        // rows, the editor and the card are parts of the same page.
+        let container = NSBox()
+        container.boxType = .custom
+        container.titlePosition = .noTitle
+        container.borderWidth = 0
+        container.cornerRadius = 0
+        container.fillColor = .textBackgroundColor
+        container.contentViewMargins = .zero
         container.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(root)
         NSLayoutConstraint.activate([
@@ -319,6 +372,169 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
         ])
         toasts.install(over: container)
         return container
+    }
+
+    /// The formatting bar of the window layout: a capsule centred over the
+    /// action card, there while the card's Formatting toggle is on.
+    private func makeFormatCapsule() -> NSView {
+        let capsule: NSView
+        if #available(macOS 26.0, *) {
+            // The system's glass, as the groups of the window's toolbar.
+            let glass = ComposeGlassCapsuleView()
+            let content = NSView()
+            content.addSubview(formatToolbar)
+            NSLayoutConstraint.activate([
+                formatToolbar.topAnchor.constraint(equalTo: content.topAnchor),
+                formatToolbar.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+                formatToolbar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+                formatToolbar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            ])
+            glass.contentView = content
+            NSLayoutConstraint.activate([
+                glass.widthAnchor.constraint(equalTo: formatToolbar.widthAnchor),
+                glass.heightAnchor.constraint(equalTo: formatToolbar.heightAnchor),
+            ])
+            capsule = glass
+        } else {
+            let drawn = ComposeCapsuleView()
+            drawn.addSubview(formatToolbar)
+            NSLayoutConstraint.activate([
+                formatToolbar.topAnchor.constraint(equalTo: drawn.topAnchor),
+                formatToolbar.bottomAnchor.constraint(equalTo: drawn.bottomAnchor),
+                formatToolbar.leadingAnchor.constraint(equalTo: drawn.leadingAnchor),
+                formatToolbar.trailingAnchor.constraint(equalTo: drawn.trailingAnchor),
+            ])
+            capsule = drawn
+        }
+        formatCapsule.translatesAutoresizingMaskIntoConstraints = false
+        formatCapsule.addSubview(capsule)
+        NSLayoutConstraint.activate([
+            capsule.topAnchor.constraint(equalTo: formatCapsule.topAnchor, constant: 6),
+            formatCapsule.bottomAnchor.constraint(equalTo: capsule.bottomAnchor, constant: 6),
+            capsule.centerXAnchor.constraint(equalTo: formatCapsule.centerXAnchor),
+            capsule.leadingAnchor.constraint(greaterThanOrEqualTo: formatCapsule.leadingAnchor, constant: 14),
+            formatCapsule.trailingAnchor.constraint(greaterThanOrEqualTo: capsule.trailingAnchor, constant: 14),
+        ])
+        formatCapsule.isHidden = true
+        return formatCapsule
+    }
+
+    /// The card under the editor of the window layout: the attachment
+    /// tiles, the assistant's row and the row
+    /// `[Formatting] [Attach] [Image] … From [Send]`.
+    /// Send is the suggested action with ⌘↩; a comment has neither the
+    /// attachments nor From.
+    private func makeActionCard() -> NSView {
+        // TRANSLATORS: Tooltip of the button of the compose window that shows or hides the formatting bar.
+        let toggle = Self.cardButton("format-text-rich", L10n.T("Formatting"), self, #selector(toggleFormatting(_:)))
+        toggle.setButtonType(.pushOnPushOff)
+        formatToggle = toggle
+        let attach = Self.cardButton("mail-attachment", L10n.T("Attach Files"), self, Action.attachFiles)
+        attachButton = attach
+        let image = Self.cardButton("insert-image", L10n.T("Insert Image"), self, Action.insertImage)
+        image.isHidden = isComment && !Jira.commentAllows(.image)
+        imageButton = image
+
+        let from = header.fromPopup
+        from.font = .systemFont(ofSize: 12)
+        from.isHidden = isComment
+        let fromLabel = NSTextField(labelWithString: L10n.T("From"))
+        fromLabel.font = .systemFont(ofSize: 12)
+        fromLabel.textColor = Tint.secondary
+        fromLabel.isHidden = isComment
+        fromLabel.setContentHuggingPriority(.required, for: .horizontal)
+        from.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(200), for: .horizontal)
+        from.widthAnchor.constraint(lessThanOrEqualToConstant: 260).isActive = true
+
+        let send = NSButton(title: mn(L10n.T("_Send")), image: Icon.symbol("paperplane.fill", size: .toolbar),
+                            target: self, action: Action.sendMessage)
+        // A filled capsule in the accent colour where the system has the
+        // shape (the glass bezel drops the fill).
+        send.bezelStyle = .rounded
+        send.controlSize = .large
+        if #available(macOS 26.0, *) {
+            send.borderShape = .capsule
+        }
+        send.imagePosition = .imageLeading
+        send.imageScaling = .scaleProportionallyDown
+        send.bezelColor = .controlAccentColor
+        send.keyEquivalent = "\r"
+        send.keyEquivalentModifierMask = .command
+        send.toolTip = mn(L10n.T("_Send")) + " (⌘↩)"
+        send.setAccessibilityLabel(mn(L10n.T("_Send")))
+        send.setContentHuggingPriority(.required, for: .horizontal)
+        send.setContentCompressionResistancePriority(.required, for: .horizontal)
+        sendButton = send
+
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
+        let row = NSStackView(views: [toggle, attach, image, spacer, fromLabel, from, send])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 4
+        row.setCustomSpacing(2, after: fromLabel)
+        row.setCustomSpacing(12, after: from)
+        row.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
+
+        let stack = FillStackView(fillingViews: [chips, composeAssistantBar, row])
+        stack.spacing = 0
+        for v in stack.arrangedSubviews {
+            v.setContentHuggingPriority(.required, for: .vertical)
+        }
+
+        let card = NSBox()
+        card.boxType = .custom
+        card.titlePosition = .noTitle
+        card.cornerRadius = 16
+        card.borderWidth = 1
+        card.borderColor = Tint.cardBorder
+        card.fillColor = Tint.cardFill
+        card.contentViewMargins = .zero
+        card.translatesAutoresizingMaskIntoConstraints = false
+        if let content = card.contentView {
+            content.addSubview(stack)
+            NSLayoutConstraint.activate([
+                stack.topAnchor.constraint(equalTo: content.topAnchor),
+                stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+                stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+                stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            ])
+        }
+        return Self.inset(card, top: 6, left: 14, bottom: 14, right: 14)
+    }
+
+    /// A plain icon of the action card's row, as the assistant's beside
+    /// the field above it.
+    static func cardButton(_ icon: String, _ label: String, _ target: AnyObject?, _ action: Selector) -> NSButton {
+        let big = NSImage.SymbolConfiguration(pointSize: 17, weight: .regular)
+        let glyph = Icon.image(icon, size: .toolbar)
+        let b = NSButton(image: glyph.withSymbolConfiguration(big) ?? glyph, target: target, action: action)
+        b.isBordered = false
+        b.imagePosition = .imageOnly
+        b.contentTintColor = .secondaryLabelColor
+        // A 32 pt square to aim at; a toggle that is on fills it.
+        b.wantsLayer = true
+        b.layer?.cornerRadius = 8
+        b.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            b.widthAnchor.constraint(equalToConstant: 32),
+            b.heightAnchor.constraint(equalToConstant: 32),
+        ])
+        b.refusesFirstResponder = true
+        b.toolTip = label
+        b.setAccessibilityLabel(label)
+        b.setContentHuggingPriority(.required, for: .horizontal)
+        return b
+    }
+
+    /// The card's Formatting toggle: the bar shows or goes.
+    @objc private func toggleFormatting(_ sender: Any?) {
+        let on = formatToggle?.state == .on
+        formatToggle?.contentTintColor = on ? .controlAccentColor : .secondaryLabelColor
+        formatToggle?.layer?.backgroundColor = on ? NSColor.controlAccentColor.withAlphaComponent(0.14).cgColor : nil
+        formatCapsule.isHidden = !on
+        // Room under the last line, so the capsule covers no text.
+        (editor as? ComposeEditorView)?.setBottomPadding(on ? 56 : 0)
     }
 
     /// The inline layout: the header without From (or the comment's), the
@@ -354,7 +570,13 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
     }
 
     /// The prepared original under the editor (window layout; hidden
-    /// without one).
+    /// without one): a hairline, a row that says who wrote it (the
+    /// attribution; "Quoted Message" without one) with the checkbox that
+    /// decides whether the message includes it at its end, and, unfolded,
+    /// the original itself as tall as it is up to a share of the window.
+    /// The hairline is a handle: dragging it shares the height between the
+    /// editor and the original as the user likes (a double click gives the
+    /// choice back), for this window.
     private func makeQuoteSection() -> NSView {
         quoteSection.spacing = 0
         guard let quotedEditor else {
@@ -362,30 +584,116 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
             return quoteSection
         }
         let texts = ComposeAssistantPrompt.texts(kind: params.kind)
-        quoteDisclosure.title = texts.quoted
+        // One line: a forward's attribution is a block of header lines
+        // under a ruled title, and the heading is that title without its
+        // rule; the block stays in the original below.
+        var who = params.attribution.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let end = who.firstIndex(where: \.isNewline) {
+            who = String(who[..<end])
+        }
+        who = who.trimmingCharacters(in: .whitespaces)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+            .trimmingCharacters(in: .whitespaces)
+        if who.hasSuffix(":") {
+            who.removeLast()
+            who = who.trimmingCharacters(in: .whitespaces)
+        }
+        quoteDisclosure.title = who.isEmpty ? texts.quoted : who
         quoteDisclosure.bezelStyle = .inline
         quoteDisclosure.isBordered = false
-        quoteDisclosure.font = .systemFont(ofSize: 13, weight: .semibold)
+        quoteDisclosure.font = .systemFont(ofSize: 12)
+        quoteDisclosure.contentTintColor = .secondaryLabelColor
         quoteDisclosure.imagePosition = .imageLeading
+        quoteDisclosure.lineBreakMode = .byTruncatingTail
+        quoteDisclosure.alignment = .left
         quoteDisclosure.target = self
         quoteDisclosure.action = #selector(toggleQuote(_:))
+        quoteDisclosure.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         includeQuote.state = .on
         includeQuote.title = texts.include
+        includeQuote.controlSize = .small
+        includeQuote.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        includeQuote.contentTintColor = .secondaryLabelColor
         includeQuote.target = self
         includeQuote.action = #selector(changeQuoteIncluded(_:))
-        let heading = NSStackView(views: [quoteDisclosure, includeQuote, NSView()])
+        includeQuote.setContentHuggingPriority(.required, for: .horizontal)
+        includeQuote.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
+        let heading = NSStackView(views: [quoteDisclosure, spacer, includeQuote])
         heading.spacing = 12
-        let separator = NSBox()
-        separator.boxType = .separator
-        quoteSection.addArrangedSubview(separator)
-        quoteSection.addArrangedSubview(Self.inset(heading, top: 8, left: 12, bottom: 8, right: 12))
-        quoteSection.addArrangedSubview(quotedEditor)
-        let height = quotedEditor.heightAnchor.constraint(equalToConstant: 180)
-        height.priority = .defaultHigh
+        // The rows of the header are 16 pt in; so is this one.
+        let handle = QuoteResizeHandle(inset: 16)
+        handle.onBegin = { [weak self] in
+            guard let self else { return }
+            if !self.quoteExpanded {
+                self.quoteExpanded = true
+                self.renderQuoteDisclosure()
+            }
+            self.quoteDragStart = self.quoteHeight?.constant ?? Self.quoteMinimum
+        }
+        handle.onDrag = { [weak self] up in
+            guard let self else { return }
+            self.quoteUserHeight = self.quoteDragStart + up
+            self.applyQuoteHeight()
+        }
+        handle.onReset = { [weak self] in
+            self?.quoteUserHeight = nil
+            self?.applyQuoteHeight()
+        }
+        quoteSection.addArrangedSubview(handle)
+        quoteSection.addArrangedSubview(Self.inset(heading, top: 3, left: 16, bottom: 7, right: 16))
+        // The page's own margin is 12 pt.
+        quoteSection.addArrangedSubview(Self.inset(quotedEditor, top: 0, left: 4, bottom: 0, right: 4))
+        let height = quotedEditor.heightAnchor.constraint(equalToConstant: Self.quoteMinimum)
+        // Under the priority a window keeps its size with (500): a tall
+        // original takes its height from the editor, never from the
+        // window, which would otherwise grow with it off the screen.
+        height.priority = NSLayoutConstraint.Priority(490)
         height.isActive = true
+        quoteHeight = height
         quotedEditor.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        quotedEditor.onHeight = { [weak self] h in
+            self?.quoteContentHeight = h
+            self?.applyQuoteHeight()
+        }
         renderQuoteDisclosure()
         return quoteSection
+    }
+
+    private static let quoteMinimum: CGFloat = 48
+    /// The share of the pane's height the unfolded original may take.
+    private static let quoteShare: CGFloat = 0.4
+    private var quoteHeight: NSLayoutConstraint?
+    private var quoteContentHeight: CGFloat?
+    /// The height the user dragged the original to (nil: ours), and the
+    /// height the drag in progress began at.
+    private var quoteUserHeight: CGFloat?
+    private var quoteDragStart: CGFloat = 0
+    /// The editor's part of the window layout, and the least of it a
+    /// dragged original leaves.
+    private weak var editorSlot: NSView?
+    private static let editorLeast: CGFloat = 100
+
+    /// The original is as tall as its document, up to a share of the pane;
+    /// or as tall as the user dragged it, while the editor keeps its room.
+    private func applyQuoteHeight() {
+        guard let quoteHeight else { return }
+        let h: CGFloat
+        if let user = quoteUserHeight {
+            // The original and the editor share what they have between
+            // them now; the editor keeps its least.
+            let shown = quotedEditor?.frame.height ?? quoteHeight.constant
+            let shared = shown + (editorSlot?.frame.height ?? Self.editorLeast)
+            let most = max(Self.quoteMinimum, shared - Self.editorLeast)
+            h = min(max(user, Self.quoteMinimum), most)
+        } else {
+            let cap = max(Self.quoteMinimum, view.bounds.height * Self.quoteShare)
+            h = min(max(quoteContentHeight ?? Self.quoteMinimum, Self.quoteMinimum), cap)
+        }
+        if abs(quoteHeight.constant - h) >= 0.5 {
+            quoteHeight.constant = h
+        }
     }
 
     @objc private func toggleQuote(_ sender: Any?) {
@@ -394,12 +702,22 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
     }
 
     private func renderQuoteDisclosure() {
-        quotedEditor?.isHidden = !quoteExpanded
-        quoteDisclosure.image = NSImage(systemSymbolName: quoteExpanded ? "chevron.down" : "chevron.right", accessibilityDescription: nil)
+        quotedEditor?.superview?.isHidden = !quoteExpanded
+        let chevron = NSImage(systemSymbolName: quoteExpanded ? "chevron.down" : "chevron.right", accessibilityDescription: nil)
+        quoteDisclosure.image = chevron?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
         quoteDisclosure.setAccessibilityValue(quoteExpanded ? L10n.T("Expanded") : L10n.T("Collapsed"))
+        applyQuoteHeight()
+    }
+
+    /// An original the message leaves out is dimmed.
+    private func renderQuoteIncluded() {
+        let on = includeQuote.state == .on
+        quotedEditor?.alphaValue = on ? 1 : 0.4
+        quoteDisclosure.alphaValue = on ? 1 : 0.55
     }
 
     @objc private func changeQuoteIncluded(_ sender: Any?) {
+        renderQuoteIncluded()
         draft.markDirty()
     }
 
@@ -518,6 +836,7 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
     /// A new visible height moves the cap.
     override func viewDidLayout() {
         super.viewDidLayout()
+        applyQuoteHeight()
         applyEditorHeight()
     }
 
@@ -531,6 +850,7 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
         }
         editor.onChanged = { [weak self] in
             guard let self else { return }
+            self.noteOwnText()
             // The `changed` a flush produces reports what is being saved;
             // only other content is an edit (see `flushEditor`).
             if let flushed = self.lastFlushedHTML, flushed == self.editor.html() {
@@ -550,6 +870,7 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
             // `ComposeParams.ownHTML`) counts as an edit, so the autosave
             // and the question on close apply.
             self.draft.editorLoaded(ownText: self.options.layout == .window && !self.params.ownHTML.isEmpty)
+            self.noteOwnText()
         }
         editor.onCrashed = { [weak self] in
             guard let self, !self.draft.draft.closed else { return }
@@ -575,6 +896,12 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
                 self?.editorReported(h)
             }
         }
+    }
+
+    /// The assistant's row asks for a message or for a change of what is
+    /// written, by whether the editor holds text.
+    private func noteOwnText() {
+        composeAssistantBar.setHasText(!editor.text().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     /// compose.go `wireRows`.
@@ -832,7 +1159,7 @@ extension ComposePane: ComposeWindowHandle {
     func setAccounts(_ list: [Account], placeholder: Bool) {
         let selectedID = chosenAccountID ?? params.accountID
         accounts = list
-        let labels = list.map { a -> String in
+        let full = list.map { a -> String in
             var name = (a.config.displayName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if name.isEmpty {
                 name = a.config.name
@@ -842,13 +1169,25 @@ extension ComposePane: ComposeWindowHandle {
             // truncates to the width the row gives it (lineBreakMode).
             return formatAddress(Address(name: name, address: a.config.email))
         }
+        // Beside Send the window has room for the address alone; the whole
+        // identity is the item's tooltip.
+        let labels = options.layout == .window ? zip(list, full).map { $0.config.email.isEmpty ? $1 : $0.config.email } : full
         let found = list.firstIndex { $0.id == selectedID }
         // A reply or a forward goes out from the account the original is
         // in (compose.go `fromLocked`): its quoted pictures and forwarded
         // files were copied into that account.
         header.setAccounts(labels: labels, selected: found ?? 0, enabled: list.count > 1 && !(fromLocked && found != nil))
+        if options.layout == .window {
+            for (item, tip) in zip(header.fromPopup.itemArray, full) {
+                item.toolTip = tip
+            }
+            header.fromPopup.toolTip = L10n.T("From")
+        }
         if placeholder, !isComment {
             setStatus(L10n.T("Using placeholder account"))
+        } else if statusLabel.stringValue == L10n.T("Using placeholder account") {
+            // The accounts arrived: the note of the placeholder goes.
+            setStatus("")
         }
     }
 }
@@ -976,5 +1315,131 @@ extension ComposePane: NSUserInterfaceValidations {
 extension ComposePane: NSToolbarItemValidation {
     func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
         item.action == Action.sendMessage ? !draft.draft.sending : true
+    }
+}
+
+/// The capsule the window's formatting bar floats in: the card's fill and
+/// hairline, fully rounded, with a soft shadow. As wide as what it holds.
+@MainActor
+final class ComposeCapsuleView: NSView {
+    init() {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        wantsLayer = true
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.12)
+        shadow.shadowBlurRadius = 8
+        shadow.shadowOffset = NSSize(width: 0, height: -2)
+        self.shadow = shadow
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.backgroundColor = Tint.cardFill.cgColor
+        layer?.borderColor = Tint.cardBorder.cgColor
+        layer?.borderWidth = 1
+        layer?.cornerRadius = bounds.height / 2
+    }
+
+    override func layout() {
+        super.layout()
+        needsDisplay = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+}
+
+/// The formatting bar's capsule on the system's glass (macOS 26 and
+/// later), fully rounded.
+@available(macOS 26.0, *)
+@MainActor
+final class ComposeGlassCapsuleView: NSGlassEffectView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layout() {
+        super.layout()
+        let r = bounds.height / 2
+        if cornerRadius != r {
+            cornerRadius = r
+        }
+    }
+}
+
+/// A view that takes no clicks itself: they reach what lies under it,
+/// except where one of its subviews is.
+@MainActor
+final class PassthroughView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
+    }
+}
+
+/// The hairline over the quoted original of a compose window, as a handle:
+/// a strip a little taller than the line, with the cursor of a divider,
+/// that reports how far up it was dragged; a double click resets.
+@MainActor
+final class QuoteResizeHandle: NSView {
+    /// A drag begins.
+    var onBegin: (@MainActor () -> Void)?
+    /// The pointer is `up` points above where the drag began.
+    var onDrag: (@MainActor (CGFloat) -> Void)?
+    /// A double click.
+    var onReset: (@MainActor () -> Void)?
+    private var start: CGFloat = 0
+
+    init(inset: CGFloat) {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        let line = NSBox()
+        line.boxType = .separator
+        line.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(line)
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 9),
+            line.centerYAnchor.constraint(equalTo: centerYAnchor),
+            line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+            trailingAnchor.constraint(equalTo: line.trailingAnchor, constant: inset),
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.splitter)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .resizeUpDown)
+    }
+
+    // The line inside takes no clicks of its own.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 {
+            onReset?()
+            return
+        }
+        start = event.locationInWindow.y
+        onBegin?()
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        onDrag?(event.locationInWindow.y - start)
     }
 }

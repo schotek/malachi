@@ -106,7 +106,6 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
     // (RefetchMembers).
     private readonly HashSet<ThreadId> refetchAfter = [];
     private CancellationTokenSource? markReadTimer;
-    private MessageId? markReadId;
     private SettingsChangeToken? settingsToken;
     private bool closed;
 
@@ -277,11 +276,12 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
     public event EventHandler<ActionFlags>? ActionFlagsChanged;
 
     /// <summary>
-    /// The mark-as-read timer fired for the selected message (actions.go
-    /// <c>scheduleMarkRead</c> → <c>markRead</c>; Swift <c>onMarkRead</c>);
+    /// The mark-as-read timer fired for the selected message, or the unread
+    /// members of the selected conversation (actions.go
+    /// <c>scheduleMarkRead</c> → <c>setSeenIDs</c>; Swift <c>onMarkRead</c>);
     /// the actions set the flag.
     /// </summary>
-    public event EventHandler<MessageId>? MarkRead;
+    public event EventHandler<IReadOnlyList<MessageId>>? MarkRead;
 
     /// <summary>
     /// The list's share of outbox.go <c>refreshOutboxViews</c> ran (the
@@ -344,6 +344,13 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
     /// is plain.
     /// </summary>
     public FolderRole FolderRole => FolderRoleOf(Model.ListFolder);
+
+    /// <summary>
+    /// The listing (not a search) is shown in date sections with Flagged
+    /// first: an account's inbox and All Inboxes, whose folder has the
+    /// inbox role (MailboxController+List.swift <c>usesDateSections</c>).
+    /// </summary>
+    public bool UsesDateSections => !SearchActive && FolderRole == Api.FolderRole.Inbox;
 
     /// <summary>The listed folder is the account's outbox: never grouped, never marked read.</summary>
     public bool InOutbox => FolderRole == Api.FolderRole.Outbox;
@@ -559,30 +566,41 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
 
     // message.list of the listed folder, or of the All Inboxes item
     // (Unified.MessageParams: the role instead of the ids).
-    private MessageListParams MessageParamsOf(FolderKey k, string? cursor) =>
-        k.IsUnified
+    private MessageListParams MessageParamsOf(FolderKey k, string? cursor)
+    {
+        var p = k.IsUnified
             ? Unified.MessageParams(Model.ListFilter, cursor)
             : new MessageListParams
             {
                 AccountId = k.Account,
                 FolderId = k.Folder,
                 Page = new Page { Cursor = cursor, Limit = API.Limits.DefaultPageLimit },
-                Sort = SortOrder.DateDesc,
                 Filter = Model.ListFilter,
             };
+        return p with { Sort = ListSort(k) };
+    }
 
     // thread.list likewise (Unified.ThreadParams).
-    private ThreadListParams ThreadParamsOf(FolderKey k, string? cursor) =>
-        k.IsUnified
+    private ThreadListParams ThreadParamsOf(FolderKey k, string? cursor)
+    {
+        var p = k.IsUnified
             ? Unified.ThreadParams(Model.ListFilter, cursor)
             : new ThreadListParams
             {
                 AccountId = k.Account,
                 FolderId = k.Folder,
                 Page = new Page { Cursor = cursor, Limit = API.Limits.DefaultPageLimit },
-                Sort = SortOrder.DateDesc,
                 Filter = Model.ListFilter,
             };
+        return p with { Sort = ListSort(k) };
+    }
+
+    // The order folder k is listed in (MailboxController+List.swift
+    // listSort): the lists with date sections ask for the flagged rows
+    // first, so the Flagged section is whole on the first page instead of
+    // filling up as older pages arrive; every other folder newest first.
+    private SortOrder ListSort(FolderKey k) =>
+        FolderRoleOf(k) == Api.FolderRole.Inbox ? SortOrder.FlaggedFirst : SortOrder.DateDesc;
 
     /// <summary>The Try Again button of the error page.</summary>
     public void Retry() => LoadMessages();
@@ -1325,7 +1343,7 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
     /// <summary>
     /// window.go <c>onMessageRowSelected</c> for the current
     /// <see cref="SelectedKeys"/>. A conversation row shows the whole
-    /// conversation and marks only the member <c>Conversation.Build</c> picks
+    /// conversation and marks the members <c>Conversation.Build</c> picks
     /// (<see cref="MarkConversationRead"/>). Several rows show their count
     /// and mark nothing read (selection.go <c>showSelectionPage</c>).
     /// </summary>
@@ -1343,7 +1361,7 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
             SelectedMessageChanged?.Invoke(this, null);
             SeveralSelected?.Invoke(this, rows.Count);
             RefreshActionFlags();
-            ScheduleMarkRead(null);
+            ScheduleMarkRead([]);
             return;
         }
         var row = rows.Count == 1 ? rows[0] : null;
@@ -1361,19 +1379,18 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
         }
         else if (row is not null && !Model.InOutbox(row.Message))
         {
-            ScheduleMarkRead(row.Message.Id);
+            ScheduleMarkRead([row.Message.Id]);
         }
         else
         {
-            ScheduleMarkRead(null); // the daemon refuses flags on outbox messages
+            ScheduleMarkRead([]); // the daemon refuses flags on outbox messages
         }
     }
 
     /// <summary>
-    /// Arms the mark-as-read timer for the member opening conversation
+    /// Arms the mark-as-read timer for the members opening conversation
     /// <paramref name="tid"/> marks read (<see cref="ConversationModel.MarkRead"/>:
-    /// the newest message that is not an event, when it is unread; older
-    /// unread members stay unread), once the folder members are known;
+    /// every unread one but events), once the folder members are known;
     /// nothing when the selection has moved on by then, or when thread.get
     /// fails. The conversation view's controller calls it again when the
     /// members arrive after such a failure
@@ -1383,7 +1400,7 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
     {
         Scope.VerifyAccess();
         // The previous selection's timer goes now, whatever the wait.
-        ScheduleMarkRead(null);
+        ScheduleMarkRead([]);
         EnsureMembers(tid, () =>
         {
             if (SelectedRow is not { ShowsConversation: true, Summary: { } thread } row || row.Key != new ListKey(Thread: tid)
@@ -1558,24 +1575,24 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
     public static bool FlagTarget(ListRow row) => MailModel.FlagTarget(row);
 
     /// <summary>
-    /// Arms the mark-as-read timer for the newly selected message,
-    /// cancelling any pending one; null only cancels (actions.go
-    /// <c>scheduleMarkRead</c>). A message that is read already, or unknown
-    /// to the list, arms nothing. The timer runs on the
-    /// <see cref="TimeProvider"/>.
+    /// Arms the mark-as-read timer for what was newly selected, a message or
+    /// the unread members of a conversation, cancelling any pending one; none
+    /// only cancels (actions.go <c>scheduleMarkRead</c>). A message that is
+    /// read already, or unknown to the list, is left out. The timer runs on
+    /// the <see cref="TimeProvider"/>.
     /// </summary>
-    private void ScheduleMarkRead(MessageId? id)
+    private void ScheduleMarkRead(IReadOnlyList<MessageId> ids)
     {
         CancelMarkRead();
-        markReadId = id;
-        if (id is not { } mid || Model.Message(mid) is not { } found || FolderTree.HasFlag(found.Summary.Flags, Flag.Seen))
+        List<MessageId> unread = [.. ids.Where(id => Model.Message(id) is { } found && !FolderTree.HasFlag(found.Summary.Flags, Flag.Seen))];
+        if (unread.Count == 0)
         {
             return;
         }
         var delay = Settings.MarkReadDelay;
         if (delay <= 0)
         {
-            MarkRead?.Invoke(this, mid);
+            MarkRead?.Invoke(this, unread);
             return;
         }
         var wait = MarkReadTick * delay;
@@ -1600,10 +1617,7 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
                 return;
             }
             CancelMarkRead();
-            if (markReadId == mid)
-            {
-                MarkRead?.Invoke(this, mid);
-            }
+            MarkRead?.Invoke(this, unread);
         });
     }
 

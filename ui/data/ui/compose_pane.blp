@@ -10,10 +10,17 @@ using Adw 1;
 // comment_header replaces header_rows, and the toolbar keeps the controls
 // of a comment's formats (their ids are comment.go toolbarFormats).
 //
-// draft_status is a standalone object (like rewrite_popover in compose.blp):
-// Go places it itself, either as the last child of pane_root (window
-// layout, inset like the old bottom bar) or inside the inline footer row
-// it builds (inline layout), never both.
+// What stands here is the inline layout's look. The window layout
+// (quoted.go buildWindowParts, with compose_extras.blp) takes the card off
+// header_rows (plain ruled rows), floats format_toolbar as a pill over
+// the end of editor_overlay while its toggle is on, and moves
+// attachments_box into the action card under the editor.
+//
+// draft_status and from_row are standalone objects (like rewrite_popover
+// in compose.blp): Go places them itself. draft_status goes into the
+// window's header bar (window layout) or inside the inline footer row
+// (inline layout), never both; from_row goes into the action card of the
+// window layout (the inline layout's reply is from-locked and shows none).
 Box pane_root {
   orientation: vertical;
 
@@ -32,35 +39,6 @@ Box pane_root {
       "card",
       "compose-headers",
     ]
-
-    // Inline layout (board's suggested reply): the reply is from-locked,
-    // so Go hides this row and the separator under it entirely.
-    Box from_box {
-      spacing: 12;
-
-      Label from_label {
-        label: _("From");
-        xalign: 0;
-
-        styles [
-          "dim-label",
-        ]
-      }
-
-      DropDown from_row {
-        hexpand: true;
-
-        accessibility {
-          labelled-by: from_label;
-        }
-
-        styles [
-          "flat",
-        ]
-      }
-    }
-
-    Separator from_separator {}
 
     Box {
       spacing: 12;
@@ -412,18 +390,21 @@ Box pane_root {
     ]
   }
 
-  // Shows the view background until the editor has painted. Window
-  // layout: vexpand fills the window; inline layout: Go turns vexpand off
-  // and sets a height request (the sized editor, board/editor_height.go).
-  Box editor_slot {
-    orientation: vertical;
-    vexpand: true;
+  // The overlay is for the window layout's formatting pill (Go adds
+  // format_toolbar to it); it expands as its child does. editor_slot shows
+  // the view background until the editor has painted. Window layout:
+  // vexpand fills the window; inline layout: Go turns vexpand off and sets
+  // a height request (the sized editor, board/editor_height.go).
+  Overlay editor_overlay {
+    child: Box editor_slot {
+      orientation: vertical;
+      vexpand: true;
 
-    styles [
-      "view",
-    ]
+      styles [
+        "view",
+      ]
+    };
   }
-
 }
 
 // The header field labels share one width so the entries line up.
@@ -431,7 +412,6 @@ SizeGroup pane_header_labels {
   mode: horizontal;
 
   widgets [
-    from_label,
     to_label,
     cc_label,
     bcc_label,
@@ -485,9 +465,17 @@ menu align_menu {
   }
 }
 
-// The status line: window layout appends it as pane_root's last child
-// (inset like the old compose.blp bottom bar); inline layout moves it
-// into the footer row Go builds (attach · status · discard · send).
+// The From identities (window layout only): Go appends it to the action
+// card's from_slot (compose_extras.blp) beside Send.
+DropDown from_row {
+  styles [
+    "flat",
+  ]
+}
+
+// The status line: the window puts it into its header bar (compose.go);
+// the inline layout moves it into the footer row Go builds
+// (attach · status · discard · send).
 Label draft_status {
   xalign: 0;
   hexpand: true;

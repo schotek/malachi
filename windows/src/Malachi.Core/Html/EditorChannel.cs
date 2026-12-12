@@ -267,6 +267,26 @@ public sealed class EditorChannel
     public string? FocusStartScript() => IsReady ? EditorBridge.FocusStartScript : null;
 
     /// <summary>
+    /// macOS <c>setBottomPadding</c>: the script that gives the document
+    /// room under its last line (<see cref="EditorBridge.BottomPaddingScript"/>);
+    /// null until the bridge runs. The view applies it again on every
+    /// <see cref="Ready"/>: a new document starts without it.
+    /// </summary>
+    public string? BottomPaddingScript(double pixels) => IsReady ? EditorBridge.BottomPaddingScript(pixels) : null;
+
+    /// <summary>
+    /// macOS <c>trimQuoteDisplay</c>: the script that trims the display of a
+    /// quoted original (<see cref="EditorBridge.TrimQuoteScript"/>); null
+    /// until the bridge runs. It changes what the view shows, never
+    /// <see cref="Html"/> or <see cref="Text"/> as they stand.
+    /// </summary>
+    public string? TrimQuoteScript(string attribution)
+    {
+        ArgumentNullException.ThrowIfNull(attribution);
+        return IsReady ? EditorBridge.TrimQuoteScript(attribution) : null;
+    }
+
+    /// <summary>
     /// editor.RewriteTarget (macOS <c>rewriteTarget</c>): notes the passage
     /// the assistant's rewrite works on, the selection or the user's own
     /// text, everything above the line <paramref name="attribution"/> (the

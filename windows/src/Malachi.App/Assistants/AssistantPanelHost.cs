@@ -30,6 +30,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Malachi.App.Calendars;
 using Malachi.App.Preferences;
 using Malachi.App.Reader;
 using Malachi.App.Shell;
@@ -106,6 +107,8 @@ internal sealed class AssistantPanelHost : IDisposable
             if (change is Cal.SourceChange.SnapshotChanged)
             {
                 view.UpdateQuickActions();
+                // The event proposal cards' calendar choice.
+                view.RefreshEventProposals();
             }
         });
         // Where the mail goes, and what mends an ai account (its dialog).
@@ -116,6 +119,19 @@ internal sealed class AssistantPanelHost : IDisposable
             state.Profile,
             text => ProfileDialogs.EditProposalAsync(state.Alerts, window, text, state.Profile.Limits.Proposal),
             () => PreferencesWindow.Show(state)?.ShowAi());
+        // Events the assistant proposed: the cards over the application's
+        // store, the writable calendars of the window's source, Edit… as a
+        // filled New Event window, Show in Calendar as the answer's.
+        view.AttachEventProposals(
+            state.EventProposals,
+            () =>
+            {
+                var s = calendar.Snapshot;
+                return [.. s.WritableCalendars.Select(c =>
+                    new ProposalCalendar(c.Id, Cal.Text.Dot(s.AccountName(c.AccountId), CalendarDisplay.Line(c.Name))))];
+            },
+            (ev, cal, saved) => state.EventEditors.OpenProposed(ev, cal, saved),
+            r => Controller.OpenInCalendar?.Invoke(r));
         view.Attach(
             Controller,
             href => _ = reader.Links.OpenAsync(new ActivatedLink(href, href), [], window),
@@ -133,6 +149,7 @@ internal sealed class AssistantPanelHost : IDisposable
         mailbox.EntriesChanged -= OnEntriesChanged;
         calendarToken.Cancel();
         view.DetachProfile();
+        view.DetachEventProposals();
         Controller.Close();
     }
 
