@@ -3,7 +3,9 @@
 
 // Port of macos/Sources/MalachiMail/Board/BoardDetailViewController.swift
 // (render, rebuildKey, rebuild, headerLine, whyBox, titleBlock,
-// deadlineLine with Add to Calendar… and In Calendar, summaryBox, tasksBlock, the bar's actions, the focus kept
+// deadlineLine with Add to Calendar… and In Calendar, summaryBox, tasksBlock
+// with each to-do's Add to Tasks… or In Tasks (GTK board_tasks.go todoRow,
+// dueActionsRow, taskMarkWidget), the bar's actions, the focus kept
 // across a rebuild); GTK: window/board_detail.go (renderDetail,
 // renderDetailHeader, renderDetailTop, renderDetailDue,
 // renderDetailSummary, renderDetailCommitments) and boardDetailMenu
@@ -56,6 +58,9 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
     private bool grouped;
     private bool canDeleteShown = true;
     private HashSet<string>? groupItems;
+
+    // What the to-dos and the deadline's task marks were last drawn from.
+    private string taskMarksKey = "";
 
     /// <summary>An empty detail; <see cref="Attach"/> connects it.</summary>
     public BoardDetailView()
@@ -312,6 +317,7 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
                 Scroll.ChangeView(null, 0, null, disableAnimation: true);
             }
         }
+        UpdateTaskMarks(d);
         UpdateBar(d);
         replyPart?.Apply(d);
         conversationPart?.Apply(d);
@@ -579,7 +585,7 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
         SummaryBox.Visibility = Vis(d.Summary.Length > 0);
         SummaryText.Text = d.Summary;
         TasksBlock.Visibility = Vis(d.Tasks.Count > 0);
-        TasksList.ItemsSource = d.Tasks.ToList();
+        taskMarksKey = "";
 
         CommitmentsBlock.Visibility = Vis(commitments.Count > 0);
         CommitmentsList.Children.Clear();
@@ -668,6 +674,118 @@ public sealed partial class BoardDetailView : UserControl, IBoardConversationHos
         if (shown is { } d)
         {
             actions?.AddToCalendar(d.Id);
+        }
+    }
+
+    // The to-dos with Add to Tasks… or their task's mark, and To Tasks… or
+    // the mark at the deadline; drawn again only when what they show
+    // changed (a link made after Save changes the case, not the detail).
+    private void UpdateTaskMarks(Board.Detail? d)
+    {
+        if (d is null || actions is not { } a)
+        {
+            return;
+        }
+        var marks = a.TaskMarks(d.Id, d.Tasks.Count);
+        var due = d.Due.Length > 0 ? a.DueTaskMark(d.Id) : default;
+        var dueOffered = due.Offered && a.CanAddDueTask(d.Id);
+        var key = string.Join("\u001e", d.Tasks.Select((t, i) => t + "\u001f" + marks[i].Item + "\u001f" + marks[i].Mark))
+            + "\u001d" + due + dueOffered + (a.OnAddTaskFromItem is null);
+        if (key == taskMarksKey)
+        {
+            return;
+        }
+        taskMarksKey = key;
+        DueTaskLink.Content = TaskLinkContent(Malachi.Core.Tasks.Tsk.DeadlineToTasks);
+        DueTaskLink.Visibility = Vis(dueOffered && due.Task is null);
+        DueTaskMark.Content = MarkContent(due);
+        DueTaskMark.Visibility = Vis(due.Task is not null);
+        ToolTipService.SetToolTip(DueTaskMark, Malachi.Core.Tasks.Tsk.ViewTitle);
+        FillTodos(d, marks);
+    }
+
+    // tasksBlock: each to-do as a ring and its text, then Add to Tasks… or the mark.
+    private void FillTodos(Board.Detail d, IReadOnlyList<(int Item, Malachi.Core.Tasks.Tsk.CaseMark Mark)> marks)
+    {
+        TasksList.Children.Clear();
+        for (var i = 0; i < d.Tasks.Count; i++)
+        {
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 6), ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new Ellipse { Style = (Style)Application.Current.Resources["TaskTodoRingStyle"] });
+            var text = new TextBlock
+            {
+                Text = d.Tasks[i],
+                IsTextSelectionEnabled = true,
+                Style = (Style)Application.Current.Resources["BodyTextBlockStyle"],
+                TextWrapping = TextWrapping.Wrap,
+            };
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            var (item, mark) = marks[i];
+            HyperlinkButton? control = null;
+            if (mark.Task is not null)
+            {
+                control = new HyperlinkButton { Content = MarkContent(mark), Padding = new Thickness(2, 0, 2, 0) };
+                ToolTipService.SetToolTip(control, Malachi.Core.Tasks.Tsk.ViewTitle);
+                AutomationProperties.SetAutomationId(control, "BoardTodoInTasks:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                control.Click += (_, _) => actions?.ShowTask(mark);
+            }
+            else if (mark.Offered && actions?.OnAddTaskFromItem is not null)
+            {
+                control = new HyperlinkButton { Content = TaskLinkContent(Malachi.Core.Tasks.Tsk.AddToTasks), Padding = new Thickness(2, 0, 2, 0) };
+                AutomationProperties.SetAutomationId(control, "BoardTodoAddToTasks:" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                var id = d.Id;
+                control.Click += (_, _) => actions?.AddTaskFromItem(id, item);
+            }
+            if (control is not null)
+            {
+                control.VerticalAlignment = VerticalAlignment.Top;
+                Grid.SetColumn(control, 2);
+                row.Children.Add(control);
+            }
+            TasksList.Children.Add(row);
+        }
+    }
+
+    // Add to Tasks… / To Tasks…: the check box glyph and the label.
+    private static StackPanel TaskLinkContent(string label)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        panel.Children.Add(new FontIcon
+        {
+            Glyph = Malachi.App.Resources.Icons.Glyph("checkbox-checked-symbolic"),
+            FontSize = 12,
+        });
+        panel.Children.Add(new TextBlock { Text = label });
+        AutomationProperties.SetName(panel, label);
+        return panel;
+    }
+
+    // In Tasks (or In Tasks, done) with a check mark, in the success colour.
+    private static TextBlock MarkContent(Malachi.Core.Tasks.Tsk.CaseMark mark) => new()
+    {
+        Text = "✓ " + Malachi.Core.Tasks.Tsk.MarkText(mark),
+        Style = (Style)Application.Current.Resources["TaskMarkTextStyle"],
+    };
+
+    // To Tasks… at the deadline.
+    private void OnDueTaskClick(object sender, RoutedEventArgs e)
+    {
+        if (shown is { } d)
+        {
+            actions?.AddTaskFromDue(d.Id);
+        }
+    }
+
+    // The deadline's In Tasks: the task in the Tasks view.
+    private void OnDueTaskMarkClick(object sender, RoutedEventArgs e)
+    {
+        if (shown is { } d && actions is { } a)
+        {
+            a.ShowTask(a.DueTaskMark(d.Id));
         }
     }
 

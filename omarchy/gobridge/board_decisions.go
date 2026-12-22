@@ -13,6 +13,7 @@ import (
 	"github.com/schotek/malachi/backend/pkg/api"
 	"github.com/schotek/malachi/ui/internal/board"
 	"github.com/schotek/malachi/ui/internal/calendar"
+	"github.com/schotek/malachi/ui/internal/tasks"
 )
 
 // What the user decides about a case (part 2 of the Board): the GTK
@@ -373,6 +374,10 @@ func (b *BoardBridge) caseMenu(d board.Detail, g BoardGates) BoardMenu {
 	case d.DueEvent != "":
 		m.Items = append(m.Items, BoardMenuItem{ID: "showDeadlineEvent", Label: calendar.ShowInCalendar(tr),
 			Enabled: true, Section: true})
+	}
+	// Add Deadline to Tasks… beside the calendar's (board_tasks.go).
+	if b.canAddDueTask(d.ID) {
+		m.Items = append(m.Items, BoardMenuItem{ID: "addTaskFromDue", Label: tasks.DeadlineToTasksMenu(tr), Enabled: true})
 	}
 	return m
 }

@@ -49,14 +49,85 @@ extension ComposePane {
                 self.toast(L10n.T("Only local images can be inserted"))
                 return
             }
-            let path = url.path
-            self.importFile(path: path, name: url.lastPathComponent, inline: true) { [weak self] att in
-                guard let self, let cid = att.contentId else { return }
-                self.editor.registerCID(cid, path: path, contentType: att.contentType)
-                self.editor.exec("insertImage", "cid:" + cid)
-                self.focusEditor()
-            }
+            self.insertPicture(path: url.path, name: url.lastPathComponent, ownFile: false)
         }
+    }
+
+    /// Imports the picture at `path` inline and inserts it at the caret as
+    /// `cid:<contentId>`: Insert Image with a chosen file, and a pasted
+    /// picture. The editor reads a user's file from where it is; a file the
+    /// window wrote itself (`ownFile`, the private directory for opening,
+    /// which is swept) is served from the daemon's copy instead.
+    func insertPicture(path: String, name: String, ownFile: Bool) {
+        importFile(path: path, name: name, inline: true) { [weak self] att in
+            guard let self, let cid = att.contentId else { return }
+            if ownFile {
+                self.registerInline(att)
+            } else {
+                self.editor.registerCID(cid, path: path, contentType: att.contentType)
+            }
+            self.editor.exec("insertImage", "cid:" + cid)
+            self.focusEditor()
+        }
+    }
+
+    /// A picture was pasted into the editor (the bridge's "pasteImage";
+    /// the page held WebKit's paste back, which would put it in under an
+    /// address the daemon drops from the draft). Picture files on the
+    /// pasteboard (copied in Finder) go in as Insert Image takes a chosen
+    /// file; otherwise the picture's own bytes in a type the editor shows
+    /// (`PastedPicture.originalTypes`), or whatever image there is encoded
+    /// as PNG, are written into a private file
+    /// (`picture-yyyy-MM-dd_HH-mm-ss.png`) and inserted from it. Not in
+    /// comment mode, as Insert Image.
+    func pasteImage() {
+        guard !isComment, !draft.draft.closed else { return }
+        let pasteboard = NSPasteboard.general
+        let files = (pasteboard.readObjects(forClasses: [NSURL.self], options: [
+            .urlReadingFileURLsOnly: true,
+            .urlReadingContentsConformToTypes: [UTType.png, .jpeg, .gif, .webP].map(\.identifier),
+        ]) as? [URL]) ?? []
+        if !files.isEmpty {
+            for url in files where url.isFileURL {
+                insertPicture(path: url.path, name: url.lastPathComponent, ownFile: false)
+            }
+            return
+        }
+        guard let picture = Self.pastedPictureData(pasteboard) else { return }
+        let name = PastedPicture.fileName(at: Date(), fileExtension: picture.fileExtension)
+        let data = picture.data
+        let dir = OpenDir.default
+        Task { [weak self] in
+            let written: URL
+            do {
+                written = try await Task.detached(priority: .userInitiated) {
+                    try dir.write(name: name, data: data)
+                }.value
+            } catch {
+                self?.toast(rpcErrorText(L10n.T("Attaching %s", name), error))
+                return
+            }
+            guard let self, !self.draft.draft.closed else { return }
+            self.insertPicture(path: written.path, name: name, ownFile: true)
+        }
+    }
+
+    /// The picture on `pasteboard` as file bytes and the extension they
+    /// are saved under: the original bytes in the first of
+    /// `PastedPicture.originalTypes` it holds, else its image (TIFF, PDF,
+    /// …) encoded as PNG; nil when it holds no picture.
+    private static func pastedPictureData(_ pasteboard: NSPasteboard) -> (data: Data, fileExtension: String)? {
+        let types = (pasteboard.types ?? []).map(\.rawValue)
+        if let original = PastedPicture.originalType(in: types),
+           let data = pasteboard.data(forType: NSPasteboard.PasteboardType(original.type)), !data.isEmpty {
+            return (data, original.fileExtension)
+        }
+        guard NSImage.canInit(with: pasteboard), let image = NSImage(pasteboard: pasteboard),
+              let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
+              let png = bitmap.representation(using: .png, properties: [:]), !png.isEmpty else {
+            return nil
+        }
+        return (png, "png")
     }
 
     /// importFile hands the path to the backend and adds the attachment on

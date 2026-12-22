@@ -200,6 +200,7 @@ ApplicationWindow {
     Shortcut { sequence: "Shift+R"; enabled: mw.keys; onActivated: mw.host.run("msgReplyAll") }
     Shortcut { sequence: "F"; enabled: mw.keys; onActivated: mw.host.run("msgForward") }
     Shortcut { sequence: "A"; enabled: mw.keys; onActivated: mw.host.run("msgArchive") }
+    Shortcut { sequence: "D"; enabled: mw.keys; onActivated: mw.host.run("msgTrash") }
     Shortcut { sequence: "#"; enabled: mw.keys; onActivated: mw.host.run("msgTrash") }
     Shortcut { sequence: "Delete"; enabled: mw.keys; onActivated: mw.host.run("msgTrash") }
     Shortcut { sequence: "S"; enabled: mw.keys; onActivated: mw.host.run("msgStar") }
@@ -215,7 +216,7 @@ ApplicationWindow {
     Shortcut { sequence: "Up"; enabled: picker.open; onActivated: picker.move(-1) }
     Shortcut { sequence: "P"; enabled: mw.keys && mw.messageReader.remoteBarVisible; onActivated: mw.messageReader.loadImages() }
     Shortcut { sequence: "Shift+P"; enabled: mw.keys && mw.messageReader.remoteBarVisible; onActivated: mw.messageReader.trustSender() }
-    Shortcut { sequence: "D"; enabled: mw.keys && mw.messageReader.picturesBarVisible; onActivated: mw.messageReader.downloadPictures() }
+    Shortcut { sequence: "Shift+D"; enabled: mw.keys && mw.messageReader.picturesBarVisible; onActivated: mw.messageReader.downloadPictures() }
     Shortcut { sequence: "."; enabled: mw.keys && mw.messageReader.quotedButtonVisible; onActivated: mw.messageReader.toggleQuoted() }
     Shortcut { sequence: "N"; enabled: mw.keys; onActivated: bulkmail.unsubscribe(mw.messageReader.bulk, mw.owner) }
     Shortcut { sequence: "Space"; enabled: mw.keys; onActivated: message.scrollPage(1) }

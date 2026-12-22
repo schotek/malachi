@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Port of macos/Sources/MalachiCore/ContextMenu/ContextMenu.swift; GTK:
-// ui/internal/contextmenu/contextmenu.go (ItemID, Item, MessageState and
+// ui/internal/contextmenu/contextmenu.go and tasks.go (CreateTask, OfferTask,
+// Windows ahead of Swift) (ItemID, Item, MessageState and
 // its SetCrm, MessageItems, FolderState, FolderItems, AccountItems, FavouritesItems, groups, Entry,
 // Target, MoveTargets).
 //
@@ -111,6 +112,12 @@ public static partial class ContextMenu
         /// </summary>
         CreateRule,
 
+        /// <summary>
+        /// Create Task…: opens New Task prefilled from the message
+        /// (Tsk.FromMessage); one message, not a Jira event ("createTask").
+        /// </summary>
+        CreateTask,
+
         // The sidebar's menus.
 
         /// <summary>Synchronises the folder clicked, or the whole account from its heading.</summary>
@@ -164,6 +171,7 @@ public static partial class ContextMenu
         ItemId.CrmEditLinks => "crmEditLinks",
         ItemId.CrmRemove => "crmRemove",
         ItemId.CreateRule => "createRule",
+        ItemId.CreateTask => "createTask",
         ItemId.CheckMail => "checkMail",
         ItemId.MarkAllRead => "markAllRead",
         ItemId.EmptyFolder => "empty",
@@ -278,6 +286,13 @@ public static partial class ContextMenu
         /// </summary>
         public bool OfferRule { get; init; }
 
+        /// <summary>
+        /// Create Task… applies (a message, not an issue's event:
+        /// Tsk.OffersFromMessage); it is offered for one row outside the
+        /// outbox and the drafts only.
+        /// </summary>
+        public bool OfferTask { get; init; }
+
         /// <summary>The client prints (ui/internal/printing).</summary>
         public bool OfferPrint { get; init; }
 
@@ -336,7 +351,7 @@ public static partial class ContextMenu
 
     /// <summary>
     /// contextmenu.MessageItems: the message menu in its groups: opening and printing;
-    /// answering; eWay-CRM; read, star and status; where the message goes;
+    /// answering; eWay-CRM; read, star and status; Create Task…; where the message goes;
     /// Create Rule from Message…; the Assistant. Empty groups are left out. For several rows Open opens
     /// each (<see cref="Labels.Count"/>), Forward forwards them in one
     /// message, Save to eWay-CRM saves them together, and Reply, Reply All,
@@ -391,6 +406,11 @@ public static partial class ContextMenu
         {
             mark.Add(new Item(ItemId.ChangeStatus, true));
         }
+        var task = new List<Item>();
+        if (s.OfferTask && !several && !s.Outbox && !s.Draft)
+        {
+            task.Add(new Item(ItemId.CreateTask, true));
+        }
         var move = new List<Item>();
         if (s.OfferArchive)
         {
@@ -423,7 +443,7 @@ public static partial class ContextMenu
         {
             opening.Add(new Item(ItemId.Print, s.Print));
         }
-        return Groups(opening, answer, crm, mark, move, rule, assistant);
+        return Groups(opening, answer, crm, mark, task, move, rule, assistant);
     }
 
     /// <summary>contextmenu.FolderState: what the sidebar knows of the folder clicked.</summary>

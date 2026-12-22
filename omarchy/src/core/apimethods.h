@@ -150,12 +150,51 @@ inline constexpr char RulesDelete[] = "rules.delete";
 inline constexpr char RulesReorder[] = "rules.reorder";
 inline constexpr char RulesTest[] = "rules.test";
 inline constexpr char RulesApply[] = "rules.apply";
+inline constexpr char StorageDetect[] = "storage.detect";
+inline constexpr char StorageLoginStart[] = "storage.loginStart";
+inline constexpr char StorageLoginWait[] = "storage.loginWait";
+inline constexpr char StorageLoginCancel[] = "storage.loginCancel";
+inline constexpr char StorageBrowse[] = "storage.browse";
+inline constexpr char StorageCreateFolder[] = "storage.createFolder";
+inline constexpr char StorageTest[] = "storage.test";
+inline constexpr char SyncGroupStatus[] = "syncGroup.status";
+inline constexpr char SyncGroupProbe[] = "syncGroup.probe";
+inline constexpr char SyncGroupCreate[] = "syncGroup.create";
+inline constexpr char SyncGroupJoin[] = "syncGroup.join";
+inline constexpr char SyncGroupUnlock[] = "syncGroup.unlock";
+inline constexpr char SyncGroupLock[] = "syncGroup.lock";
+inline constexpr char SyncGroupLeave[] = "syncGroup.leave";
+inline constexpr char SyncGroupChangePassword[] = "syncGroup.changePassword";
+inline constexpr char SyncGroupNow[] = "syncGroup.now";
+inline constexpr char SyncGroupConflicts[] = "syncGroup.conflicts";
+inline constexpr char SyncGroupResolve[] = "syncGroup.resolve";
+inline constexpr char SyncGroupRemoveDevice[] = "syncGroup.removeDevice";
+inline constexpr char SyncGroupSetScopes[] = "syncGroup.setScopes";
+inline constexpr char SyncGroupSettingsGet[] = "syncGroup.settingsGet";
+inline constexpr char SyncGroupSettingsPut[] = "syncGroup.settingsPut";
 inline constexpr char MessageSignature[] = "message.signature";
 inline constexpr char MessageSignatureRevocation[] = "message.signatureRevocation";
 inline constexpr char PGPKeyImport[] = "pgp.keyImport";
 inline constexpr char PGPKeyVerify[] = "pgp.keyVerify";
 inline constexpr char PGPKeyList[] = "pgp.keyList";
 inline constexpr char PGPKeyRemove[] = "pgp.keyRemove";
+
+// The tasks (docs/api.md §4.23).
+inline constexpr char TaskListList[] = "taskList.list";
+inline constexpr char TaskListSet[] = "taskList.set";
+inline constexpr char TaskList[] = "task.list";
+inline constexpr char TaskGet[] = "task.get";
+inline constexpr char TaskCreate[] = "task.create";
+inline constexpr char TaskUpdate[] = "task.update";
+inline constexpr char TaskComplete[] = "task.complete";
+inline constexpr char TaskDelete[] = "task.delete";
+inline constexpr char TaskSearch[] = "task.search";
+inline constexpr char TaskSnoozeAlert[] = "task.snoozeAlert";
+inline constexpr char TaskDismissAlert[] = "task.dismissAlert";
+inline constexpr char BoardLinkTask[] = "board.linkTask";
+inline constexpr char AssistantTaskPropose[] = "assistant.taskPropose";
+inline constexpr char AssistantTaskProposalGet[] = "assistant.taskProposalGet";
+inline constexpr char AssistantTaskProposalResolve[] = "assistant.taskProposalResolve";
 
 // Every method name.
 const QStringList &all();
@@ -182,6 +221,11 @@ inline constexpr char ContactsChanged[] = "notify.contactsChanged";
 inline constexpr char UpdateChanged[] = "notify.updateChanged";
 inline constexpr char RulesChanged[] = "notify.rulesChanged";
 inline constexpr char SignaturesChanged[] = "notify.signaturesChanged";
+inline constexpr char TasksChanged[] = "notify.tasksChanged";
+inline constexpr char TaskAlert[] = "notify.taskAlert";
+inline constexpr char TaskProposalChanged[] = "notify.taskProposalChanged";
+inline constexpr char SyncGroupState[] = "notify.syncGroupState";
+inline constexpr char SyncSettingsChanged[] = "notify.syncSettingsChanged";
 
 // Every notification name.
 const QStringList &all();

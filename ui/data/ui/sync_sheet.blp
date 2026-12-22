@@ -1,0 +1,248 @@
+// SPDX-FileCopyrightText: 2026 Vladislav Janeček
+// SPDX-License-Identifier: GPL-3.0-or-later
+using Gtk 4.0;
+using Adw 1;
+// A sheet of the sync group (docs/plans/instance-sync.md §7; window/
+// syncgroup_sheet.go over syncctl.Controller's State.Sheet and Form):
+// Create, Join, Unlock, Change Password, Remove a computer, Leave and the
+// conflicts. One dialog for all of them; Go shows the parts the sheet
+// has (syncSheetFieldsOf). Every text is ui/internal/syncctl's, set from
+// Go, so this file has no translatable strings. Passwords are never read
+// back from the controller and are cleared with the dialog.
+Adw.Dialog sync_sheet {
+  content-width: 480;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      show-start-title-buttons: false;
+      show-end-title-buttons: false;
+
+      [start]
+      Button sync_sheet_cancel {}
+
+      title-widget: Adw.WindowTitle sync_sheet_title {};
+
+      [end]
+      Button sync_sheet_primary {
+        styles [
+          "suggested-action",
+        ]
+      }
+
+      [end]
+      Spinner sync_sheet_spinner {
+        visible: false;
+      }
+    }
+
+    content: ScrolledWindow {
+      hscrollbar-policy: never;
+      propagate-natural-height: true;
+      max-content-height: 640;
+
+      child: Adw.Clamp sync_sheet_clamp {
+        maximum-size: 460;
+
+        child: Box {
+          orientation: vertical;
+          spacing: 18;
+          margin-top: 18;
+          margin-bottom: 24;
+          margin-start: 18;
+          margin-end: 18;
+
+          Label sync_sheet_body {
+            wrap: true;
+            wrap-mode: word_char;
+            xalign: 0;
+            use-markup: false;
+          }
+
+          // The conflicts: All as on “…” and a row per conflict (Go).
+          Adw.WrapBox sync_sheet_take_all {
+            child-spacing: 6;
+            line-spacing: 6;
+          }
+
+          ListBox sync_sheet_conflicts {
+            selection-mode: none;
+
+            styles [
+              "boxed-list",
+            ]
+          }
+
+          // Remove…: Change the password.
+          ListBox sync_sheet_new_key_list {
+            selection-mode: none;
+
+            styles [
+              "boxed-list",
+            ]
+
+            Adw.SwitchRow sync_sheet_new_key {
+              use-markup: false;
+            }
+          }
+
+          Box sync_sheet_password_box {
+            orientation: vertical;
+            spacing: 6;
+
+            ListBox sync_sheet_fields {
+              selection-mode: none;
+
+              styles [
+                "boxed-list",
+              ]
+
+              Adw.PasswordEntryRow sync_sheet_current {
+                use-markup: false;
+              }
+
+              Adw.PasswordEntryRow sync_sheet_password {
+                use-markup: false;
+              }
+
+              Adw.PasswordEntryRow sync_sheet_again {
+                use-markup: false;
+              }
+            }
+
+            // The strength of a new password: four blocks, weak in the
+            // error colour (style.go sync-strength-weak), and its word.
+            LevelBar sync_sheet_strength {
+              mode: discrete;
+              min-value: 0;
+              max-value: 4;
+              margin-top: 6;
+            }
+
+            Label sync_sheet_strength_text {
+              xalign: 0;
+              use-markup: false;
+
+              styles [
+                "caption",
+              ]
+            }
+
+            // What is wrong with the new password and its repeat.
+            Label sync_sheet_problem {
+              wrap: true;
+              wrap-mode: word_char;
+              xalign: 0;
+              use-markup: false;
+
+              styles [
+                "caption",
+                "error",
+              ]
+            }
+          }
+
+          ListBox sync_sheet_options {
+            selection-mode: none;
+
+            styles [
+              "boxed-list",
+            ]
+
+            Adw.EntryRow sync_sheet_device {
+              use-markup: false;
+            }
+
+            Adw.SwitchRow sync_sheet_remember {
+              use-markup: false;
+            }
+
+            Adw.SwitchRow sync_sheet_delete_files {
+              use-markup: false;
+            }
+          }
+
+          // Join: what this computer's own decisions become.
+          Adw.PreferencesGroup sync_sheet_initial {
+            Adw.ActionRow sync_sheet_initial_group_row {
+              use-markup: false;
+              activatable-widget: sync_sheet_initial_group;
+
+              [prefix]
+              CheckButton sync_sheet_initial_group {
+                valign: center;
+              }
+            }
+
+            Adw.ActionRow sync_sheet_initial_merge_row {
+              use-markup: false;
+              activatable-widget: sync_sheet_initial_merge;
+
+              [prefix]
+              CheckButton sync_sheet_initial_merge {
+                valign: center;
+                group: sync_sheet_initial_group;
+              }
+            }
+
+            Adw.ActionRow sync_sheet_initial_local_row {
+              use-markup: false;
+              activatable-widget: sync_sheet_initial_local;
+
+              [prefix]
+              CheckButton sync_sheet_initial_local {
+                valign: center;
+                group: sync_sheet_initial_group;
+              }
+            }
+          }
+
+          // Create and Join: what this computer shares.
+          Adw.PreferencesGroup sync_sheet_share {
+            Adw.ActionRow sync_sheet_share_board_row {
+              use-markup: false;
+              activatable-widget: sync_sheet_share_board;
+
+              [prefix]
+              CheckButton sync_sheet_share_board {
+                valign: center;
+              }
+            }
+
+            Adw.ActionRow sync_sheet_share_settings_row {
+              use-markup: false;
+              activatable-widget: sync_sheet_share_settings;
+
+              [prefix]
+              CheckButton sync_sheet_share_settings {
+                valign: center;
+              }
+            }
+
+            Adw.ActionRow sync_sheet_share_tasks_row {
+              use-markup: false;
+              activatable-widget: sync_sheet_share_tasks;
+
+              [prefix]
+              CheckButton sync_sheet_share_tasks {
+                valign: center;
+              }
+            }
+          }
+
+          Label sync_sheet_error {
+            wrap: true;
+            wrap-mode: word_char;
+            xalign: 0;
+            use-markup: false;
+            visible: false;
+
+            styles [
+              "error",
+            ]
+          }
+        };
+      };
+    };
+  };
+}

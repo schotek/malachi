@@ -160,6 +160,14 @@ public sealed record MessageSummary
     public bool IsCrmSaved => CrmSaved == true;
 
     /// <summary>
+    /// An open task (not done or cancelled) is linked to the message, by its
+    /// Message-ID and account, so every copy has it (docs/api.md §4.23).
+    /// Absent (null) otherwise; false is written as absent, as Go's omitempty does.
+    /// </summary>
+    [JsonPropertyName("hasTask")]
+    public bool? HasTask { get; init => field = value == true ? true : null; }
+
+    /// <summary>
     /// The verdict of the message's signature (docs/api.md §4.22): kind and
     /// status, what the list's icon needs. Absent for a message without a
     /// signature that is the verdict of the whole message, and while the
@@ -502,6 +510,18 @@ public sealed record MessageListResult
     /// <summary>The next cursor and the total.</summary>
     [JsonPropertyName("page")]
     public required PageInfo Page { get; init; }
+
+    /// <summary>
+    /// The account's drafts that belong to the listed Drafts folder and have
+    /// no row in it yet (saved a moment ago, their copy not uploaded or not
+    /// read back), newest <c>updatedAt</c> first, at most
+    /// <see cref="API.Limits.MaxPendingDrafts"/>; only on the first page of a
+    /// Drafts folder with the filter "all", null otherwise and when there are
+    /// none. They are not messages: no <c>message.*</c> method takes their
+    /// ids (<see cref="Model.PendingDraft"/>).
+    /// </summary>
+    [JsonPropertyName("drafts")]
+    public IReadOnlyList<Draft>? Drafts { get; init; }
 }
 
 /// <summary>api.MessageGetParams.</summary>

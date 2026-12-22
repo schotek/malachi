@@ -6,7 +6,8 @@
 //
 // The "rewrite" message is GTK's (its selected and text); macOS has none,
 // its bridge returns the passage instead (RewriteTarget). So is "paste" (its
-// id and text): plain text that looks like Markdown, for draft.markdown.
+// id and text): plain text that looks like Markdown, for draft.markdown,
+// and "pasteImage" (nothing): a picture pasted, for the host to insert.
 // And "height" (its h): the document's height for the sized mode of the
 // board's inline reply.
 //
@@ -40,7 +41,8 @@ namespace Malachi.Core.Html;
 /// (with <see cref="Seq"/>, <see cref="Html"/>, <see cref="Text"/>),
 /// <c>state</c> (the formatting, flattened into the same object as Go embeds
 /// it), <c>rewrite</c> (with <see cref="Selected"/> and <see cref="Text"/>),
-/// <c>paste</c> (with <see cref="Id"/> and <see cref="Text"/>), <c>height</c>
+/// <c>paste</c> (with <see cref="Id"/> and <see cref="Text"/>),
+/// <c>pasteImage</c>, <c>height</c>
 /// (with <see cref="H"/>), and on
 /// Windows <c>key</c> (with <see cref="Key"/>) and <c>drop</c> (the files
 /// travel beside the message). A kind this client does not know decodes, and
@@ -220,7 +222,7 @@ public sealed record BridgeMessage
     {
         var kind = Type switch
         {
-            Kinds.Ready or Kinds.Changed or Kinds.State or Kinds.Rewrite or Kinds.Paste or Kinds.Key or Kinds.Drop or Kinds.Height => Type,
+            Kinds.Ready or Kinds.Changed or Kinds.State or Kinds.Rewrite or Kinds.Paste or Kinds.PasteImage or Kinds.Key or Kinds.Drop or Kinds.Height => Type,
             "" => "\"\"",
             _ => "<other>",
         };
@@ -370,6 +372,9 @@ public sealed record BridgeMessage
 
         /// <summary>Plain text that looks like Markdown pasted into the page, held for <c>pasted</c>.</summary>
         public const string Paste = "paste";
+
+        /// <summary>A picture pasted into the page (a screenshot), which the page left out for the host to insert.</summary>
+        public const string PasteImage = "pasteImage";
 
         /// <summary>Escape or Ctrl+K in the page (Windows).</summary>
         public const string Key = "key";

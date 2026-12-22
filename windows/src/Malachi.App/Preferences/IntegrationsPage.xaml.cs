@@ -16,7 +16,7 @@
 // AccountListSection over an AccountsPageController with Page
 // Integrations, from its own account.list), the local AI integrations that
 // are connected (IntegrationsPage.Local.cs), and the catalogue of what can
-// be added (Available Services, Integrations.Catalog, through Offered: a
+// be added (Available Services, Integrations.CatalogWithStorage, through Offered: a
 // local integration is in the catalogue only while it is not connected). A
 // Jira row pauses and resumes its sync and edits its settings; a CalDAV row
 // has no switch, and its Edit (Calendar Settings) shows the Calendar page;
@@ -102,7 +102,7 @@ public sealed partial class IntegrationsPage : UserControl
         PageDescription.Text = texts.Description;
         ConnectedHeader.Text = texts.ConnectedTitle;
         AvailableHeader.Text = texts.AvailableTitle;
-        foreach (var service in Integrations.Catalog())
+        foreach (var service in Integrations.CatalogWithStorage())
         {
             var card = ServiceCard(service, texts.Add);
             cardsByKey[service.Key] = card;
@@ -246,6 +246,7 @@ public sealed partial class IntegrationsPage : UserControl
                 AccountKind.Jira => "Jira",
                 AccountKind.CalDAV => "CalDAV",
                 AccountKind.Eway => "Eway",
+                AccountKind.Storage => "Storage",
                 AccountKind.Ai => service.Provider?.Value switch
                 {
                     AiProvider.Anthropic => "Anthropic",
@@ -262,7 +263,7 @@ public sealed partial class IntegrationsPage : UserControl
     private void OnAddClick(object sender, RoutedEventArgs e)
     {
         if (closed || (sender as FrameworkElement)?.Tag is not string key
-            || Integrations.Catalog().FirstOrDefault(s => s.Key == key) is not { } service)
+            || Integrations.CatalogWithStorage().FirstOrDefault(s => s.Key == key) is not { } service)
         {
             return;
         }
@@ -297,6 +298,12 @@ public sealed partial class IntegrationsPage : UserControl
                     Controller.AccountAdded(config.Email.Length > 0
                         ? config
                         : config with { Email = config.Name.Length > 0 ? config.Name : Malachi.Core.Crm.CrmRules.Brand }));
+                break;
+            case AccountKind.Storage:
+                // The web storage has no address: the toast names the
+                // account by its name (storagectl Done).
+                StorageWizardWindow.Show(state, window, done: (_, config) =>
+                    Controller.AccountAdded(config.Email.Length > 0 ? config : config with { Email = config.Name }));
                 break;
             case AccountKind.Ai:
                 AddAiAccount(service.Provider ?? AiProvider.OpenAiCompatible);

@@ -8,7 +8,9 @@ import "encoding/json"
 // The process's bridges: the Calendar's (bridge.go), the Board's
 // (board.go), the Assistant menu's (assistant.go), signed mail's
 // (signatures.go), the mail rules' (rules.go), the Contacts
-// window's (contacts.go) and the printing's (printing.go), made and
+// window's (contacts.go), the printing's (printing.go), the web
+// storage assistant's (storage.go, which takes nothing shared) and the
+// sync group's (syncgroup.go), made and
 // stopped by
 // their exports (cgo.go). The shared exports, omgoNotify,
 // omgoAccountsChanged, omgoConnection, omgoSettingsChanged and
@@ -25,11 +27,14 @@ var (
 	rulesBridge     *RulesBridge
 	contactsBridge  *ContactsBridge
 	printBridge     *PrintBridge
+	storageBridge   *StorageBridge
+	syncBridge      *SyncBridge
 	aiShared        *aiProviders
 )
 
 // notifyAll hands a daemon notification to every bridge; each takes its
-// own (the Assistant notify.eventProposalChanged).
+// own (the Assistant notify.eventProposalChanged and
+// notify.taskProposalChanged).
 func notifyAll(method string, params json.RawMessage) {
 	// An event of the daemon's assistant over an AI provider account goes
 	// to its session alone.
@@ -54,6 +59,9 @@ func notifyAll(method string, params json.RawMessage) {
 	if contactsBridge != nil {
 		contactsBridge.Notify(method, params)
 	}
+	if syncBridge != nil {
+		syncBridge.Notify(method, params)
+	}
 }
 
 // accountsChangedAll is notify.accountsChanged for both.
@@ -72,6 +80,9 @@ func accountsChangedAll() {
 	}
 	if contactsBridge != nil {
 		contactsBridge.AccountsChanged()
+	}
+	if syncBridge != nil {
+		syncBridge.AccountsChanged()
 	}
 }
 
@@ -92,6 +103,9 @@ func connectionAll(connected bool) {
 	if contactsBridge != nil {
 		contactsBridge.ConnectionChanged(connected)
 	}
+	if syncBridge != nil {
+		syncBridge.ConnectionChanged(connected)
+	}
 }
 
 // settingsChangedAll is a key of the settings changed elsewhere: the
@@ -107,6 +121,10 @@ func settingsChangedAll(key string) {
 	}
 	if assistantBridge != nil {
 		assistantBridge.SettingsChanged(key)
+	}
+	// Every key: the shared ones go to the sync group's settings.
+	if syncBridge != nil {
+		syncBridge.SettingChanged(key)
 	}
 }
 
@@ -135,6 +153,14 @@ func stopAll() {
 	if printBridge != nil {
 		printBridge.Stop()
 		printBridge = nil
+	}
+	if storageBridge != nil {
+		storageBridge.Stop()
+		storageBridge = nil
+	}
+	if syncBridge != nil {
+		syncBridge.Stop()
+		syncBridge = nil
 	}
 	if bridge != nil {
 		bridge.Stop()

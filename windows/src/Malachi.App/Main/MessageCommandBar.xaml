@@ -223,6 +223,14 @@ selection's ActionFlags; icon-only buttons are named by their tooltips.
                             AutomationProperties.AutomationId="MenuPrint"
                             l:MnemonicLabel.Text="{l:T Msgid='_Print…'}"
                             KeyboardAcceleratorTextOverride="Ctrl+P" />
+                        <!-- Create Task… (tasks_links.go setupCreateTask; hidden-when:
+                             action-disabled): one message the selection offers it for. -->
+                        <MenuFlyoutSeparator x:Name="MenuCreateTaskSeparator" Visibility="Collapsed" />
+                        <MenuFlyoutItem
+                            x:Name="MenuCreateTask"
+                            AutomationProperties.AutomationId="MenuCreateTask"
+                            Click="OnCreateTaskClick"
+                            Visibility="Collapsed" />
                         <!-- The status of a Jira issue (hidden-when: action-disabled). -->
                         <MenuFlyoutSeparator x:Name="MenuChangeStatusSeparator" Visibility="Collapsed" />
                         <MenuFlyoutItem x:Name="MenuChangeStatus" Text="{l:T Msgid='Change Status'}" Visibility="Collapsed" />

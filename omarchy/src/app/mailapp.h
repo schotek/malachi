@@ -17,6 +17,7 @@
 #include "core/readercontroller.h"
 #include "core/settings.h"
 #include "core/sidebarmodel.h"
+#include "core/waitingdrafts.h"
 
 #include "app/actionicons.h"
 #include "app/issuecards.h"
@@ -57,6 +58,8 @@ class RuleEditorHost;
 class RulesBridge;
 class SignatureBridge;
 class SignatureDetailsHost;
+class StorageBridge;
+class SyncBridge;
 class WizardHost;
 
 namespace malachi {
@@ -110,6 +113,9 @@ class MailApp : public QObject {
     // whose default answer is Cancel (the link's): Enter cancels it and
     // its yes is a key of its own, keytable "questionConfirm" (Ctrl+Enter).
     Q_PROPERTY(bool questionDestructive READ questionOpen NOTIFY questionChanged)
+    // A notice (showNotice): no yes, its one answer Close, the body
+    // wrapped at words.
+    Q_PROPERTY(bool questionNotice READ questionNotice NOTIFY questionChanged)
     Q_PROPERTY(QString questionConfirmKey READ questionConfirmKey CONSTANT)
     // The banner over a message of the Outbox (outbox::bannerText): its
     // sentence and the label of Retry, "" when there is none.
@@ -202,6 +208,11 @@ public:
         // attach): main.cpp's run, never a test's, a picture's or the
         // samples'. Its links go out through `open` above.
         bool assistant = false;
+        // Over the samples (boardSamples): the sample assistant, the panel
+        // of In App answering inside this process (assistantbridge.h
+        // attachSamples). main.cpp's run over the samples alone; a test
+        // over samples keeps the Assistant unattached unless it asks.
+        bool assistantSamples = false;
         // The print dialog (app/printportal.h); the desktop's Print portal
         // on the session bus when null. Tests give a fake: never the bus.
         std::shared_ptr<PrintPortal> printPortal;
@@ -256,6 +267,11 @@ public:
     // The mail rules (`rules` in QML) and the rule editor's window.
     RulesBridge *rules() const { return m_rules.get(); }
     RuleEditorHost *ruleHost() const { return m_ruleWindow.get(); }
+    // The web storage assistant (`webStorage` in QML).
+    StorageBridge *storage() const { return m_storage.get(); }
+    // The sync group (`syncGroup` in QML): Preferences → Sync, its
+    // sheets and the bar of the main window.
+    SyncBridge *syncGroup() const { return m_sync.get(); }
     // The Contacts window (`contacts` in QML) and its window.
     ContactsBridge *contacts() const { return m_contacts.get(); }
     ContactsWindowHost *contactsHost() const { return m_contactsWindow.get(); }
@@ -276,6 +292,7 @@ public:
     // Create Rule from Message… of the selected message: the rule editor
     // prefilled from it (GTK rules_menus.go createRuleFromSelection).
     Q_INVOKABLE bool createRuleFromMessage();
+    Q_INVOKABLE bool createTaskFromMessage();
     // Print (print.go win.print, Ctrl+P, Print… of the message's menu):
     // in mode "mail" the selection (one message; a conversation row as
     // its folder members, oldest first; several rows each on a new page;
@@ -305,6 +322,7 @@ public:
     malachi::ListController *list() { return &m_list; }
     malachi::MessageListModel *messages() { return &m_messages; }
     malachi::ActionsController *actions() { return &m_actions; }
+    malachi::WaitingDrafts *waitingDrafts() { return &m_waiting; }
     malachi::ReaderController *reader() { return m_reader.get(); }
     malachi::QuickReplyBar *quickReply() { return &m_quick; }
     ComposeManager *compose() { return m_compose.get(); }
@@ -331,6 +349,10 @@ public:
     QString questionConfirm() const;
     QString questionCancel() const;
     QString questionConfirmKey() const;
+    bool questionNotice() const { return m_noticeOpen; }
+    // A failure in the question's sheet with one answer, Close; a toast of
+    // the heading when another question is open.
+    void showNotice(const QString &heading, const QString &body);
     QString noText() const { return QString(); }
     QString outboxBanner() const { return m_outboxBanner; }
     QString outboxButton() const { return m_outboxButton; }
@@ -521,6 +543,9 @@ signals:
     // turns to Mail with the search of query over every account, already
     // set on the list (Main.qml puts it in the field).
     void mailSearchWanted(const QString &query);
+    // The status bar's hint of drafts an assistant left showed a Drafts
+    // folder: the window turns to Mail with the list.
+    void draftsFolderShown();
 
 private:
     // The Assistant's panel (gobridge/assistant_panel.go): the list's
@@ -547,6 +572,7 @@ private:
     void retranslate();
     void updateStatus();
     void syncList();
+    void showDraftsFolder(const QString &accountId);
     void sidebarMoved();
     void selectionMoved();
     void feedConversationReply();
@@ -581,6 +607,8 @@ private:
     malachi::ListController m_list;
     malachi::MessageListModel m_messages;
     malachi::ActionsController m_actions;
+    // The status bar's hint of drafts an assistant left (waitingdrafts.h).
+    malachi::WaitingDrafts m_waiting;
     // Before the reader: it outlives what the reader still writes.
     std::unique_ptr<malachi::reading::OpenRun> m_openRun;
     std::unique_ptr<malachi::ReaderController> m_reader;
@@ -624,6 +652,10 @@ private:
     // window after them, so it goes first.
     std::unique_ptr<RulesBridge> m_rules;
     std::unique_ptr<RuleEditorHost> m_ruleWindow;
+    // The web storage assistant; it shares the Go archive's host too.
+    std::unique_ptr<StorageBridge> m_storage;
+    // The sync group; it shares the Go archive's host too.
+    std::unique_ptr<SyncBridge> m_sync;
     // The Contacts window; it shares the Go archive's host too. Its
     // window after it, so it goes first.
     std::unique_ptr<ContactsBridge> m_contacts;
@@ -657,6 +689,9 @@ private:
 
     // A link's question, while one is open.
     bool m_linkOpen = false;
+    // The notice of showNotice, while one is open.
+    bool m_noticeOpen = false;
+    QString m_noticeHeading, m_noticeBody;
     bool m_linkConfirmed = false;
     QString m_linkUri, m_linkHost, m_linkHeading, m_linkBody, m_linkCancel, m_linkConfirm;
 

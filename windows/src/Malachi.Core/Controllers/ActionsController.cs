@@ -264,7 +264,7 @@ public sealed partial class ActionsController
         var folderOf = new Dictionary<MessageId, FolderKey>();
         foreach (var id in ids)
         {
-            if (Summary(id) is not { } s || FolderTree.HasFlag(s.Flags, Flag.Seen) == seen || Mailbox.Model.InOutbox(s))
+            if (Summary(id) is not { } s || FolderTree.HasFlag(s.Flags, Flag.Seen) == seen || !Mailbox.Model.IsMail(s))
             {
                 continue; // accelerators bypass the disabled commands
             }
@@ -371,7 +371,7 @@ public sealed partial class ActionsController
         AccountId? account = null;
         foreach (var id in ids)
         {
-            if (Summary(id) is not { } s || FolderTree.HasFlag(s.Flags, Flag.Flagged) == on || Mailbox.Model.InOutbox(s))
+            if (Summary(id) is not { } s || FolderTree.HasFlag(s.Flags, Flag.Flagged) == on || !Mailbox.Model.IsMail(s))
             {
                 continue; // accelerators bypass the disabled commands
             }
@@ -440,6 +440,11 @@ public sealed partial class ActionsController
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(subject);
         Mailbox.Scope.VerifyAccess();
+        if (ids.Any(PendingDraft.Is))
+        {
+            DiscardPending(ids, parent);
+            return;
+        }
         if (ids.Count == 1 && Summary(ids[0]) is { } single && Mailbox.Model.InOutbox(single))
         {
             CancelSend(ids[0], parent);
@@ -461,6 +466,18 @@ public sealed partial class ActionsController
             return; // a selection is one folder's; outbox rows never mix in
         }
         ConfirmTrash(parent, msgs.Count, subject, () => MoveToTrash(msgs));
+    }
+
+    // pending_drafts.go discardPending: Trash on ids with a pending draft's
+    // row among them. The row is the draft, no message: one is discarded
+    // after the question of a draft card's Discard, several do nothing (the
+    // action is off).
+    private void DiscardPending(IReadOnlyList<MessageId> ids, object? parent)
+    {
+        if (ids.Count == 1 && Mailbox.Model.PendingDraft(ids[0]) is { } draft)
+        {
+            DiscardThreadDraft(draft, parent);
+        }
     }
 
     // Asks before moving n messages to Trash when the setting is on, then
@@ -611,7 +628,7 @@ public sealed partial class ActionsController
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(subject);
         Mailbox.Scope.VerifyAccess();
-        var all = Summaries(ids);
+        List<MessageSummary> all = [.. Summaries(ids).Where(s => !PendingDraft.Is(s.Id))];
         if (all.Count == 0)
         {
             return;
@@ -705,9 +722,10 @@ public sealed partial class ActionsController
     }
 
     // actions.go movable: the known ones of ids a move takes, not the
-    // outbox's (accelerators and menus bypass the disabled commands).
+    // outbox's nor a pending draft's row (accelerators and menus bypass the
+    // disabled commands).
     private List<MessageSummary> Movable(IEnumerable<MessageId> ids) =>
-        [.. Summaries(ids).Where(s => !Mailbox.Model.InOutbox(s))];
+        [.. Summaries(ids).Where(Mailbox.Model.IsMail)];
 
     // actions.go moveListTo: the move itself. The messages are of one
     // account (a conversation row's members, a selection), possibly of
@@ -925,7 +943,7 @@ public sealed partial class ActionsController
     /// </summary>
     public void LoadImages(MessageId id)
     {
-        if (Summary(id) is not { } s)
+        if (PendingDraft.Is(id) || Summary(id) is not { } s)
         {
             return;
         }
@@ -942,7 +960,7 @@ public sealed partial class ActionsController
     /// </summary>
     public void DownloadPictures(MessageId id, Action<string>? say = null)
     {
-        if (Summary(id) is not { } s)
+        if (PendingDraft.Is(id) || Summary(id) is not { } s)
         {
             return;
         }
@@ -960,7 +978,7 @@ public sealed partial class ActionsController
     public void TrustSender(MessageId id)
     {
         Mailbox.Scope.VerifyAccess();
-        if (Summary(id) is not { } s || s.From.Count == 0)
+        if (PendingDraft.Is(id) || Summary(id) is not { } s || s.From.Count == 0)
         {
             return;
         }
@@ -1077,7 +1095,7 @@ public sealed partial class ActionsController
     {
         ArgumentNullException.ThrowIfNull(ownHtml);
         Mailbox.Scope.VerifyAccess();
-        if (Summary(id) is not { } s || composing.Contains(id))
+        if (PendingDraft.Is(id) || Summary(id) is not { } s || composing.Contains(id))
         {
             return;
         }
@@ -1163,7 +1181,7 @@ public sealed partial class ActionsController
     {
         ArgumentNullException.ThrowIfNull(done);
         Mailbox.Scope.VerifyAccess();
-        if (Summary(id) is not { } s || !ComposeSources.ReplyNeedsDownload(Cache.Loaded(id)))
+        if (PendingDraft.Is(id) || Summary(id) is not { } s || !ComposeSources.ReplyNeedsDownload(Cache.Loaded(id)))
         {
             done();
             return;
@@ -1334,7 +1352,7 @@ public sealed partial class ActionsController
     {
         ArgumentNullException.ThrowIfNull(s);
         Mailbox.Scope.VerifyAccess();
-        if (Mailbox.Model.InDrafts(s))
+        if (PendingDraft.Is(s.Id) || Mailbox.Model.InDrafts(s))
         {
             OpenDraft(s.Id);
             return;
@@ -1378,7 +1396,7 @@ public sealed partial class ActionsController
     {
         ArgumentNullException.ThrowIfNull(ids);
         Mailbox.Scope.VerifyAccess();
-        if (ids.Count < 2 || forwardingMany || Summary(ids[0]) is not { } s || Unified.Mixed(Summaries(ids), x => x.AccountId))
+        if (ids.Count < 2 || forwardingMany || ids.Any(PendingDraft.Is) || Summary(ids[0]) is not { } s || Unified.Mixed(Summaries(ids), x => x.AccountId))
         {
             return; // several accounts' messages are not forwarded in one (the All Inboxes list)
         }
@@ -1426,10 +1444,22 @@ public sealed partial class ActionsController
     /// window, or raises the window already editing it (drafts.go
     /// <c>openDraft</c>). A second request while the first is on its way does
     /// nothing; a daemon without <c>draft.open</c> shows the message instead.
+    /// The row of a draft that has no copy in the folder yet
+    /// (<see cref="MailModel.PendingDraft"/>) opens as a draft card's Edit
+    /// does (<see cref="EditThreadDraft"/>; pending_drafts.go
+    /// <c>editPending</c>).
     /// </summary>
     public void OpenDraft(MessageId id)
     {
         Mailbox.Scope.VerifyAccess();
+        if (PendingDraft.Is(id))
+        {
+            if (Mailbox.Model.PendingDraft(id) is { } pending)
+            {
+                EditThreadDraft(pending);
+            }
+            return;
+        }
         if (Summary(id) is not { } s || composing.Contains(id))
         {
             return;

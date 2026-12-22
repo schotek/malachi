@@ -68,6 +68,8 @@ type windowCalendar struct {
 	// the board's page, whose wait leaving Mail drops, does not exist.
 	detail *eventDetail
 	reveal revealState
+	// tasks are the Tasks view, its source and its windows (tasks.go).
+	tasks windowTasks
 }
 
 // calendarPage is the Calendar's page, its controller and its views,
@@ -358,6 +360,7 @@ func (w *Window) enterCalendar() {
 // detail closes and the status timer stops; the controller keeps its
 // state for the next entry.
 func (w *Window) leaveCalendar() {
+	w.leaveTasks()
 	p := w.cal.page
 	if p == nil {
 		return
@@ -378,6 +381,8 @@ func (w *Window) calendarKey(k calendar.KeyAction) {
 	if p == nil || w.mode != board.ModeCalendar {
 		return
 	}
+	// A view key leaves the Tasks view for that view.
+	w.hideTasks()
 	switch k {
 	case calendar.KeyDayView:
 		p.ctl.SetView(calendar.ViewDay)
@@ -583,13 +588,13 @@ func (w *Window) calendarSignIn(id api.AccountID) {
 		w.Toast(calendar.PreviewOnly(i18n.Tr))
 		return
 	}
-	w.startBrowserSignIn(id, "", true)
+	w.startBrowserSignIn(id, "", signInScopes{Calendar: true})
 }
 
 // signInInBrowser is the mail account's sign-in in the browser
 // (startBrowserSignIn without the calendar scopes; sync.go).
 func (w *Window) signInInBrowser(id api.AccountID, fallback string) {
-	w.startBrowserSignIn(id, fallback, false)
+	w.startBrowserSignIn(id, fallback, signInScopes{})
 }
 
 // applyStatus brings the window's status bar up to date while the

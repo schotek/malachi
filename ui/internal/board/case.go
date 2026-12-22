@@ -192,7 +192,14 @@ type Annotation struct {
 	// DueEvent is the calendar event the user made of the deadline
 	// (board.linkEvent), "" when none.
 	DueEvent api.EventID
-	Tasks    []string
+	// DueTask is the task the user made of the deadline (board.linkTask),
+	// "" when none; DueTaskDone: that task is done (or cancelled).
+	DueTask     api.TaskID
+	DueTaskDone bool
+	Tasks       []string
+	// TaskLinks are the tasks the user made of items of Tasks (Item is the
+	// index into Tasks).
+	TaskLinks []api.BoardTaskLink
 	// Source names the assistant (a model name); "" when unknown.
 	Source string
 	// At is when it was made; zero for the samples.

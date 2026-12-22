@@ -236,6 +236,7 @@ result as bold runs built in code (never markup).
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock
                         x:Name="IssueKeyLabel"
@@ -297,6 +298,14 @@ result as bold runs built in code (never markup).
                         Hint="{x:Bind Row.CrmPillTooltip, Mode=OneWay}"
                         IsCrm="True"
                         Text="{x:Bind Row.CrmPillText, Mode=OneWay}" />
+                    <!-- task_pill (widget/task_pill.go, Tsk.MessagePill and
+                         ThreadPill): an open task is linked to the message. -->
+                    <controls:IssuePill
+                        x:Name="TaskPill"
+                        Grid.Column="8"
+                        AutomationProperties.AccessibilityView="Raw"
+                        IsTask="True"
+                        Text="{x:Bind Row.TaskText, Mode=OneWay}" />
                 </Grid>
                 <TextBlock
                     x:Name="PreviewLabel"

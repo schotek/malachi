@@ -9,6 +9,8 @@
 #include "app/contactsbridge.h"
 #include "app/printbridge.h"
 #include "app/rulesbridge.h"
+#include "app/storagebridge.h"
+#include "app/syncbridge.h"
 #include "app/signaturebridge.h"
 #include "app/translator.h"
 #include "core/apierror.h"
@@ -65,6 +67,10 @@ constexpr char RulesPrefix[] = "rules.";
 constexpr char ContactsPrefix[] = "contacts.";
 // The printing's (gobridge/printing.go).
 constexpr char PrintPrefix[] = "print.";
+// The web storage assistant's (gobridge/storage.go).
+constexpr char StoragePrefix[] = "storage.";
+// The sync group's (gobridge/syncgroup.go).
+constexpr char SyncPrefix[] = "sync.";
 
 // A copy the archive owns and frees (malloc).
 char *owned(const QByteArray &bytes) {
@@ -157,15 +163,19 @@ QString text(const char *s) { return s ? QString::fromUtf8(s) : QString(); }
 // notify.signaturesChanged signed mail's too), the
 // profile's (Preferences → AI → About You, gobridge/board_profile.go), the
 // event proposals' of the panel's cards (gobridge/assistant_calendar.go)
-// the events of the daemon's assistant over an AI provider account
-// (gobridge/ai_provider.go), the mail rules' (gobridge/rules.go) and the
-// Contacts window's (gobridge/contacts.go). The rest is not written out for nothing.
+// and of the task proposals (gobridge/assistant_tasks.go), the events of
+// the daemon's assistant over an AI provider account
+// (gobridge/ai_provider.go), the mail rules' (gobridge/rules.go), the
+// Contacts window's (gobridge/contacts.go) and the sync group's
+// (gobridge/syncgroup.go). The rest is not written out for nothing.
 bool forArchive(const QString &method) {
     static const char *const methods[] = {notify::CalendarChanged,    notify::CalendarState,  notify::EventAlert,
                                           notify::InvitationsChanged, notify::BoardChanged,   notify::MessagesChanged,
                                           notify::SignaturesChanged,  notify::AssistantProfileChanged,
                                           notify::AssistantEvent,     notify::EventProposalChanged, notify::RulesChanged,
-                                          notify::ContactsChanged};
+                                          notify::ContactsChanged,    notify::TasksChanged,   notify::TaskAlert,
+                                          notify::TaskProposalChanged, notify::SyncGroupState,
+                                          notify::SyncSettingsChanged};
     for (const char *m : methods)
         if (method == QLatin1String(m))
             return true;
@@ -344,9 +354,16 @@ void GoHost::setContacts(ContactsBridge *contacts) { m_contacts = contacts; }
 
 void GoHost::setPrint(PrintBridge *print) { m_print = print; }
 
+void GoHost::setStorage(StorageBridge *storage) { m_storage = storage; }
+
+void GoHost::setSync(SyncBridge *sync) { m_sync = sync; }
+
 void GoHost::updateCatalog() {
     m_catalog = m_translator ? m_translator->catalog() : Catalog();
-    m_locale = m_translator ? Translator::formatLocale(m_translator->language()) : QLocale();
+    // The locale the translator set for the application: it keeps the
+    // region of a language asked for with one ("en-GB": the week from
+    // Monday), which the catalog's language ("en") does not have.
+    m_locale = QLocale();
 }
 
 void GoHost::handle(const QString &kind, const QByteArray &json) {
@@ -380,6 +397,16 @@ void GoHost::handle(const QString &kind, const QByteArray &json) {
             m_print->handle(kind.mid(int(std::strlen(PrintPrefix))), json);
         return;
     }
+    if (kind.startsWith(QLatin1String(StoragePrefix))) {
+        if (m_storage)
+            m_storage->handle(kind.mid(int(std::strlen(StoragePrefix))), json);
+        return;
+    }
+    if (kind.startsWith(QLatin1String(SyncPrefix))) {
+        if (m_sync)
+            m_sync->handle(kind.mid(int(std::strlen(SyncPrefix))), json);
+        return;
+    }
     if (m_calendar)
         m_calendar->handle(kind, json);
 }
@@ -407,27 +434,16 @@ void GoHost::call(qint64 id, const QString &method, const QByteArray &params, qi
 }
 
 void GoHost::settingChanged(const QString &key) {
-    // Another window's Not Now, or a removed account's offers pruned: the
-    // calendar's sidebar again, once the setter that wrote it has
-    // returned. The board's keys are its own to write; it follows Mail's
-    // chat (the layout and the shortening of its bubbles) and the
+    // Every key, once the setter that wrote it has returned; the archive
+    // picks (gobridge/dispatch.go settingsChangedAll). Another window's
+    // Not Now, or a removed account's offers pruned: the calendar's
+    // sidebar again. The board's keys are its own to write; it follows
+    // Mail's chat (the layout and the shortening of its bubbles) and the
     // assistant's keys (its triage and Suggest Reply; it writes the two
     // consents itself, and follows them as GTK follows GSettings), as the
     // Assistant menu does (whether it shows, its target, its provider).
-    static const char *const followed[] = {
-        Settings::KeyAccountServicesDismissed, Settings::KeyConversationChatLayout, Settings::KeyBoardChatLayout,
-        Settings::KeyConversationChatTruncateMine, Settings::KeyConversationChatTruncateOthers,
-        Settings::KeyAssistantMenu, Settings::KeyAssistantTarget, Settings::KeyAssistantModel,
-        Settings::KeyAssistantClaudePath, Settings::KeyAssistantConsent, Settings::KeyAssistantProvider,
-        Settings::KeyBoardTriageConsent, Settings::KeyBoardTriageModel,
-        // ChatGPT (Codex): its path, models and consents (chatgpt.go).
-        Settings::KeyAssistantCodexPath, Settings::KeyAssistantChatGPTModel,
-        Settings::KeyAssistantChatGPTConsentVersion, Settings::KeyBoardChatGPTModel,
-        Settings::KeyBoardChatGPTConsentVersion,
-    };
-    if (std::none_of(std::begin(followed), std::end(followed),
-                     [&key](const char *k) { return key == QLatin1String(k); }))
-        return;
+    // The sync group's settings (gobridge/syncgroup.go) put what the user
+    // changed of the shared keys, and see their own writes come back.
     QMetaObject::invokeMethod(
         this,
         [key] {

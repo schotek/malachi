@@ -20,6 +20,7 @@ namespace Malachi.App.Shell;
 public sealed partial class AppState
 {
     private System.IDisposable? boardConnection;
+    private System.IDisposable? boardPreferencesChanged;
 
     /// <summary>The board's preferences in the daemon (board.preferences).</summary>
     public BoardPreferencesController BoardPreferences { get; private set; } = null!;
@@ -43,6 +44,21 @@ public sealed partial class AppState
             BoardPreferences.Load();
         }
 
+        // notify.boardChanged without accounts: the board's preferences
+        // changed (board.setPreferences here, in another client or on
+        // another computer of the sync group; GTK window/board.go
+        // boardChanged, BoardTriage.reloadPreferences). Preferences → AI →
+        // Board and the automatic triage follow them. Preferences never
+        // read, or being written (their answer brings the stored ones), are
+        // left.
+        boardPreferencesChanged = Notifications.AddBoardChanged(n =>
+        {
+            if (n.AccountIds.Count == 0 && BoardPreferences.Stored is not null && BoardPreferences.IsIdle)
+            {
+                BoardPreferences.Load();
+            }
+        });
+
         // The triage and its schedule (AppState.Triage.cs).
         InitializeTriage();
 
@@ -60,6 +76,8 @@ public sealed partial class AppState
 
         boardConnection?.Dispose();
         boardConnection = null;
+        boardPreferencesChanged?.Dispose();
+        boardPreferencesChanged = null;
         BoardPreferences.Dispose();
     }
 }

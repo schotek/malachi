@@ -54,6 +54,9 @@ var (
 	// client would have to send credentials (a principal or home set on
 	// another host); see Options.Origins.
 	ErrOtherOrigin = errors.New("caldav: the server named another server")
+	// ErrOutsidePrefix: a request or a redirect would leave the subtree
+	// of Options.PathPrefix.
+	ErrOutsidePrefix = errors.New("caldav: the server named a path outside the folder")
 )
 
 // Status is the HTTP status of err when it is a *StatusError, else 0.
@@ -132,7 +135,7 @@ func ToAPIError(err error) *api.Error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return api.NewError(api.CodeServerTimeout, "caldav: request timed out")
 	case errors.Is(err, ErrInvalidSyncToken), errors.Is(err, ErrTooManyResources),
-		errors.Is(err, ErrTooLarge), errors.Is(err, ErrOtherOrigin), errors.Is(err, errNotCalDAV), errors.Is(err, errNotCardDAV):
+		errors.Is(err, ErrTooLarge), errors.Is(err, ErrOtherOrigin), errors.Is(err, ErrOutsidePrefix), errors.Is(err, errNotCalDAV), errors.Is(err, errNotCardDAV):
 		return api.NewError(api.CodeServerError, "%s", transport.CleanMessage(err.Error()))
 	}
 	return api.NewError(api.CodeNetworkError, "%s", transport.CleanMessage(err.Error()))

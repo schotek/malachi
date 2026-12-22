@@ -33,6 +33,11 @@ extension MainWindowController {
             // window, a notification) gets no `windowDidUpdate`.
             refreshTouchBar()
         }
+        // Calendar from the Tasks view: the calendar's last view.
+        if newMode == .calendar, mode == .calendar, tasksPageShown {
+            hideTasks()
+            return
+        }
         guard newMode != mode, let window else { return }
         let owner = Self.focusOwner(window.firstResponder)
         // Before the views leave the window: AppKit would hand the
@@ -52,6 +57,7 @@ extension MainWindowController {
             calendarExtras.responder = owner
             // The assistant panel goes back to the mail's split view (D28).
             returnAssistantToMail()
+            leaveTasks()
         }
         mode = newMode
         modeSwitched()
@@ -247,6 +253,9 @@ extension MainWindowController {
         case .board:
             window.title = Board.texts().board
             window.subtitle = board.view.subtitle
+        case .calendar where tasksPageShown:
+            window.title = Tasks.viewTitle
+            window.subtitle = tasksPage.headerSubtitle
         case .calendar:
             window.title = calendarController.title
             window.subtitle = calendarController.subtitle
@@ -294,11 +303,32 @@ extension MainWindowController {
     /// The toolbar's switch (the selected segment) and View ▸ Mail, Board,
     /// Calendar (the item's tag).
     @objc func setWindowMode(_ sender: Any?) {
-        guard let index = Self.chosenIndex(sender), let m = Board.Mode(rawValue: index) else {
+        guard let index = Self.chosenIndex(sender) else {
             syncModeSwitches()
             return
         }
+        if index == ModeSwitch.tasksIndex {
+            showTasks()
+            syncModeSwitches()
+            return
+        }
+        guard let m = Board.Mode(rawValue: index) else {
+            syncModeSwitches()
+            return
+        }
+        // Calendar chosen from another mode shows the calendar's last view,
+        // not a Tasks view left open (Omarchy's showCalendar): the page
+        // comes in with it already hidden.
+        if m == .calendar, mode != .calendar, tasksPage.shown {
+            hideTasks()
+        }
         setMode(m)
+    }
+
+    /// The switches' segment for what the window shows: the mode's, Tasks'
+    /// while the Calendar shows its Tasks view.
+    var modeSwitchIndex: Int {
+        tasksPageShown ? ModeSwitch.tasksIndex : mode.rawValue
     }
 
     /// The `Board.Command` a selector stands for, nil for an action the
@@ -365,9 +395,23 @@ extension MainWindowController {
         mailFocusFallback?()
     }
 
-    private func syncModeSwitches() {
-        for item in modeSwitches where item.selectedIndex != mode.rawValue {
-            item.selectedIndex = mode.rawValue
+    func syncModeSwitches() {
+        applyModeSwitches()
+        // Once more after the mode's toolbar is in the window: a switch
+        // whose toolbar was out of the window kept the segment the user
+        // had clicked there drawn selected (Mail showing with Calendar
+        // selected, 2026-12-16).
+        DispatchQueue.main.async { [weak self] in
+            self?.applyModeSwitches()
+        }
+    }
+
+    /// Every segment of every switch, also where the group already reports
+    /// the index (its drawn segment may differ).
+    private func applyModeSwitches() {
+        let index = modeSwitchIndex
+        for item in modeSwitches {
+            item.show(index, in: window)
         }
     }
 }
@@ -398,34 +442,60 @@ final class BoardWindowExtras {
     var account = Board.AccountFilter.all
 }
 
-/// The Mail/Board/Calendar switch of the toolbars: three segments with
+/// The Mail/Board/Calendar/Tasks switch of the toolbars: four segments with
 /// icons (a text would not fit the sidebar's section at its 200 pt minimum
 /// next to the window's buttons and the sidebar toggle), the labels as
 /// tooltips and accessibility descriptions. A segment's index is the mode's
-/// raw value; the keys are View ▸ Show Mail (⌘1), Show Board (⌘2) and Show
-/// Calendar (⌘3).
+/// raw value, Tasks' `tasksIndex`; the keys are View ▸ Show Mail (⌘1), Show
+/// Board (⌘2), Show Calendar (⌘3) and Tasks (⌘⌃5).
 @MainActor
 enum ModeSwitch {
-    static func item(_ id: NSToolbarItem.Identifier, selected: Board.Mode = Board.initialMode) -> NSToolbarItemGroup {
+    /// The Tasks segment after Calendar (docs/plans/tasks.md §17, the
+    /// Omarchy client's button after Calendar): no `Board.Mode` of its own,
+    /// it is the Calendar mode with the Tasks view (Tasks/TasksIntegration).
+    static let tasksIndex = Board.Mode.allCases.count
+
+    /// The segments' names: the modes', then Tasks.
+    static var labels: [String] {
         let t = Board.texts()
-        let modes = Board.Mode.allCases
-        let labels = modes.map(t.name)
-        let images = modes.map { m in
-            Icon.symbol(symbol(m), size: .toolbar, description: labels[m.rawValue])
+        return Board.Mode.allCases.map(t.name) + [Tasks.viewTitle]
+    }
+
+    /// The segments' symbols in the same order.
+    static var symbols: [String] {
+        Board.Mode.allCases.map(symbol) + [tasksSymbol]
+    }
+
+    /// The Tasks segment's symbol.
+    static let tasksSymbol = "checklist"
+
+    /// The narrowest sidebar that holds the switch beside the window's
+    /// buttons: the four segments take 160 pt with the SDK 26+ look, which
+    /// a 240 pt sidebar sent to the overflow menu (measured 2026-12-16,
+    /// it fits from 264 pt). The sidebars of Mail, the Board's List and
+    /// the Calendar keep at least this.
+    static let sidebarMinimum: CGFloat = 264
+
+    /// The switch of a toolbar (`ModeSwitchItem`): `index` (else the
+    /// mode's) selected.
+    static func item(_ id: NSToolbarItem.Identifier, selected: Board.Mode = Board.initialMode, index: Int? = nil)
+        -> ModeSwitchItem
+    {
+        let labels = Self.labels
+        let images = zip(symbols, labels).map { s, l in
+            Icon.symbol(s, size: .toolbar, description: l)
         }
-        let group = NSToolbarItemGroup(
+        let group = ModeSwitchItem(
             itemIdentifier: id, images: images, selectionMode: .selectOne, labels: labels, target: nil,
             action: Action.setWindowMode)
         group.controlRepresentation = .expanded
-        group.selectedIndex = selected.rawValue
+        group.selectedIndex = index ?? selected.rawValue
         tagSegments(group, titles: labels, action: Action.setWindowMode)
         // No label under the segments: each icon is narrower than its
         // mode's name, which ran into the next item's label with the
         // toolbar's labels shown and in the palette's default set
         // (docs/plans/toolbar-customization.md, B1). The names stay the
-        // segments' tooltips and accessibility descriptions. No palette
-        // label either: AppKit shows it in the default set when the label
-        // is empty, cut to the switch's width ("P", B1).
+        // segments' tooltips and accessibility descriptions.
         for sub in group.subitems {
             sub.label = ""
         }
@@ -434,23 +504,30 @@ enum ModeSwitch {
         return group
     }
 
+    /// The segmented control the palette shows for the switch.
+    static func control(selected: Int, target: AnyObject?, action: Selector?) -> NSSegmentedControl {
+        let labels = Self.labels
+        let images = zip(symbols, labels).map { s, l in
+            Icon.symbol(s, size: .toolbar, description: l)
+        }
+        let control = NSSegmentedControl(images: images, trackingMode: .selectOne, target: target, action: action)
+        for (i, l) in labels.enumerated() {
+            control.setToolTip(l, forSegment: i)
+        }
+        control.selectedSegment = selected
+        control.sizeToFit()
+        return control
+    }
+
     /// The switch as the customization palette shows it (its default
-    /// set): a plain item whose view is a segmented control of the three
-    /// icons, sized to them. AppKit measured the item group narrower than
-    /// its segments there, with or without labels, and the next item ran
-    /// over it (B1 of docs/plans/toolbar-customization.md).
+    /// set): a plain item with the same control, not acting.
     /// `navigational` as the toolbar's own switch (the Board's Columns and
     /// Today, which have no sidebar section): ahead of the title.
-    static func paletteItem(_ id: NSToolbarItem.Identifier, selected: Board.Mode, navigational: Bool = false) -> NSToolbarItem {
-        let t = Board.texts()
-        let images = Board.Mode.allCases.map { m in
-            Icon.symbol(symbol(m), size: .toolbar, description: t.name(m))
-        }
-        let control = NSSegmentedControl(images: images, trackingMode: .selectOne, target: nil, action: nil)
-        control.selectedSegment = selected.rawValue
-        control.sizeToFit()
+    static func paletteItem(
+        _ id: NSToolbarItem.Identifier, selected: Board.Mode, navigational: Bool = false, index: Int? = nil
+    ) -> NSToolbarItem {
         let it = NSToolbarItem(itemIdentifier: id)
-        it.view = control
+        it.view = control(selected: index ?? selected.rawValue, target: nil, action: nil)
         it.label = ""
         it.paletteLabel = ""
         it.isNavigational = navigational
@@ -479,5 +556,49 @@ enum ModeSwitch {
             form.tag = index
             sub.menuFormRepresentation = form
         }
+    }
+}
+
+/// The Mail/Board/Calendar/Tasks switch as a toolbar item: the item group
+/// of four segments (`ModeSwitch.item`), as the three of Mail/Board/Calendar
+/// were, whose segments send `setWindowMode:` (the group is the sender:
+/// `MainWindowController.chosenIndex` reads its selected index; the
+/// tagged menu forms serve the overflow menu). The window's validation
+/// disables the Board segment while Show the Board is off.
+///
+/// With the SDK 26+ look a group whose toolbar was out of the window kept
+/// drawing the segment the user had clicked there, and setting
+/// `selectedIndex` did not redraw it (Mail showing with Tasks selected,
+/// 2026-12-16): `show(_:)` sets the segmented control AppKit draws for the
+/// group as well.
+@MainActor
+final class ModeSwitchItem: NSToolbarItemGroup {
+    /// Selects `index` in the group and in the control drawn for it, once
+    /// the group is in a window.
+    func show(_ index: Int, in window: NSWindow?) {
+        if selectedIndex != index {
+            selectedIndex = index
+        }
+        guard let root = window?.contentView?.superview else { return }
+        for control in Self.controls(in: root) where control.selectedSegment != index {
+            control.selectedSegment = index
+        }
+    }
+
+    /// The segmented controls of the window's frame view that draw a mode
+    /// switch: four segments whose tooltips are the switch's names.
+    private static func controls(in view: NSView) -> [NSSegmentedControl] {
+        var found: [NSSegmentedControl] = []
+        let labels = ModeSwitch.labels
+        func walk(_ v: NSView) {
+            if let c = v as? NSSegmentedControl, c.segmentCount == labels.count,
+               (0..<c.segmentCount).allSatisfy({ c.toolTip(forSegment: $0) == labels[$0] || c.label(forSegment: $0) == labels[$0] || (c.image(forSegment: $0)?.accessibilityDescription ?? "") == labels[$0] })
+            {
+                found.append(c)
+            }
+            v.subviews.forEach(walk)
+        }
+        walk(view)
+        return found
     }
 }

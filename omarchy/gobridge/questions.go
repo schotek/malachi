@@ -221,13 +221,19 @@ func (b *Bridge) scopeQuestion(owner string, q calendar.ScopeQuestion, answer fu
 // editorCloseQuestion is the editor's Save / Discard / Cancel (askClose):
 // Cancel, Discard destructive, Save suggested and the default.
 func (b *Bridge) editorCloseQuestion(q calendar.Question, answer func(calendarctl.Answer)) {
+	b.editorCloseQuestionOwned(ownerEditor, q, answer)
+}
+
+// editorCloseQuestionOwned is editorCloseQuestion for owner (the task
+// editor's, which is worded and ordered the same).
+func (b *Bridge) editorCloseQuestionOwned(owner string, q calendar.Question, answer func(calendarctl.Answer)) {
 	cancel := calendar.Cancel(translator{b.host})
 	choices := []questionChoice{{choiceCancel, cancel, styleDefault}}
 	if q.Alternative != "" {
 		choices = append(choices, questionChoice{choiceAlternative, q.Alternative, styleDestructive})
 	}
 	choices = append(choices, questionChoice{choiceConfirm, q.Confirm, styleSuggested})
-	b.askQuestion(questionEvent{Owner: ownerEditor, Heading: q.Heading, Body: q.Body, Confirm: q.Confirm,
+	b.askQuestion(questionEvent{Owner: owner, Heading: q.Heading, Body: q.Body, Confirm: q.Confirm,
 		Alternative: q.Alternative, Cancel: cancel, Choices: choices, Default: choiceConfirm},
 		func(c string) { answer(answerOf(c)) })
 }

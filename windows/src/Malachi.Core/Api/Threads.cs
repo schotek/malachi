@@ -96,6 +96,14 @@ public sealed record ThreadSummary
     /// </summary>
     [JsonPropertyName("draftCount")]
     public int DraftCount { get; init; }
+
+    /// <summary>
+    /// How many members of the thread in scope have an open linked task
+    /// (<see cref="MessageSummary.HasTask"/>; docs/api.md §4.23). Absent when 0
+    /// (omitempty, unlike sentCount and draftCount).
+    /// </summary>
+    [JsonPropertyName("taskCount")]
+    public int? TaskCount { get; init => field = value is > 0 ? value : null; }
 }
 
 /// <summary>
@@ -146,6 +154,10 @@ public sealed record ThreadListResult
     /// <summary>The next cursor and the total.</summary>
     [JsonPropertyName("page")]
     public required PageInfo Page { get; init; }
+
+    /// <summary>As <see cref="MessageListResult.Drafts"/>: the drafts of a Drafts folder that have no row yet.</summary>
+    [JsonPropertyName("drafts")]
+    public IReadOnlyList<Draft>? Drafts { get; init; }
 }
 
 /// <summary>

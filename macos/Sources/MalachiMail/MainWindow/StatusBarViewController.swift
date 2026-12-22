@@ -25,6 +25,10 @@ import MalachiCore
 /// too narrow for both (lower compression resistance), and is hidden when
 /// empty. macOS-only, like the board.
 ///
+/// Before the bar's end, in every mode, the hint of the drafts an assistant
+/// left that the user has not opened (`attachWaiting`, window.blp
+/// `status_drafts`); hidden while none waits.
+///
 /// At the very end, Report an Issue (window.blp) opens the website's
 /// report form, the About panel's link (`AppLinks.reportIssue`); it keeps
 /// its width, the note and then the line give way.
@@ -44,6 +48,9 @@ final class StatusBarViewController: NSViewController {
     static let inset: CGFloat = 12
     /// Between the spinner, the icon and the text (window.blp `spacing: 8`).
     static let spacing: CGFloat = 8
+    /// The hint of waiting drafts at its widest (window.blp
+    /// `max-width-chars: 60`).
+    static let waitingMaxWidth: CGFloat = 380
 
     let sync: SyncController
     let mailbox: MailboxController
@@ -56,11 +63,17 @@ final class StatusBarViewController: NSViewController {
     /// `showOutbox`), after the popover closed.
     var onShowOutbox: (@MainActor (AccountID) -> Void)?
 
+    /// The hint of waiting drafts was clicked (waiting_drafts.go
+    /// `openWaitingDrafts`).
+    var onWaitingDrafts: (@MainActor () -> Void)?
+
     private let spinner = Spinner(size: 16)
     private let connectionIcon = NSImageView()
     private let statusButton = NSButton(title: "", target: nil, action: nil)
     /// The board's triage line at the trailing end (`setNote`).
     private let noteLabel = NSTextField(labelWithString: "")
+    /// The drafts an assistant left (`attachWaiting`).
+    private let waitingButton = NSButton(title: "", target: nil, action: nil)
     /// Report an Issue at the trailing end.
     private let reportButton = NSButton(title: "", target: nil, action: nil)
     /// More AI Features: only in the App Store build.
@@ -136,6 +149,21 @@ final class StatusBarViewController: NSViewController {
         // Below the sync line's: the note truncates first.
         noteLabel.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(rawValue: 200), for: .horizontal)
 
+        // window.blp's status_drafts: the text gives way to the sync line,
+        // never the other way round.
+        waitingButton.isBordered = false
+        waitingButton.image = Icon.image("document-edit-symbolic", size: .small)
+        waitingButton.imagePosition = .imageLeading
+        waitingButton.imageHugsTitle = true
+        waitingButton.lineBreakMode = .byTruncatingTail
+        waitingButton.font = Typo.caption
+        waitingButton.contentTintColor = .secondaryLabelColor
+        waitingButton.target = self
+        waitingButton.action = #selector(openWaitingDrafts(_:))
+        waitingButton.isHidden = waitingButton.title.isEmpty
+        waitingButton.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        waitingButton.setContentCompressionResistancePriority(NSLayoutConstraint.Priority(rawValue: 240), for: .horizontal)
+
         // window.blp's Report an Issue.
         reportButton.isBordered = false
         reportButton.title = L10n.T("Report an Issue")
@@ -149,7 +177,7 @@ final class StatusBarViewController: NSViewController {
         reportButton.setContentHuggingPriority(.required, for: .horizontal)
         reportButton.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
 
-        let row = NSStackView(views: [spinner, connectionIcon, statusButton, noteLabel, reportButton])
+        let row = NSStackView(views: [spinner, connectionIcon, statusButton, noteLabel, waitingButton, reportButton])
         row.orientation = .horizontal
         row.alignment = .centerY
         row.distribution = .fill
@@ -166,6 +194,7 @@ final class StatusBarViewController: NSViewController {
             row.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
             row.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: Self.inset),
             row.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -Self.inset),
+            waitingButton.widthAnchor.constraint(lessThanOrEqualToConstant: Self.waitingMaxWidth),
             connectionIcon.widthAnchor.constraint(equalToConstant: 16),
             connectionIcon.heightAnchor.constraint(equalToConstant: 16),
         ])
@@ -261,6 +290,45 @@ final class StatusBarViewController: NSViewController {
     private func refreshStatusPopover() {
         let mailbox = mailbox
         content.update(sync.accountStatuses()) { mailbox.model.outboxKey($0) != nil }
+    }
+
+    // MARK: Waiting drafts
+
+    /// Shows `controller`'s hint in every mode and follows it
+    /// (waiting_drafts.go `showWaitingDrafts`). The subject it names is
+    /// plain text.
+    func attachWaiting(_ controller: WaitingDraftsController) {
+        let show: @MainActor () -> Void = { [weak self, weak controller] in
+            guard let self, let controller else { return }
+            self.showWaiting(controller.text, tooltip: controller.tooltip)
+        }
+        controller.onChange = show
+        show()
+    }
+
+    private func showWaiting(_ text: String, tooltip: String) {
+        waitingButton.title = text
+        waitingButton.setAccessibilityLabel(text)
+        waitingButton.toolTip = tooltip
+        waitingButton.isHidden = text.isEmpty
+    }
+
+    /// The development step `waiting-drafts`: the hint for invented drafts
+    /// and the widths of the bar's parts.
+    func developmentShowWaiting(_ drafts: [Draft]) -> String {
+        showWaiting(PendingDraft.waitingText(drafts), tooltip: PendingDraft.waitingTooltip(drafts))
+        view.layoutSubtreeIfNeeded()
+        let part: (NSView) -> String = { v in
+            let f = v.convert(v.bounds, to: self.view)
+            return v.isHidden ? "hidden"
+                : String(format: "%.0f…%.0f of %.0f", f.minX, f.maxX, v.fittingSize.width)
+        }
+        return "bar \(Int(view.bounds.width)) line \(part(statusButton)) note \(part(noteLabel))"
+            + " waiting \(part(waitingButton)) report \(part(reportButton)) '\(waitingButton.title)'"
+    }
+
+    @objc private func openWaitingDrafts(_ sender: Any?) {
+        onWaitingDrafts?()
     }
 
     // MARK: Report an Issue

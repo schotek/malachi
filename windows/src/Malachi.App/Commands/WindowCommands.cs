@@ -41,6 +41,7 @@ public sealed class WindowCommands
             [ShortcutCommand.ShowBoard] = ShowBoard,
             [ShortcutCommand.ShowCalendar] = ShowCalendar,
             [ShortcutCommand.NewEvent] = NewEvent,
+            [ShortcutCommand.NewTask] = NewTask,
             [ShortcutCommand.MainMenu] = MainMenu,
             [ShortcutCommand.Undo] = Undo,
             [ShortcutCommand.Reply] = Reply,
@@ -73,7 +74,7 @@ public sealed class WindowCommands
         ChangeStatus.CanExecute = () => flags.ChangeStatus;
         // Print takes one row, or several up to Print.MaxMessages (macOS's
         // validation of printMail:); the Calendar's screen says otherwise.
-        Print.CanExecute = () => flags.On && flags.Count <= Core.Printing.Print.MaxMessages;
+        Print.CanExecute = () => flags.On && !flags.Pending && flags.Count <= Core.Printing.Print.MaxMessages;
     }
 
     /// <summary>app.compose (Ctrl+N).</summary>
@@ -121,6 +122,9 @@ public sealed class WindowCommands
     /// calendar's page).
     /// </summary>
     public AppCommand NewEvent { get; } = new(nameof(NewEvent));
+
+    /// <summary>New Task (Ctrl+Shift+T, macOS newTask:): the main window's, in every mode.</summary>
+    public AppCommand NewTask { get; } = new(nameof(NewTask));
 
     /// <summary>The main window's primary menu (F10), while its button is shown.</summary>
     public AppCommand MainMenu { get; } = new(nameof(MainMenu));

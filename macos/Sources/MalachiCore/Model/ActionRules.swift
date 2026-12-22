@@ -75,6 +75,11 @@ public struct ActionFlags: Sendable, Equatable {
     /// to eWay-CRM need one account and are off
     /// (`Selection.combineAccounts`). Never for one row.
     public var mixedAccounts = false
+    /// A selected row is a draft without a copy in the Drafts folder yet
+    /// (`PendingDraft`), no message: alone it opens and goes to Trash, among
+    /// others nothing is allowed. Print and the assistant follow it, which
+    /// the other flags do not name.
+    public var pending = false
 
     public init(
         count: Int = 0, open: Bool = false, on: Bool = false, outbox: Bool = false, flagged: Bool = false, reply: Bool = false, replyAll: Bool = false,
@@ -125,6 +130,9 @@ public func messageActionState(_ row: ListRow?, on: Bool = true, model: MailMode
         return idleActionState(model)
     }
     let s = row.message
+    if PendingDraft.isRow(s.id) {
+        return pendingActionState(model)
+    }
     let outbox = model.inOutbox(s)
     var flagged = hasFlag(s.flags, .flagged)
     var seen = hasFlag(s.flags, .seen)
@@ -157,6 +165,37 @@ public func messageActionState(_ row: ListRow?, on: Bool = true, model: MailMode
         comment: supported.comment,
         unsupported: unsupportedActions(supported)
     )
+}
+
+/// The actions the selected rows allow (selection.go `selectionState`): one
+/// row's own, several combined (`Selection.combineAccounts`), but nothing
+/// with a pending draft among several (pending_drafts.go
+/// `severalWithPending`).
+public func selectionActionState(_ rows: [ListRow], model: MailModel) -> ActionFlags {
+    guard rows.count > 1 else {
+        return messageActionState(rows.first, model: model)
+    }
+    if rows.contains(where: { PendingDraft.isRow($0.message.id) }) {
+        var f = idleActionState(model)
+        f.count = rows.count
+        f.on = true
+        f.pending = true
+        return f
+    }
+    return Selection.combineAccounts(
+        rows.map { messageActionState($0, model: model) }, accounts: rows.map { $0.message.accountId })
+}
+
+/// A pending draft's row (pending_drafts.go `pendingActionState`): it opens
+/// in the compose window and can be discarded, nothing else.
+private func pendingActionState(_ model: MailModel) -> ActionFlags {
+    var f = idleActionState(model)
+    f.count = 1
+    f.on = true
+    f.open = true
+    f.pending = true
+    f.trash = !f.unsupported.contains(.trash)
+    return f
 }
 
 /// The flags with nothing selected: every action off, and what the listed

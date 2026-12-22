@@ -99,6 +99,16 @@ public final class Settings {
         /// agenda; default week); written whenever the view changes
         /// (`CalendarController.setView`).
         case calendarView = "calendar-view"
+        /// The Calendar shows the Tasks view (the gschema's, shared with the
+        /// other clients); `calendar-view` keeps the last of its four views
+        /// (docs/plans/tasks.md §17).
+        case calendarTasksView = "calendar-tasks-view"
+        /// Show the tasks due on each day in the Week, Day and Month views
+        /// (Settings → Calendar → Tasks; ui/internal/settings).
+        case tasksInCalendar = "tasks-in-calendar"
+        /// Hide a done task this many days after it was done; 0 keeps them
+        /// (0–`tasksHideDoneDaysMax`).
+        case tasksHideDoneDays = "tasks-hide-done-days"
         /// Which address books complete the recipients of a new message
         /// (Settings → Contacts → Recipient Suggestions):
         /// `ContactSearchScope`'s values, `account` (default) or `all`;
@@ -217,6 +227,9 @@ public final class Settings {
             Key.boardLastMode.rawValue: Board.Mode.mail.nick,
             Key.boardAccountFilter.rawValue: "",
             Key.calendarView.rawValue: Cal.defaultView.nick,
+            Key.calendarTasksView.rawValue: false,
+            Key.tasksInCalendar.rawValue: true,
+            Key.tasksHideDoneDays.rawValue: 7,
             Key.contactsSuggestScope.rawValue: ContactSearchScope.account.rawValue,
             Key.accountServicesDismissed.rawValue: [String](),
             Key.messageWindowWidth.rawValue: messageWindowDefaultWidth,
@@ -442,6 +455,34 @@ public final class Settings {
     public var favouriteFolders: [String] {
         get { stringList(.favouriteFolders) }
         set { set(.favouriteFolders, newValue) }
+    }
+
+    // MARK: Tasks
+
+    /// tasks-hide-done-days' range in the gschema.
+    public static let tasksHideDoneDaysMax = 365
+
+    /// The Calendar shows the Tasks view (macOS only, like Omarchy's key);
+    /// written only when it changes.
+    public var calendarTasksView: Bool {
+        get { bool(.calendarTasksView) }
+        set { if newValue != bool(.calendarTasksView) { set(.calendarTasksView, newValue) } }
+    }
+
+    /// "Tasks in Week and Month"; written only when it changes.
+    public var tasksInCalendar: Bool {
+        get { bool(.tasksInCalendar) }
+        set { if newValue != bool(.tasksInCalendar) { set(.tasksInCalendar, newValue) } }
+    }
+
+    /// "Hide Done Tasks" in days (0 keeps them); a value outside the
+    /// gschema's range is ignored, written only when it changes.
+    public var tasksHideDoneDays: Int {
+        get { integer(.tasksHideDoneDays) }
+        set {
+            guard (0...Self.tasksHideDoneDaysMax).contains(newValue), newValue != integer(.tasksHideDoneDays) else { return }
+            set(.tasksHideDoneDays, newValue)
+        }
     }
 
     /// Not Now of the offers to sync an account's calendar or contacts

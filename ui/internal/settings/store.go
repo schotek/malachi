@@ -178,6 +178,21 @@ var ContactsSuggestScopes = []string{"account", "all"}
 // (accountservices.DismissKey). Must match the gschema.
 const KeyAccountServicesDismissed = "account-services-dismissed"
 
+// Keys of the tasks' display settings (Preferences → Calendar → Tasks):
+// show the due tasks in the Week, Day and Month views, and hide done tasks
+// after this many days (0 keeps them). Must match the gschema.
+const (
+	KeyTasksInCalendar   = "tasks-in-calendar"
+	KeyTasksHideDoneDays = "tasks-hide-done-days"
+)
+
+// KeyCalendarTasksView is the Tasks view shown last: the window opens
+// there again when it starts in the Calendar. Must match the gschema.
+const KeyCalendarTasksView = "calendar-tasks-view"
+
+// TasksHideDoneDaysMax must match tasks-hide-done-days' <range>.
+const TasksHideDoneDaysMax = 365
+
 // ColorScheme is the nick of the ColorScheme enum in the gschema.
 type ColorScheme string
 
@@ -329,6 +344,10 @@ var defaults = map[string]any{
 
 	KeyAccountServicesDismissed: []string(nil),
 
+	KeyTasksInCalendar:   true,
+	KeyTasksHideDoneDays: 7,
+	KeyCalendarTasksView: false,
+
 	toolbar.Key(toolbar.BarMail):      []string(nil),
 	toolbar.Key(toolbar.BarBoardList): []string(nil),
 	toolbar.Key(toolbar.BarBoardFlow): []string(nil),
@@ -339,8 +358,11 @@ var defaults = map[string]any{
 // Store reads and writes preferences. All methods must be called from the
 // GTK main loop; change handlers run there too, so no glib.IdleAdd is needed.
 type Store struct {
-	gs  *gio.Settings  // nil in the in-memory fallback
-	mem map[string]any // in-memory values (fallback only)
+	gs *gio.Settings // nil in the in-memory fallback
+	// schema checks a value of SetValue against the gschema's range or
+	// enum (nil in the in-memory fallback).
+	schema *gio.SettingsSchema
+	mem    map[string]any // in-memory values (fallback only)
 
 	handlers map[string]map[int]func()
 	nextID   int
@@ -364,6 +386,7 @@ func open(schemaID string, log *slog.Logger) *Store {
 
 	s := &Store{
 		gs:       gio.NewSettings(schemaID),
+		schema:   src.Lookup(schemaID, true),
 		handlers: make(map[string]map[int]func()),
 	}
 	// GSettings only emits "changed" for keys that were read after the
@@ -737,6 +760,38 @@ func (s *Store) SetAccountServicesDismissed(v []string) {
 		return
 	}
 	s.set(KeyAccountServicesDismissed, v)
+}
+
+// TasksInCalendar is "Tasks in Week and Month".
+func (s *Store) TasksInCalendar() bool { return s.boolean(KeyTasksInCalendar) }
+
+// SetTasksInCalendar writes it only when it changed.
+func (s *Store) SetTasksInCalendar(v bool) {
+	if s.TasksInCalendar() != v {
+		s.set(KeyTasksInCalendar, v)
+	}
+}
+
+// CalendarTasksView reports the Tasks view shown last.
+func (s *Store) CalendarTasksView() bool { return s.boolean(KeyCalendarTasksView) }
+
+// SetCalendarTasksView writes it only when it changed.
+func (s *Store) SetCalendarTasksView(v bool) {
+	if s.CalendarTasksView() != v {
+		s.set(KeyCalendarTasksView, v)
+	}
+}
+
+// TasksHideDoneDays is "Hide Done Tasks" in days (0 keeps them).
+func (s *Store) TasksHideDoneDays() int { return s.integer(KeyTasksHideDoneDays) }
+
+// SetTasksHideDoneDays writes it only when it changed; a value outside
+// the gschema's range is ignored.
+func (s *Store) SetTasksHideDoneDays(v int) {
+	if v < 0 || v > TasksHideDoneDaysMax || s.TasksHideDoneDays() == v {
+		return
+	}
+	s.set(KeyTasksHideDoneDays, v)
 }
 
 // CollapsedFolders and CollapsedAccounts are the folded-away nodes of the

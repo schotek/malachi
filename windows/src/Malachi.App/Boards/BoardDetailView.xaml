@@ -423,6 +423,22 @@ TextBlock.Text.
                                     VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="BoardShowDeadlineEvent"
                                     Click="OnShowDeadlineEventClick" />
+                                <!-- To Tasks… beside Add to Calendar…, or the mark of the
+                                     task made of the deadline (board_tasks.go dueActionsRow). -->
+                                <HyperlinkButton
+                                    x:Name="DueTaskLink"
+                                    Padding="2,0"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="BoardDueToTasks"
+                                    Click="OnDueTaskClick"
+                                    Visibility="Collapsed" />
+                                <HyperlinkButton
+                                    x:Name="DueTaskMark"
+                                    Padding="2,0"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="BoardDueInTasks"
+                                    Click="OnDueTaskMarkClick"
+                                    Visibility="Collapsed" />
                             </reader:WrapBox>
                             <TextBlock
                                 x:Name="DueQuoteText"
@@ -454,31 +470,9 @@ TextBlock.Text.
                                 x:Name="TasksHeading"
                                 AutomationProperties.HeadingLevel="Level3"
                                 Style="{StaticResource AssistantHeadingStyle}" />
-                            <ItemsControl x:Name="TasksList" IsTabStop="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <Grid Margin="0,0,0,6" ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Ellipse
-                                                Width="12"
-                                                Height="12"
-                                                Margin="0,4,0,0"
-                                                VerticalAlignment="Top"
-                                                Stroke="{ThemeResource BoardAssistantBrush}"
-                                                StrokeThickness="1.5" />
-                                            <TextBlock
-                                                Grid.Column="1"
-                                                IsTextSelectionEnabled="True"
-                                                Style="{StaticResource BodyTextBlockStyle}"
-                                                Text="{x:Bind}"
-                                                TextWrapping="Wrap" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <!-- Each to-do with Add to Tasks… or its task's mark
+                                 (BoardDetailView.xaml.cs FillTodos, board_tasks.go todoRow). -->
+                            <StackPanel x:Name="TasksList" AutomationProperties.AutomationId="BoardTodos" />
                         </StackPanel>
 
                         <!-- The case's open promises (GTK renderDetailCommitments). -->

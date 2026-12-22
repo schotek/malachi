@@ -198,6 +198,7 @@ final class AccountRowCell: NSTableCellView, PrefsGroupMember {
         case Integrations.calDAVIcon: return "calendar"
         case Integrations.ewayIcon: return Icon.crmSymbol
         case Integrations.aiIcon: return "sparkles"
+        case Integrations.storageIcon: return "externaldrive.connected.to.line.below"
         default: return "envelope"
         }
     }

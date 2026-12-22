@@ -93,6 +93,11 @@ RemoveQuestion removeQuestion(const Account &account, const Catalog &tr) {
             tr.t(QStringLiteral("_Remove")), tr.t(QStringLiteral("Also delete _drafts and downloaded data"))};
 }
 
+bool statusNeedsUser(const SyncState &s) {
+    return syncstatus::certificateOf(s) != syncstatus::Certificate::None || s.status == SyncStatus::AuthRequired
+        || s.status == SyncStatus::Error;
+}
+
 } // namespace accountspage
 
 using namespace accountspage;
@@ -129,6 +134,10 @@ QVariant AccountsPage::data(const QModelIndex &index, int role) const {
         return a.enabled;
     case OffersSwitchRole:
         return integrations::rowFor(a, *m_catalog).offersSwitch;
+    case LineRole:
+        return integrations::serviceLine(a, *m_catalog);
+    case AttentionRole:
+        return statusNeedsUser(a.state);
     case SignInRole:
         return signin::needsBrowserSignIn(a);
     case BusyRole:
@@ -146,7 +155,8 @@ QHash<int, QByteArray> AccountsPage::roleNames() const {
     return {
         {AccountIdRole, "accountId"}, {TitleRole, "title"},         {SubtitleRole, "subtitle"},
         {BadgeRole, "badge"},         {StatusRole, "status"},       {EnabledRole, "enabled"},
-        {OffersSwitchRole, "offersSwitch"}, {SignInRole, "signIn"}, {BusyRole, "busy"},
+        {OffersSwitchRole, "offersSwitch"}, {SignInRole, "signIn"},
+        {LineRole, "line"},           {AttentionRole, "attention"}, {BusyRole, "busy"},
         {CanMoveUpRole, "canMoveUp"}, {CanMoveDownRole, "canMoveDown"},
     };
 }
@@ -186,6 +196,19 @@ void AccountsPage::shownChanged(const QString &accountId) {
         emit changed();
 }
 
+// The capsule of an integration's row. accountHeaderBadge knows the mail
+// kinds, Jira and eWay-CRM and says IMAP for everything else, so a CalDAV
+// account names its own kind and the others (an AI provider's "API key",
+// nothing for a web storage) have integrations.Row's Badge.
+static QString integrationBadge(const Account &a, const QString &rowBadge) {
+    switch (a.config.kind) {
+    case AccountKind::Jira:
+    case AccountKind::Eway: return foldertree::accountHeaderBadge(a);
+    case AccountKind::CalDav: return QStringLiteral("CALDAV");
+    default: return rowBadge;
+    }
+}
+
 QVariantList AccountsPage::integrationRows() const {
     QVariantList out;
     for (const Account &a : m_others) {
@@ -193,7 +216,10 @@ QVariantList AccountsPage::integrationRows() const {
         out.append(QVariantMap{{QStringLiteral("accountId"), a.id},
                                {QStringLiteral("title"), r.title},
                                {QStringLiteral("subtitle"), r.subtitle},
-                               {QStringLiteral("badge"), foldertree::accountHeaderBadge(a)},
+                               {QStringLiteral("badge"), integrationBadge(a, r.badge)},
+                               {QStringLiteral("line"), integrations::serviceLine(a, *m_catalog)},
+                               {QStringLiteral("glyph"), integrations::serviceGlyph(a.config.kind)},
+                               {QStringLiteral("attention"), statusNeedsUser(a.state)},
                                {QStringLiteral("status"), accountStatusText(a.state, *m_catalog)},
                                {QStringLiteral("enabled"), a.enabled},
                                {QStringLiteral("offersSwitch"), r.offersSwitch},

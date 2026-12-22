@@ -171,6 +171,10 @@ type BoardAnnotation struct {
 	At       time.Time
 	// Stale: InputKey is not the case's current one.
 	Stale bool
+	// TaskLinks are the tasks the user made of items of Tasks
+	// (board_case_tasks of source task whose text an item still has),
+	// by item. Read only.
+	TaskLinks []BoardTaskLink
 }
 
 // BoardDue is an annotation's deadline with its quote.
@@ -190,6 +194,11 @@ type BoardDue struct {
 	// (board_case_events with the same due_at, its event still in
 	// cal_events); "" when none. Read only.
 	EventID string
+	// TaskID is the task the user made of this deadline (board_case_tasks
+	// of source due with the same due_at, its task still stored); "" when
+	// none. TaskDone: that task is done or cancelled. Read only.
+	TaskID   string
+	TaskDone bool
 }
 
 // boardDueNoon says whether t is exactly noon UTC: how a bare date is
@@ -219,6 +228,9 @@ const boardCaseSelect = `SELECT c.id, c.account_id, c.thread_id, c.rule_state, c
 		COALESCE(a.run_id, ''), COALESCE(a.created_at, ''), COALESCE(a.due_all_day, 0), COALESCE(a.due_starts, 0),
 		COALESCE((SELECT e.event_id FROM board_case_events e JOIN cal_events ce ON ce.id = e.event_id
 			WHERE e.case_id = c.id AND a.due_at != '' AND e.due_at = a.due_at ORDER BY e.created_at DESC, e.event_id LIMIT 1), ''),
+		COALESCE((SELECT bt.task_id || ' ' || t.status FROM board_case_tasks bt JOIN tasks t ON t.id = bt.task_id
+			WHERE bt.case_id = c.id AND bt.source = 'due' AND a.due_at != '' AND bt.due_at = a.due_at
+			ORDER BY bt.created_at DESC, bt.task_id LIMIT 1), ''),
 		d.id IS NOT NULL, COALESCE(substr(d.text_body, 1, ?), ''), COALESCE(d.updated_at, '')
 	FROM board_cases c
 	LEFT JOIN board_annotations a ON a.case_id = c.id
@@ -229,7 +241,7 @@ func scanBoardCase(row scanner) (BoardCase, error) {
 	var ruleState, ruleReason, person, date, issueKey, issueStatus, issueCat, computed string
 	var userState, userAt, doneAt, remindAt, orphaned, created string
 	var unread, att, archive, reminded, hasAnn, hasDraft int
-	var aKey, aState, aTitle, aSummary, aWhy, aTasks, aDue, aQuote, aDueMsg, aSource, aRun, aAt, aEvent string
+	var aKey, aState, aTitle, aSummary, aWhy, aTasks, aDue, aQuote, aDueMsg, aSource, aRun, aAt, aEvent, aTask string
 	var aAllDay, aStarts int
 	var dText, dUpdated string
 	if err := row.Scan(&c.ID, &c.AccountID, &c.ThreadID, &ruleState, &ruleReason, &c.RulesVersion,
@@ -237,7 +249,7 @@ func scanBoardCase(row scanner) (BoardCase, error) {
 		&archive, &c.MessageCount, &c.ReplyMessageID, &c.ReplyFolderID, &c.LatestMessageID,
 		&issueKey, &issueStatus, &issueCat, &computed,
 		&userState, &userAt, &doneAt, &remindAt, &reminded, &c.doneSeen, &orphaned, &c.memberIDs, &c.DraftID, &c.Version, &created,
-		&hasAnn, &aKey, &aState, &aTitle, &aSummary, &aWhy, &aTasks, &aDue, &aQuote, &aDueMsg, &aSource, &aRun, &aAt, &aAllDay, &aStarts, &aEvent,
+		&hasAnn, &aKey, &aState, &aTitle, &aSummary, &aWhy, &aTasks, &aDue, &aQuote, &aDueMsg, &aSource, &aRun, &aAt, &aAllDay, &aStarts, &aEvent, &aTask,
 		&hasDraft, &dText, &dUpdated); err != nil {
 		return BoardCase{}, err
 	}
@@ -265,6 +277,9 @@ func scanBoardCase(row scanner) (BoardCase, error) {
 			at := parseStamp(aDue)
 			allDay := aAllDay != 0 || boardDueNoon(at)
 			a.Due = &BoardDue{At: at, AllDay: allDay, Starts: aStarts != 0 && !allDay, Quote: aQuote, MessageID: aDueMsg, EventID: aEvent}
+			if id, status, ok := strings.Cut(aTask, " "); ok && id != "" {
+				a.Due.TaskID, a.Due.TaskDone = id, status != string(api.TaskOpen)
+			}
 		}
 		c.Annotation = a
 	}
@@ -293,6 +308,10 @@ func boardCaseWhere(ctx context.Context, q querier, where string, args ...any) (
 	c, err := scanBoardCase(rows)
 	if err != nil {
 		return BoardCase{}, fmt.Errorf("board case: %w", err)
+	}
+	rows.Close()
+	if err := attachBoardTaskLinks(ctx, q, []*BoardCase{&c}); err != nil {
+		return BoardCase{}, err
 	}
 	return c, nil
 }
@@ -418,6 +437,13 @@ func (s *Store) ListBoard(ctx context.Context, q BoardListQuery) (BoardListing, 
 	if len(out.Cases) > limit {
 		out.Cases, out.Truncated = out.Cases[:limit], true
 	}
+	ptrs := make([]*BoardCase, len(out.Cases))
+	for i := range out.Cases {
+		ptrs[i] = &out.Cases[i]
+	}
+	if err := attachBoardTaskLinks(ctx, s.db, ptrs); err != nil {
+		return out, err
+	}
 	var live []string
 	for _, c := range out.Cases {
 		if c.Visibility(q.Now) == api.BoardLive {
@@ -448,6 +474,7 @@ func (s *Store) setBoardUser(ctx context.Context, id, what string, apply func(tx
 	if err != nil {
 		return BoardCase{}, err
 	}
+	before := c
 	set, args, err := apply(tx, c)
 	if err != nil {
 		return BoardCase{}, err
@@ -463,6 +490,9 @@ func (s *Store) setBoardUser(ctx context.Context, id, what string, apply func(tx
 			return BoardCase{}, fmt.Errorf("%s: %w", what, err)
 		}
 		if c, err = boardCaseWhere(ctx, tx, `c.id = ?`, id); err != nil {
+			return BoardCase{}, err
+		}
+		if err := markBoardSyncTx(ctx, tx, before, c); err != nil {
 			return BoardCase{}, err
 		}
 	}

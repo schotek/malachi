@@ -384,7 +384,8 @@ public final class DaemonBoardSource: BoardSource {
             cases: cases, commitments: commitments, annotated: r.assistant,
             run: r.triage.lastRun.map(Self.convert),
             triage: Board.Triage(
-                queue: r.triage.queue, annotatedToday: r.triage.annotatedTodayAuto, usage24h: r.triage.usage24h),
+                queue: r.triage.queue, annotatedToday: r.triage.annotatedTodayAuto, usage24h: r.triage.usage24h,
+                elsewhereUntil: r.triage.elsewhereUntil, elsewhereName: r.triage.elsewhereName ?? ""),
             truncated: r.truncated ?? false)
         let ids = Set(cases.map(\.id))
         messages = messages.filter { ids.contains($0.key) }
@@ -816,7 +817,9 @@ extension DaemonBoardSource {
         Board.Annotation(
             state: state(a.state), title: a.title, summary: a.summary, why: a.why, due: a.due?.at,
             dueQuote: a.due?.quote ?? "", dueMessage: a.due?.messageId, dueAllDay: a.due?.allDay ?? false,
-            dueStarts: (a.due?.starts ?? false) && !(a.due?.allDay ?? false), dueEvent: a.due?.eventId, tasks: a.tasks, source: a.source, at: a.at,
+            dueStarts: (a.due?.starts ?? false) && !(a.due?.allDay ?? false), dueEvent: a.due?.eventId,
+            dueTask: a.due?.taskId, dueTaskDone: a.due?.taskDone ?? false, tasks: a.tasks, taskLinks: a.taskLinks ?? [],
+            source: a.source, at: a.at,
             stale: a.stale ?? false)
     }
 

@@ -8,11 +8,20 @@ import MalachiCore
 /// seven days (`Cal.monthCells`) with the week numbers at the left, and
 /// in each day the pills that fit. The capacity comes from Core
 /// (`Cal.cellCapacity` with the cell's height) and is recomputed whenever
-/// the cells change size; the view never measures what fits itself.
+/// the cells change size; the view never measures what fits itself. A
+/// day with tasks due has their line after its pills (U5, `Tasks
+/// .monthCell`), which takes a pill's place in its week row.
 @MainActor
 final class CalendarMonthView: NSView {
     var onOpen: ((Occurrence, NSView) -> Void)?
     var onNewEvent: ((Date) -> Void)?
+    /// A click on a line of tasks, its check box.
+    var onOpenTask: ((CalendarTaskLineView) -> Void)?
+    var onToggleTask: ((TaskID) -> Void)?
+    /// The window's tasks, for the days' lines (nil none).
+    weak var tasks: TasksPageController?
+    /// The cells' lines of tasks, in the cells' order (empty none).
+    private var taskLines: [Tasks.CellLine?] = []
 
     private var headers: [NSTextField] = []
     private var weekNumbers: [NSTextField] = []
@@ -57,6 +66,7 @@ final class CalendarMonthView: NSView {
         guard new != input else {
             cells.forEach { $0.setSelection(c.selection) }
             spans.forEach { $0.selected = $0.key == c.selection }
+            updateTaskLines()
             return
         }
         input = new
@@ -67,6 +77,32 @@ final class CalendarMonthView: NSView {
         color = { CalendarColor.of($0, in: snapshot) }
         label = { Cal.blockLabel($0, env: env) }
         rebuild(headers: heads)
+        updateTaskLines()
+    }
+
+    /// The days' lines of tasks: asked again at every update and when the
+    /// tasks' answer arrives (`TasksPageController.onCalendarLinesChange`);
+    /// none with "Tasks in Week and Month" off.
+    func updateTaskLines() {
+        var lines: [Tasks.CellLine?] = []
+        if let t = tasks, let g = grid, let first = g.cells.first, let last = g.cells.last,
+           let by = t.rangeTaskDays(from: first.day, to: Cal.addDays(last.day, 1, env.zone)) {
+            lines = g.cells.map { t.monthLine($0.day, in: by) }
+        }
+        guard lines != taskLines else { return }
+        taskLines = lines
+        for (i, v) in cells.enumerated() {
+            v.setTaskLine(i < lines.count ? lines[i] : nil)
+        }
+        // The rows' capacities change with their lines.
+        capacities = []
+        needsLayout = true
+    }
+
+    /// The week row `row` has a line of tasks.
+    private func rowHasTasks(_ row: Int) -> Bool {
+        guard taskLines.count >= row * 7 + 7 else { return false }
+        return taskLines[row * 7..<row * 7 + 7].contains { $0 != nil }
     }
 
     private func rebuild(headers heads: [String]) {
@@ -93,6 +129,8 @@ final class CalendarMonthView: NSView {
             let v = MonthCellView(cell: cell, env: env)
             v.onOpen = { [weak self] o, view in self?.onOpen?(o, view) }
             v.onNewEvent = { [weak self] d in self?.onNewEvent?(d) }
+            v.onOpenTask = { [weak self] l in self?.onOpenTask?(l) }
+            v.onToggleTask = { [weak self] id in self?.onToggleTask?(id) }
             addSubview(v)
             return v
         }
@@ -117,6 +155,8 @@ final class CalendarMonthView: NSView {
             }
         }
         capacities = []
+        // New cells: their lines are set again.
+        taskLines = []
         needsLayout = true
     }
 
@@ -156,10 +196,12 @@ final class CalendarMonthView: NSView {
         }
         // The pills that fit under the row's lanes, from Core, whenever the
         // cells' height changes what fits.
-        let caps = rowLanes.map { lanes in
-            Cal.cellCapacity(
+        let caps = rowLanes.enumerated().map { row, lanes in
+            let cap = Cal.cellCapacity(
                 cellHeight: Double(s.height - CalendarMetrics.cellNumberLine), lineHeight: Double(CalendarMetrics.pillLine),
                 lanes: lanes, laneHeight: Double(CalendarMetrics.pillLine))
+            // The line of tasks takes a pill's place.
+            return rowHasTasks(row) ? max(0, cap - 1) : cap
         }
         if caps != capacities {
             capacities = caps
@@ -203,6 +245,11 @@ final class CalendarMonthView: NSView {
         var lines = ["  calendar month \(r(self)) cells \(cells.count) lanes \(rowLanes) capacities \(capacities) cell \(NSStringFromSize(cellSize))"]
         if let p = cells.lazy.flatMap(\.pills).first {
             lines.append("  calendar first pill \(r(p)) '\(p.accessibilityLabel() ?? "")'")
+        }
+        for c in cells {
+            if let t = c.taskLineView {
+                lines.append("  calendar month task line \(r(t)) '\(t.line.text)' more '\(t.line.more)' in cell \(r(c))")
+            }
         }
         return lines
     }

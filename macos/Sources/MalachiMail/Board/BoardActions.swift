@@ -49,6 +49,10 @@ final class BoardActions {
     /// What the detail's conversation cards need of Mail to show a
     /// message's HTML (set by the application; nil keeps them text).
     var mailBodies: BoardMailBodies?
+    /// The window's tasks (`MainWindowController.tasksPage`) for Add to
+    /// Tasks… at a to-do and To Tasks… at the deadline
+    /// (Tasks/BoardTaskLinks.swift); nil offers neither.
+    var tasksPage: (@MainActor () -> TasksPageController?)?
 
     init(controller: BoardController, samples: Bool) {
         self.controller = controller

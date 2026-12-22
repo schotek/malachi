@@ -14,7 +14,11 @@
 // "rewrite" message. WebView2's ExecuteScriptAsync could return it, as
 // macOS's bridge does, but staying in GTK's shape keeps the drift from
 // bridge.go to the deltas below. So is the paste of Markdown: the page posts
-// a "paste" message, the host answers with pasted(id, html | null). It is
+// a "paste" message, the host answers with pasted(id, html | null). And so
+// is the paste of a picture (a screenshot): Chromium would put it in as a
+// data: image, which the daemon's sanitiser takes out of the draft, so the
+// page posts "pasteImage" instead and the window reads the clipboard and
+// inserts the picture as its Insert Image does (an inline cid: part). It is
 // GTK's script with these deltas, each checked by EditorBridgeDriftTests
 // against ui/internal/editor/bridge.go:
 //   1. It is injected with AddScriptToExecuteOnDocumentCreatedAsync, so it
@@ -110,7 +114,12 @@ public static class EditorBridge
     /// (<c>draft.markdown</c>) and answers with <c>pasted(id, html)</c>, or
     /// <c>pasted(id, null)</c> for the plain text (<see cref="PastedScript"/>),
     /// which inserts it where the caret was, as typing is reported. Only the
-    /// latest paste is answered.
+    /// latest paste is answered. A paste with a picture among its files (a
+    /// screenshot) is taken from Chromium too and posted as
+    /// <c>pasteImage</c>: Chromium would insert it as a <c>data:</c> image,
+    /// which the daemon removes from the draft; the host reads the clipboard
+    /// and inserts it as an inline <c>cid:</c> part. Other pasted files stay
+    /// Chromium's.
     /// <c>padBottom(px)</c> gives the body room under its last line, for what
     /// the host floats over the end of the view (the compose window's
     /// formatting bar): the body's own style, no part of its innerHTML and
@@ -200,7 +209,14 @@ public static class EditorBridge
             const richHTML = /<(h[1-6]|ul|ol|li|b|strong|i|em|a|table|blockquote)[\s>]/i;
             on('paste', e => {
               const d = e.clipboardData;
-              if (!d || Array.from(d.types || []).includes('Files')) return;
+              if (d && Array.from(d.types || []).includes('Files')) {
+                if (Array.from(d.items || []).some(i => i.kind === 'file' && /^image\//i.test(i.type))) {
+                  e.preventDefault();
+                  post({type: 'pasteImage'});
+                }
+                return;
+              }
+              if (!d) return;
               const text = d.getData('text/plain');
               if (!text || !markdownHint.test(text) || richHTML.test(d.getData('text/html') || '')) return;
               e.preventDefault();

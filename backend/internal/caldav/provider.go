@@ -727,15 +727,26 @@ func (p *Provider) encode(obj calendar.Object, m marks) ([]byte, error) {
 }
 
 // put writes obj at href (etag "" = create) and returns the object as
-// stored: the written bytes parsed again, with the new ETag.
+// stored. When the answer named an ETag, that is the written bytes parsed
+// again with it. When it named none, the server may have rewritten what
+// it stored (RFC 4791 §5.3.4), so the copy read back is the one kept,
+// bytes and ETag together; a copy that does not parse leaves the written
+// object without an ETag, which the next pass fetches again.
 func (p *Provider) put(ctx context.Context, href string, obj calendar.Object, m marks, etag string) (calendar.Object, error) {
 	data, err := p.encode(obj, m)
 	if err != nil {
 		return calendar.Object{}, err
 	}
-	newTag, err := p.c.Put(ctx, href, data, etag)
+	newTag, stored, err := p.c.PutRead(ctx, href, data, etag)
 	if err != nil {
 		return calendar.Object{}, p.writeErr(ctx, href, err)
+	}
+	if stored != nil {
+		if out, perr := parseObject(stored.Data, p.me(), obj.UID()); perr == nil {
+			out.RemoteID, out.ETag = NormaliseHref(href), newTag
+			return out, nil
+		}
+		newTag = ""
 	}
 	out, err := parseObject(data, p.me(), obj.UID())
 	if err != nil {

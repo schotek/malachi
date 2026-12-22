@@ -133,9 +133,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// background): a change made outside, such as Claude Desktop
     /// rewriting its configuration or `malachi-mcp install` in a terminal,
     /// shows in the menus and the settings without waiting for a menu to
-    /// open, and a status that failed at launch is asked again.
+    /// open, and a status that failed at launch is asked again. In a sync
+    /// group whose key is known it also asks for a quiet round
+    /// (`SyncGroupController.activated`, at most once in 30 s), so what
+    /// changed on another device while the app was in the background
+    /// comes at once.
     func applicationDidBecomeActive(_ notification: Foundation.Notification) {
         state?.assistant.refresh()
+        state?.syncGroup?.controller.activated()
     }
 
     /// Quitting stops the daemon this app started (up to 15 s while its
@@ -413,7 +418,7 @@ extension AppDelegate: NSUserInterfaceValidations {
         case Action.setWindowMode:
             // Checked: the main window's mode.
             guard let mainWindow else { return false }
-            (item as? NSMenuItem)?.state = mainWindow.mode.rawValue == item.tag ? .on : .off
+            (item as? NSMenuItem)?.state = mainWindow.modeSwitchIndex == item.tag ? .on : .off
             return true
         case Action.setBoardStyle:
             // Checked: the board's style; only while the main window shows it.

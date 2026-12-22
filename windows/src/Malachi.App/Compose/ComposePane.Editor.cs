@@ -48,6 +48,7 @@ public sealed partial class ComposePane
         editor.Channel.StateChanged += (_, st) => FormatBar.ApplyState(FormatBarState.From(st));
         editor.Channel.KeyPressed += (_, key) => OnEditorKey(key);
         editor.Channel.PasteRequested += (_, paste) => draft.PasteMarkdown(paste.Text, html => editor.Pasted(paste.Id, html));
+        editor.Channel.PasteImageRequested += (_, _) => PasteImage();
         editor.Channel.SizeReported += (_, css) => OnEditorHeight(css);
         editor.FilesDropped += (_, paths) =>
         {

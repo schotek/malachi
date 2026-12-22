@@ -30,7 +30,9 @@
 // Board.StartWait passes without them. Until then nothing is written to
 // board-last-mode (a Last Used Board survives a daemon that never
 // answers); from then on every switch writes it, and a start settled at
-// once writes the mode it opened in (GTK modeShown). With the board turned
+// once writes the mode it opened in (GTK modeShown). A Calendar start shows
+// the Tasks view when calendar-tasks-view says it was shown last
+// (Tsk.OpensTasksView). With the board turned
 // off (Settings → General → Show the Board) the switch stays for Mail and
 // Calendar with its Board segment disabled (macOS As built, docs/calendar.md
 // §5.3), Board is disabled and a window showing it goes to Mail. While the
@@ -59,6 +61,7 @@ using Malachi.App.Shell;
 using Malachi.Core.Boards;
 using Malachi.Core.Controllers;
 using Malachi.Core.Presentation;
+using Malachi.Core.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -110,6 +113,13 @@ public sealed partial class MainWindow
     /// </summary>
     public void SetMode(Board.Mode next)
     {
+        // The Calendar again while its Tasks view shows: the calendar's page
+        // (Ctrl+3, the Calendar segment, Show in Calendar; MainWindow.Tasks.cs).
+        if (next == Board.Mode.Calendar && mode == Board.Mode.Calendar && tasksShown)
+        {
+            HideTasks();
+            return;
+        }
         if (next == mode || (next == Board.Mode.Board && (BoardView.Controller is null || !boardEnabled)))
         {
             SyncModeSwitch();
@@ -135,6 +145,7 @@ public sealed partial class MainWindow
             case Board.Mode.Board:
                 break;
             case Board.Mode.Calendar:
+                LeaveTasks();
                 LeaveCalendar();
                 break;
         }
@@ -149,6 +160,14 @@ public sealed partial class MainWindow
                 ShowBoardMode();
                 break;
             case Board.Mode.Calendar:
+                // The Calendar chosen from another mode shows the calendar's
+                // last view, not a Tasks view left open, and forgets it
+                // (macOS setWindowMode, showInCalendar); ShowTasks and a
+                // start in the Tasks view keep it (MainWindow.Tasks.cs).
+                if (!enteringTasks && Tsk.CalendarChosenForgetsTasksView(previous, state.Settings.CalendarTasksView))
+                {
+                    state.Settings.CalendarTasksView = false;
+                }
                 EnterCalendar();
                 break;
             case Board.Mode.Mail:
@@ -271,6 +290,9 @@ public sealed partial class MainWindow
                 case Board.Mode.Board:
                     BoardView.ShowMenu();
                     break;
+                case Board.Mode.Calendar when tasksShown:
+                    TasksView.ShowMenu();
+                    break;
                 case Board.Mode.Calendar:
                     CalendarView.ShowMenu();
                     break;
@@ -287,6 +309,7 @@ public sealed partial class MainWindow
             _ => false,
         };
         InitializeCalendar();
+        InitializeTasks();
         SyncModeSwitch();
         BeginStart();
     }
@@ -380,10 +403,19 @@ public sealed partial class MainWindow
         {
             case Board.Mode.Board:
             case Board.Mode.Calendar:
-                // Never away from a mode the user chose meanwhile.
+                // Never away from a mode the user chose meanwhile. A Calendar
+                // start opens the Tasks view when it was shown last
+                // (calendar-tasks-view).
                 if (mode == Board.Mode.Mail)
                 {
-                    SetMode(start);
+                    if (Tsk.OpensTasksView(start, state.Settings.CalendarTasksView))
+                    {
+                        ShowTasks();
+                    }
+                    else
+                    {
+                        SetMode(start);
+                    }
                 }
                 break;
             case Board.Mode.Mail:
@@ -447,7 +479,7 @@ public sealed partial class MainWindow
     private UIElement ModeFocusRoot => mode switch
     {
         Board.Mode.Board => BoardView,
-        Board.Mode.Calendar => CalendarView,
+        Board.Mode.Calendar => tasksShown ? TasksView : CalendarView,
         Board.Mode.Mail => SidebarPane,
         _ => SidebarPane,
     };
@@ -475,14 +507,16 @@ public sealed partial class MainWindow
         (ModeCalendarButton, Board.Mode.Calendar, Commands.ShowCalendar),
     ];
 
-    // The segment of the mode shown is checked; Board's is disabled while the
-    // board is off (the switch stays for Mail and Calendar).
+    // The segment of the mode shown is checked (Tasks instead of Calendar
+    // while the Tasks view shows); Board's is disabled while the board is off
+    // (the switch stays for Mail and Calendar).
     private void SyncModeSwitch()
     {
         foreach (var (button, segment, _) in ModeSegments)
         {
-            button.IsChecked = mode == segment;
+            button.IsChecked = mode == segment && !(segment == Board.Mode.Calendar && tasksShown);
         }
+        ModeTasksButton.IsChecked = mode == Board.Mode.Calendar && tasksShown;
         ModeBoardButton.IsEnabled = boardEnabled;
     }
 }

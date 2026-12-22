@@ -177,6 +177,9 @@ void EditorChannel::handle(const BridgeMessage &message) {
             emit pasteRequested(message.id, message.text);
         else
             answerPaste(message.id, QString());
+    } else if (message.type == QLatin1String("pasteImage")) {
+        if (m_ready && !m_readOnly)
+            emit pasteImageRequested();
     } else if (message.type == QLatin1String("height")) {
         if (const std::optional<double> css = validHeight(message.h))
             emit heightReported(*css);

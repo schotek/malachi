@@ -4,9 +4,7 @@
 package window
 
 import (
-	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -16,10 +14,8 @@ import (
 	"github.com/schotek/malachi/ui/internal/accountwizard"
 	"github.com/schotek/malachi/ui/internal/calendar"
 	"github.com/schotek/malachi/ui/internal/calendarctl"
-	"github.com/schotek/malachi/ui/internal/certtrust"
 	"github.com/schotek/malachi/ui/internal/contacts"
 	"github.com/schotek/malachi/ui/internal/i18n"
-	"github.com/schotek/malachi/ui/internal/widget"
 )
 
 // The Add Calendar and Contacts (CalDAV/CardDAV) sheet (docs/calendar.md
@@ -375,27 +371,8 @@ func (s *caldavSheet) renderMail(w *calendar.Wizard) {
 }
 
 // confirmCalDAVTrust is the account assistant's "Trust This
-// Certificate?" (accountwizard/trust.go, the same msgids) for the sheet's
-// server: the fingerprint first in the details, an explicit destructive
-// confirmation. Only the confirmation answers; Cancel pins nothing.
+// Certificate?" (accountwizard.ConfirmServerTrust) for the sheet's
+// server. Only the confirmation answers; Cancel pins nothing.
 func confirmCalDAVTrust(parent gtk.Widgetter, req calendarctl.TrustRequest, answer func(bool)) {
-	if req.Problem.Cert == nil {
-		return
-	}
-	tr := i18n.Tr
-	servers := strings.Join(slices.DeleteFunc(slices.Clone(req.Servers), func(s string) bool { return s == "" }), ", ")
-	previous := ""
-	if req.Changed && req.Previous != "" {
-		previous = certtrust.FormatFingerprint(req.Previous)
-	}
-	var heading, body string
-	if req.Changed {
-		heading = tr.T("Trust the New Certificate?")
-		body = fmt.Sprintf(tr.T("The certificate of %s has changed since you trusted it. If you did not renew it yourself, someone may be intercepting the connection. Trust the new certificate only if you know why it changed."), servers)
-	} else {
-		heading = tr.T("Trust This Certificate?")
-		body = fmt.Sprintf(tr.T("Only trust a certificate you expect, for example the one of a mail bridge on your own computer. Malachi Mail will then accept exactly this certificate for %s and no other, even if it is self-signed, issued for another name or expired."), servers)
-	}
-	widget.ConfirmDestructiveExtra(parent, heading, body, tr.T("_Trust"),
-		accountwizard.CertificateDetails(*req.Problem.Cert, previous), func() { answer(true) })
+	accountwizard.ConfirmServerTrust(parent, req.Problem, req.Servers, req.Changed, req.Previous, answer)
 }

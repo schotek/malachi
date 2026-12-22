@@ -6,7 +6,7 @@
 // ui/data/ui/preferences.blp and ui/internal/window/preferences.go (General
 // → Startup, Board, Reading, Deleting, Notifications, Mail; Appearance → Message
 // List, Conversations; Accounts; Contacts; AI) for what this client
-// honours, regrouped on nine pages:
+// honours, regrouped on these pages:
 //
 //   general      Board (preferences_board.go: Show the Board, Board View,
 //                Open at Launch, Keep cases for; the daemon's rows are the
@@ -22,6 +22,11 @@
 //                one Register with Claude switch per app (McpSetup), and
 //                Available Services with Add… (Jira, CalDAV, the AI
 //                providers)
+//   sync         Sync (ui/internal/syncctl): the sync group's state
+//                (syncbridge.h) by its phase, given by setSyncPage(); what
+//                its rows ask goes back as syncAction() (the sheets that
+//                open are SyncSheet.qml's), Open Integrations is the page
+//                before
 //   rules        GTK's Rules page (preferences_rules.go), after
 //                Integrations as there: Add Rule…, then the rules in the
 //                order they run (kind "rule": a switch, its name, its
@@ -36,7 +41,8 @@
 //                the calendar bridge publishes (calendarbridge.h, `prefs`),
 //                given by setCalendarPage(); every change of one goes back
 //                as calendarAction(), as do Add… of CalDAV on Integrations
-//                ("caldavOpen") and the page's prefsEnter / prefsLeave
+//                ("caldavOpen") and the page's prefsEnter / prefsLeave;
+//                Add… of Web Storage is storageAction("open")
 //   contacts     GTK's Contacts page (preferences_contacts.go), after
 //                Calendar as there: a group per account with the
 //                contacts (its name and kind capsule; Sync Contacts, the
@@ -184,6 +190,9 @@ inline constexpr char AddJiraAccount[] = "add-jira-account";
 // Integrations: Available Services → CalDAV Calendar (the calendar's
 // Add CalDAV Calendar sheet).
 inline constexpr char AddCalDAVAccount[] = "add-caldav-account";
+// Integrations: Available Services → Web Storage (the storage bridge's
+// assistant, storagebridge.h).
+inline constexpr char AddStorageAccount[] = "add-storage-account";
 inline constexpr char AddAiPrefix[] = "add-ai:";
 inline constexpr char NoIntegrations[] = "no-integrations";
 // ChatGPT (Codex) on Integrations (integrations_page.go's local row and
@@ -219,6 +228,36 @@ inline constexpr char ContactsConsentPrefix[] = "contacts-consent:";
 inline constexpr char ContactsBookPrefix[] = "contacts-book:";
 inline constexpr char ContactsEmpty[] = "contacts-empty";
 inline constexpr char SenderPrefix[] = "known-sender:";
+// Sync (ui/internal/syncctl): the page's lines and buttons, and a
+// computer of the group (prefix + its id).
+inline constexpr char SyncProgress[] = "sync-progress";
+inline constexpr char SyncError[] = "sync-error";
+inline constexpr char SyncEnded[] = "sync-ended";
+inline constexpr char SyncNoStorage[] = "sync-no-storage";
+inline constexpr char SyncOpenIntegrations[] = "sync-open-integrations";
+inline constexpr char SyncStorage[] = "sync-storage";
+inline constexpr char SyncSetUp[] = "sync-set-up";
+inline constexpr char SyncStatus[] = "sync-status";
+inline constexpr char SyncUnlock[] = "sync-unlock";
+inline constexpr char SyncDeviceName[] = "sync-device-name";
+inline constexpr char SyncNow[] = "sync-now";
+inline constexpr char SyncChangePassword[] = "sync-change-password";
+inline constexpr char SyncLock[] = "sync-lock";
+inline constexpr char SyncLeave[] = "sync-leave";
+inline constexpr char SyncConflicts[] = "sync-conflicts";
+inline constexpr char SyncDevicePrefix[] = "sync-device:";
+inline constexpr char SyncWaiting[] = "sync-waiting";
+inline constexpr char SyncKeyNote[] = "sync-key-note";
+inline constexpr char SyncShared[] = "sync-shared";
+// What this computer shares in its group: the board, the settings and
+// the tasks (switches while in a group with a daemon that knows them;
+// the tasks' with one that shares them), and the notes about the
+// settings and the tasks.
+inline constexpr char SyncScopeBoard[] = "sync-scope-board";
+inline constexpr char SyncScopeSettings[] = "sync-scope-settings";
+inline constexpr char SyncScopeTasks[] = "sync-scope-tasks";
+inline constexpr char SyncSharedSettings[] = "sync-shared-settings";
+inline constexpr char SyncSharedTasks[] = "sync-shared-tasks";
 } // namespace prefrow
 
 class PreferencesModel : public QAbstractListModel {
@@ -269,6 +308,12 @@ public:
         UnavailableRole, // a choice's entries that cannot be chosen, a line
                          // each: "name — why" (Assistant Uses: GTK's
                          // tooltip of an insensitive entry); "" none
+        OffersSwitchRole, // an account row with its Enabled switch (false:
+                          // CalDAV and a web storage, integrations.Row)
+        ServiceRole,   // a row of Accounts and Integrations (PreferenceBody.qml)
+        LineRole,      // its line under the title: the service in words
+        GlyphRole,     // the icon of its kind (actionicons)
+        AttentionRole, // its status waits for the user
     };
     Q_ENUM(Role)
 
@@ -369,6 +414,9 @@ public:
     // Contacts: the Contacts bridge's `prefsPage` (contactsbridge.h); its
     // rows follow at once when the page is shown.
     void setContactsPage(const QVariantMap &page);
+    // Sync: the sync group's `state` (syncbridge.h); its rows follow at
+    // once when the page is shown.
+    void setSyncPage(const QVariantMap &state);
 
 signals:
     void currentPageChanged();
@@ -397,10 +445,17 @@ signals:
     // first), pageLeave (the window closes), toggle {id, on}, move {id,
     // delta}, remove {id}, edit {id}, add.
     void rulesAction(const QString &name, const QVariantMap &args);
+    // What Integrations asks of the web storage assistant: open (Add… of
+    // Web Storage; a storage row's Edit goes through the accounts page).
+    void storageAction(const QString &name, const QVariantMap &args);
     // What Contacts asks of the Contacts bridge: prefsEnter (the page
     // shows first), prefsLeave (the window closes), prefsSync {accountId,
     // on}, prefsVisible {id, on}, prefsAllow {accountId}.
     void contactsAction(const QString &name, const QVariantMap &args);
+    // What Sync asks of the sync group (syncbridge.h): chooseStorage {id},
+    // setUp, unlock, resolve, syncNow, changePassword, lock, leave, remove
+    // {id}; the ones that ask open the group's sheet.
+    void syncAction(const QString &name, const QVariantMap &args);
 
 private:
     struct Row {
@@ -438,6 +493,13 @@ private:
         QString groupBadge;
         // An Integrations row whose Edit is the Calendar page (CalDAV).
         bool editsCalendar = false;
+        // An account row's Enabled switch (integrations.Row.OffersSwitch).
+        bool offersSwitch = true;
+        // A row of Accounts and Integrations (the roles of these names).
+        bool service = false;
+        QString line;
+        QString glyph;
+        bool attention = false;
         // A row of the board bridge: its row name there (prefsSet; a
         // text row's field for profileType).
         QString boardRow;
@@ -468,6 +530,8 @@ private:
         // or its book (the switch).
         QString contactsAccount;
         QString contactsBook;
+        // A computer of the sync group that may be removed: its id.
+        QString syncDevice;
     };
 
     QList<Row> build() const;
@@ -479,6 +543,7 @@ private:
     void buildSecurity(QList<Row> &rows) const;
     void buildKeys(QList<Row> &rows) const;
     void buildRules(QList<Row> &rows) const;
+    void buildSync(QList<Row> &rows) const;
     void buildContacts(QList<Row> &rows) const;
     void buildAi(QList<Row> &rows) const;
     void buildAboutYou(QList<Row> &rows) const;
@@ -522,6 +587,7 @@ private:
     QVariantMap m_rules;
     // The rules' pageEnter was sent and pageLeave not yet.
     bool m_rulesEntered = false;
+    QVariantMap m_sync;
     QVariantMap m_contacts;
     // The contacts' prefsEnter was sent and prefsLeave not yet.
     bool m_contactsEntered = false;

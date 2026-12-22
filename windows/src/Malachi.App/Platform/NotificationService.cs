@@ -196,6 +196,55 @@ internal sealed partial class NotificationService : IDesktopNotifier
         }
     }
 
+    /// <summary>
+    /// Shows a task's reminder, or replaces the one shown under its tag
+    /// (GTK task_alerts.go taskAlert): its title and body, Done only when
+    /// the daemon says the task can be completed, then Snooze a Day; muted.
+    /// Never throws.
+    /// </summary>
+    public void ShowTaskAlert(string title, string body, TaskAlertId alert, TaskId task, bool canComplete, string tag)
+    {
+        if (!supported)
+        {
+            return;
+        }
+        try
+        {
+            var builder = new AppNotificationBuilder();
+            foreach (var (key, value) in NotificationArguments.ForTaskAlert(alert, task, TaskAlertResponse.Open))
+            {
+                builder.AddArgument(key, value);
+            }
+            builder.AddText(title).AddText(body).MuteAudio();
+            if (canComplete)
+            {
+                builder.AddButton(TaskButton(Malachi.Core.Tasks.Tsk.MarkDone, alert, task, TaskAlertResponse.Done));
+            }
+            builder.AddButton(TaskButton(Malachi.Core.Tasks.Tsk.SnoozeADay, alert, task, TaskAlertResponse.Snooze));
+            var toast = builder.BuildNotification();
+            toast.Tag = tag;
+            toast.Group = AlertGroup;
+            AppNotificationManager.Default.Show(toast);
+        }
+#pragma warning disable CA1031 // A reminder that cannot be shown is logged; the sound still follows.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            LogAlertNotShown(logger, e.HResult, e);
+        }
+    }
+
+    // A button of a task's reminder toast: its text, the reminder and the task, with its action.
+    private static AppNotificationButton TaskButton(string content, TaskAlertId alert, TaskId task, TaskAlertResponse response)
+    {
+        var button = new AppNotificationButton(content);
+        foreach (var (key, value) in NotificationArguments.ForTaskAlert(alert, task, response))
+        {
+            button.AddArgument(key, value);
+        }
+        return button;
+    }
+
     /// <inheritdoc/>
     public void Withdraw(IReadOnlyList<string> tags)
     {

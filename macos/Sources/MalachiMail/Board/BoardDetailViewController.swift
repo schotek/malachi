@@ -744,6 +744,20 @@ final class BoardDetailViewController: NSViewController {
             flow.addView(
                 sized(linkButton(Board.Text.addToCalendar, action: #selector(addToCalendarClicked(_:)), symbol: "calendar.badge.plus")))
         }
+        // To Tasks… beside Add to Calendar…, else the mark of the task made
+        // of the deadline, a link to the task (Tasks/BoardTaskLinks.swift).
+        if actions.canAddDueTask(d.id) {
+            flow.addView(sized(linkButton(Tasks.deadlineToTasks, action: #selector(dueToTasksClicked(_:)), symbol: "checklist")))
+        } else {
+            let mark = Tasks.markText(actions.dueTaskMark(d.id))
+            if !mark.isEmpty {
+                if actions.canShowCaseTask {
+                    flow.addView(sized(BoardTaskMark.button(mark, target: self, action: #selector(dueTaskMarkClicked(_:)))))
+                } else {
+                    flow.addView(sized(BoardTaskMark.view(mark)))
+                }
+            }
+        }
         let stack = NSStackView(views: [flow])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -776,15 +790,18 @@ final class BoardDetailViewController: NSViewController {
         heading.textColor = BoardPalette.assistant
         heading.isSelectable = false
         var views: [NSView] = [heading]
-        for task in d.tasks {
-            views.append(taskRow(task))
+        // Each to-do with Add to Tasks…, or the mark of the task made of it
+        // (Tasks/BoardTaskLinks.swift).
+        let items = actions.taskItems(d)
+        for (i, task) in d.tasks.enumerated() {
+            views.append(taskRow(task, item: i < items.count ? items[i] : nil))
         }
         let column = FillStackView(fillingViews: views)
         column.spacing = 6
         return column
     }
 
-    private func taskRow(_ text: String) -> NSView {
+    private func taskRow(_ text: String, item: Tasks.CaseTaskItem? = nil) -> NSView {
         let ring = BoardRingView()
         let label = wrappingLabel(text)
         let row = NSView()
@@ -798,10 +815,39 @@ final class BoardDetailViewController: NSViewController {
             ring.widthAnchor.constraint(equalToConstant: BoardMetrics.ringSize),
             ring.heightAnchor.constraint(equalToConstant: BoardMetrics.ringSize),
             label.leadingAnchor.constraint(equalTo: ring.trailingAnchor, constant: 8),
-            label.trailingAnchor.constraint(equalTo: row.trailingAnchor),
             label.topAnchor.constraint(equalTo: row.topAnchor),
             label.bottomAnchor.constraint(equalTo: row.bottomAnchor),
         ])
+        // Add to Tasks… or the mark at the trailing edge, on the first line.
+        var accessory: NSView?
+        if let item, item.offered, let index = item.item {
+            let b = linkButton(Tasks.addToTasks, action: #selector(addToTasksClicked(_:)), symbol: "checklist")
+            b.tag = index
+            accessory = b
+        } else if let item, !item.inTasks.isEmpty {
+            // The mark, a link to the task while the window has its tasks.
+            if actions.canShowCaseTask, let index = item.item {
+                let b = BoardTaskMark.button(item.inTasks, target: self, action: #selector(itemTaskMarkClicked(_:)))
+                b.tag = index
+                accessory = b
+            } else {
+                accessory = BoardTaskMark.view(item.inTasks)
+            }
+        }
+        if let accessory {
+            accessory.translatesAutoresizingMaskIntoConstraints = false
+            accessory.setContentHuggingPriority(.required, for: .horizontal)
+            accessory.setContentCompressionResistancePriority(.required, for: .horizontal)
+            row.addSubview(accessory)
+            NSLayoutConstraint.activate([
+                accessory.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 8),
+                accessory.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+                accessory.centerYAnchor.constraint(equalTo: row.topAnchor, constant: line / 2),
+                row.bottomAnchor.constraint(greaterThanOrEqualTo: accessory.bottomAnchor),
+            ])
+        } else {
+            label.trailingAnchor.constraint(equalTo: row.trailingAnchor).isActive = true
+        }
         return row
     }
 
@@ -976,6 +1022,31 @@ final class BoardDetailViewController: NSViewController {
     @objc private func addToCalendarClicked(_ sender: Any?) {
         guard let d = shown else { return }
         actions.addToCalendar(d.id)
+    }
+
+    /// Add to Tasks… at a to-do (its annotation index is the tag).
+    @objc private func addToTasksClicked(_ sender: NSButton) {
+        guard let d = shown else { return }
+        actions.addTaskFromItem(d.id, item: sender.tag)
+    }
+
+    /// To Tasks… at the deadline.
+    @objc private func dueToTasksClicked(_ sender: Any?) {
+        guard let d = shown else { return }
+        actions.addTaskFromDue(d.id)
+    }
+
+    /// The mark In Tasks of a to-do (its annotation's item in the tag):
+    /// the task in the Tasks view.
+    @objc private func itemTaskMarkClicked(_ sender: NSButton) {
+        guard let d = shown else { return }
+        actions.showCaseTask(actions.itemTaskMark(d.id, item: sender.tag))
+    }
+
+    /// The mark In Tasks at the deadline: the task in the Tasks view.
+    @objc private func dueTaskMarkClicked(_ sender: Any?) {
+        guard let d = shown else { return }
+        actions.showCaseTask(actions.dueTaskMark(d.id))
     }
 
     /// Show in Calendar beside In Calendar.

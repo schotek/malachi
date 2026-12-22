@@ -14,6 +14,7 @@ import (
 	"github.com/schotek/malachi/ui/internal/i18n"
 	"github.com/schotek/malachi/ui/internal/jira"
 	"github.com/schotek/malachi/ui/internal/signature"
+	"github.com/schotek/malachi/ui/internal/tasks"
 	"github.com/schotek/malachi/ui/internal/widget"
 )
 
@@ -786,6 +787,7 @@ func summaryThread(t api.ThreadSummary, expanded, loading bool) widget.Thread {
 		Draft:          threadDraftBadge(t),
 		Invitation:     calendar.InvitationPillOf(t.Latest),
 		Signature:      threadSignatureIcon(t),
+		Task:           tasks.ThreadPill(t, i18n.Tr),
 	}
 }
 

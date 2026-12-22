@@ -35,11 +35,13 @@ AssistantBridge::AssistantBridge(Connection *connection, Translator *translator,
                                {QStringLiteral("action"), QString()},
                                {QStringLiteral("blocks"), QVariantList()},
                                {QStringLiteral("proposal"), QVariantMap()},
-                               {QStringLiteral("event"), QVariantMap()}}),
+                               {QStringLiteral("event"), QVariantMap()},
+                               {QStringLiteral("task"), QVariantMap()}}),
       m_host(GoHost::acquire(connection, translator, settings)) {
     // The Assistant needs no daemon: its links carry the API's ids, which
     // Claude reads through the bridge.
     m_samples = options.samples;
+    m_sampleAssistant = options.samples && options.sampleAssistant;
     m_translator = translator;
     if (translator)
         connect(translator, &Translator::changed, this, &AssistantBridge::retranslate);
@@ -68,6 +70,14 @@ bool AssistantBridge::attach(const QString &bridge, const QString &socket, bool 
                              {"chatgpt", withChatGPT}};
     QByteArray c = QJsonDocument(config).toJson(QJsonDocument::Compact);
     return omassistantAttach(c.data()) != 0;
+}
+
+bool AssistantBridge::attachSamples() {
+    if (!isCurrent() || !m_sampleAssistant)
+        return false;
+    const QJsonObject config{{"language", m_translator ? m_translator->language() : QString()}};
+    QByteArray c = QJsonDocument(config).toJson(QJsonDocument::Compact);
+    return omassistantAttachSamples(c.data()) != 0;
 }
 
 bool AssistantBridge::quit() {

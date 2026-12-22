@@ -92,6 +92,21 @@ func contactsWanted(c api.AccountConfig) bool {
 		oauth2flow.SupportsContacts(oauth2flow.Provider(o.Provider))
 }
 
+// tasksWanted reports that a daemon account's sign-in is made for the
+// tasks too: a Graph account whose tasks are on (docs/plans/tasks.md
+// §4.3), as calendarWanted.
+func tasksWanted(c api.AccountConfig) bool {
+	o, ok := daemonOAuth(c)
+	return ok && c.Protocol() == api.AccountGraph && c.Tasks != nil && c.Tasks.Sync &&
+		oauth2flow.SupportsTasks(oauth2flow.Provider(o.Provider))
+}
+
+// refuseTasks is the invalidArgument of a tasks sign-in for a provider
+// without the tasks scope.
+func refuseTasks(p oauth2flow.Provider) error {
+	return api.NewError(api.CodeInvalidArgument, "tasks sign-in is not available for OAuth2 provider %q", string(p))
+}
+
 // refuseContacts is the invalidArgument of a contacts sign-in for a
 // provider without contacts scopes.
 func refuseContacts(p oauth2flow.Provider) error {
@@ -120,6 +135,20 @@ func (b *Backend) CalendarConsent(ctx context.Context, accountID string) (bool, 
 		return false, err
 	}
 	return ts.CalendarConsent(ctx)
+}
+
+// TasksConsent reports whether a stored daemon account's sign-in allows
+// tasks access (Tasks.ReadWrite), as CalendarConsent for the calendar.
+func (b *Backend) TasksConsent(ctx context.Context, accountID string) (bool, error) {
+	a, err := b.requireAccount(ctx, accountID)
+	if err != nil {
+		return false, err
+	}
+	ts, err := b.tokenSourceFor(a.ID, a.Config)
+	if err != nil {
+		return false, err
+	}
+	return ts.TasksConsent(ctx)
 }
 
 // ContactsConsent reports whether a stored daemon account's sign-in
@@ -512,7 +541,7 @@ func (b *Backend) cancelReauth(accountID string) {
 //
 // calendar asks for the calendar scopes too; an account that wants the
 // calendar (calendarWanted) always does.
-func (b *Backend) startReauth(a store.Account, page oauth2flow.PageTexts, calendar, contacts bool) (string, string, time.Time, error) {
+func (b *Backend) startReauth(a store.Account, page oauth2flow.PageTexts, calendar, contacts, tasks bool) (string, string, time.Time, error) {
 	o, ok := daemonOAuth(a.Config)
 	if !ok {
 		return "", "", time.Time{}, api.NewError(api.CodeInvalidArgument, "account %q does not sign in through the backend", a.ID)
@@ -529,6 +558,10 @@ func (b *Backend) startReauth(a store.Account, page oauth2flow.PageTexts, calend
 	if withContacts && !oauth2flow.SupportsContacts(p) {
 		return "", "", time.Time{}, refuseContacts(p)
 	}
+	withTasks := tasks || tasksWanted(a.Config)
+	if withTasks && !oauth2flow.SupportsTasks(p) {
+		return "", "", time.Time{}, refuseTasks(p)
+	}
 	id, authURL, expires, err := b.OAuth.Start(oauth2flow.StartRequest{
 		Provider:    p,
 		Client:      client,
@@ -538,6 +571,7 @@ func (b *Backend) startReauth(a store.Account, page oauth2flow.PageTexts, calend
 		Key:         a.ID,
 		Calendar:    calendar,
 		Contacts:    withContacts,
+		Tasks:       withTasks,
 		OnComplete:  b.onReauthComplete(a.ID),
 	})
 	if err != nil {
@@ -565,7 +599,7 @@ func (b *Backend) ensureReauthSession(accountID string) {
 		return
 	}
 	before, _, waiting := b.OAuth.Pending(accountID)
-	id, _, _, err := b.startReauth(a, oauth2flow.PageTexts{}, false, false)
+	id, _, _, err := b.startReauth(a, oauth2flow.PageTexts{}, false, false, false)
 	if err != nil {
 		b.log.Warn("cannot open a re-sign-in", "id", accountID, "err", err)
 		return
@@ -646,6 +680,8 @@ func (b *Backend) onReauthComplete(accountID string) func(oauth2flow.Grant) erro
 			b.Supervisor.Restart(a)
 			b.Delivery.Restart(a)
 		}
+		// The new grant may carry Tasks.ReadWrite now.
+		b.tasksFollow(a)
 		return nil
 	}
 }
@@ -762,6 +798,10 @@ func cloneConfig(c api.AccountConfig) *api.AccountConfig {
 		}
 		out.Calendar = &v
 	}
+	if c.Tasks != nil {
+		v := *c.Tasks
+		out.Tasks = &v
+	}
 	return &out
 }
 
@@ -787,13 +827,14 @@ func (s *accountService) OAuthStart(ctx context.Context, p api.AccountOAuthStart
 		if _, ok := daemonOAuth(a.Config); !ok {
 			return nil, api.NewError(api.CodeInvalidArgument, "account %q does not sign in through the backend", p.AccountID)
 		}
-		if id, authURL, expires, err = s.b.startReauth(a, page, p.Calendar, p.Contacts); err != nil {
+		if id, authURL, expires, err = s.b.startReauth(a, page, p.Calendar, p.Contacts, p.Tasks); err != nil {
 			return nil, err
 		}
 		if p.BrowserPage != nil {
 			s.b.OAuth.SetPage(id, page)
 		}
-		s.b.log.Info("sign-in started", "session", id, "account", a.ID, "calendar", p.Calendar, "contacts", p.Contacts)
+		s.b.log.Info("sign-in started", "session", id, "account", a.ID, "calendar", p.Calendar, "contacts", p.Contacts,
+			"tasks", p.Tasks)
 	} else {
 		cfg := cloneConfig(*p.Config)
 		if verr := validateAccountConfig(cfg); verr != nil {
@@ -815,6 +856,10 @@ func (s *accountService) OAuthStart(ctx context.Context, p api.AccountOAuthStart
 		if contacts && !oauth2flow.SupportsContacts(provider) {
 			return nil, refuseContacts(provider)
 		}
+		tasks := p.Tasks || tasksWanted(*cfg)
+		if tasks && !oauth2flow.SupportsTasks(provider) {
+			return nil, refuseTasks(provider)
+		}
 		id, authURL, expires, err = s.b.OAuth.Start(oauth2flow.StartRequest{
 			Provider:    provider,
 			Client:      client,
@@ -823,12 +868,14 @@ func (s *accountService) OAuthStart(ctx context.Context, p api.AccountOAuthStart
 			Page:        page,
 			Calendar:    calendar,
 			Contacts:    contacts,
+			Tasks:       tasks,
 		})
 		if err != nil {
 			return nil, err
 		}
 		s.b.rememberSession(id, oauthSession{config: cfg})
-		s.b.log.Info("sign-in started", "session", id, "provider", provider, "calendar", p.Calendar, "contacts", p.Contacts)
+		s.b.log.Info("sign-in started", "session", id, "provider", provider, "calendar", p.Calendar, "contacts", p.Contacts,
+			"tasks", p.Tasks)
 	}
 	return &api.AccountOAuthStartResult{SessionID: id, AuthURL: authURL, ExpiresAt: expires.UTC()}, nil
 }

@@ -240,6 +240,7 @@ public sealed partial class MailModel
         {
             c.FolderErr[id] = err;
         }
+        c.pending = pending;
         c.messages.AddRange(messages);
         foreach (var (id, i) in index)
         {

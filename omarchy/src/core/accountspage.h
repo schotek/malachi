@@ -50,6 +50,9 @@ namespace accountspage {
 // an offline or failed account says why when its state carries an error.
 QString accountStatusText(const SyncState &state, const Catalog &tr);
 
+// A state only the user can end: a sign-in, a certificate, an error.
+bool statusNeedsUser(const SyncState &state);
+
 // The slot a row dragged from `from` takes when dropped on the row at
 // `target` (above: in its upper half), counted with the dragged row taken
 // out: `from` means no change.
@@ -90,6 +93,8 @@ public:
         StatusRole,       // accountStatusText; empty when idle
         EnabledRole,      // the switch
         OffersSwitchRole, // the row has the switch
+        LineRole,         // the service in words and its address (integrations::serviceLine)
+        AttentionRole,    // the status waits for the user
         SignInRole,       // waits for the browser sign-in: offer Sign In…
         BusyRole,         // a change of this row is under way
         CanMoveUpRole,

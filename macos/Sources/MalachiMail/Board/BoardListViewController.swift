@@ -79,8 +79,8 @@ final class BoardListViewController: NSSplitViewController, BoardStyleContent {
 
     /// The navigation column: wide enough for the window's buttons, the
     /// Mail/Board switch and the sidebar toggle in its toolbar section.
-    static let navMinimum: CGFloat = 240
-    static let navDefault: CGFloat = 248
+    static let navMinimum: CGFloat = ModeSwitch.sidebarMinimum
+    static let navDefault: CGFloat = 280
     static let navMaximum: CGFloat = 320
     /// The list: its toolbar section holds the style switch, the account
     /// filter and Triage (sections do not overflow, their items push the

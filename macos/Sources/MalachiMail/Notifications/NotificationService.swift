@@ -58,6 +58,16 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     /// Remove from Calendar of a cancellation's notification.
     var onApplyCancel: (@MainActor ((account: AccountID, message: MessageID)) -> Void)?
 
+    /// The task reminder a notification was posted for (its userInfo).
+    struct TaskAlertTarget: Sendable, Equatable {
+        var alertId: TaskAlertID
+        var taskId: TaskID
+    }
+
+    /// A task reminder's notification was answered: the click, Done or
+    /// Snooze a Day (docs/plans/tasks.md W4).
+    var onTaskAlert: (@MainActor (TasksPageController.AlertAction, TaskAlertTarget) -> Void)?
+
     /// When the user last answered a notification (a click or one of its
     /// buttons, not the close button). The click also brings the
     /// application a reopen event, as the Dock icon does, which must not
@@ -79,6 +89,10 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         static let eventAlertJoin = "EVENT_ALERT_JOIN"
         static let invitation = "INVITATION"
         static let cancellation = "CANCELLATION"
+        /// A task's reminder: Done (when the task may be completed) and
+        /// Snooze a Day; without Done for a task that cannot be.
+        static let taskAlert = "TASK_ALERT"
+        static let taskAlertSnooze = "TASK_ALERT_SNOOZE"
     }
 
     enum ActionID {
@@ -87,6 +101,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         static let accept = "ACCEPT"
         static let show = "SHOW"
         static let removeFromCalendar = "REMOVE_FROM_CALENDAR"
+        static let taskDone = "TASK_DONE"
+        static let taskSnooze = "TASK_SNOOZE"
     }
 
     /// - Parameter isMainWindowKey: whether the user is looking at the main
@@ -114,6 +130,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         let show = UNNotificationAction(identifier: ActionID.show, title: Cal.show, options: [.foreground])
         let remove = UNNotificationAction(
             identifier: ActionID.removeFromCalendar, title: Cal.removeFromCalendar, options: [.destructive])
+        let taskDone = UNNotificationAction(identifier: ActionID.taskDone, title: Tasks.markDone, options: [])
+        let taskSnooze = UNNotificationAction(identifier: ActionID.taskSnooze, title: Tasks.snoozeADay, options: [])
         return [
             UNNotificationCategory(
                 identifier: Category.eventAlert, actions: [snooze], intentIdentifiers: [], options: [.customDismissAction]),
@@ -122,6 +140,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
                 options: [.customDismissAction]),
             UNNotificationCategory(identifier: Category.invitation, actions: [accept, show], intentIdentifiers: []),
             UNNotificationCategory(identifier: Category.cancellation, actions: [remove], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Category.taskAlert, actions: [taskDone, taskSnooze], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Category.taskAlertSnooze, actions: [taskSnooze], intentIdentifiers: []),
         ]
     }
 
@@ -161,6 +181,39 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     func withdrawAlert(_ id: AlertID) {
         guard let center else { return }
         let ids = [Self.alertNotificationID(id)]
+        center.removeDeliveredNotifications(withIdentifiers: ids)
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+    }
+
+    /// The identifier of a task reminder's notification (apart from the
+    /// events' "alert-", as Omarchy's "task-alert-").
+    static func taskAlertNotificationID(_ id: TaskAlertID) -> String {
+        "task-alert-" + id.rawValue
+    }
+
+    /// Presents (or replaces) a task's reminder: `text` from Core
+    /// (`Tasks.alertNotification`), Done only when the daemon says the task
+    /// can be completed, then Snooze a Day; the new-mail sound under its
+    /// own setting. The caller checked Settings → Notifications. Shown even
+    /// while the main window is key, as an event's alert.
+    func presentTaskAlert(_ a: TaskAlert, text: Cal.Notification) {
+        if settings.notificationSound {
+            playSound()
+        }
+        let content = UNMutableNotificationContent()
+        content.title = text.title
+        content.body = text.body
+        content.categoryIdentifier = a.canComplete ? Category.taskAlert : Category.taskAlertSnooze
+        content.threadIdentifier = "tasks"
+        content.userInfo = ["kind": "taskAlert", "alertId": a.alertId.rawValue, "taskId": a.taskId.rawValue]
+        add(UNNotificationRequest(identifier: Self.taskAlertNotificationID(a.alertId), content: content, trigger: nil))
+    }
+
+    /// Withdraws a task reminder's notification (dismissed by any client,
+    /// snoozed).
+    func withdrawTaskAlert(_ id: TaskAlertID) {
+        guard let center else { return }
+        let ids = [Self.taskAlertNotificationID(id)]
         center.removeDeliveredNotifications(withIdentifiers: ids)
         center.removePendingNotificationRequests(withIdentifiers: ids)
     }
@@ -304,6 +357,19 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
             }
             return
         }
+        if let t = NotificationService.taskAlertTarget(info) {
+            let r: TasksPageController.AlertAction
+            switch action {
+            case UNNotificationDefaultActionIdentifier: r = .open
+            case ActionID.taskDone: r = .done
+            case ActionID.taskSnooze: r = .snooze
+            default: return
+            }
+            await MainActor.run {
+                self.onTaskAlert?(r, t)
+            }
+            return
+        }
         let target = NotificationService.target(info)
         switch action {
         case UNNotificationDefaultActionIdentifier, ActionID.show:
@@ -345,6 +411,17 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         return AlertTarget(
             alertId: AlertID(rawValue: alert), eventId: EventID(rawValue: event), recurrenceId: recurrence,
             accountId: AccountID(rawValue: account), day: day)
+    }
+
+    /// The task reminder `presentTaskAlert` put into a notification's
+    /// userInfo; nil for another notification. It came back from the
+    /// system: read, never trusted further than a click.
+    nonisolated static func taskAlertTarget(_ userInfo: [AnyHashable: Any]) -> TaskAlertTarget? {
+        guard userInfo["kind"] as? String == "taskAlert",
+              let alert = userInfo["alertId"] as? String, !alert.isEmpty,
+              let task = userInfo["taskId"] as? String, !task.isEmpty
+        else { return nil }
+        return TaskAlertTarget(alertId: TaskAlertID(rawValue: alert), taskId: TaskID(rawValue: task))
     }
 
     /// The account and message `post` put into a notification's userInfo;

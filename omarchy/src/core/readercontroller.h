@@ -67,6 +67,11 @@ class ReaderController : public QObject {
     Q_PROPERTY(QString plainText READ plainText NOTIFY changed)
     Q_PROPERTY(QString hintText READ hintText NOTIFY changed)
     Q_PROPERTY(QString htmlDocument READ htmlDocument NOTIFY htmlDocumentChanged)
+    // Grows with every body published as htmlDocument, even when its page is
+    // the same text as the one before (the pictures downloaded, the body asked
+    // for again): the view loads the page anew, so that it asks for its
+    // pictures again instead of keeping the ones that failed.
+    Q_PROPERTY(int htmlRevision READ htmlRevision NOTIFY htmlRevisionChanged)
     // The bars over an HTML body.
     Q_PROPERTY(bool remoteBarVisible READ remoteBarVisible NOTIFY changed)
     Q_PROPERTY(bool remoteBarLoading READ remoteBarLoading NOTIFY changed)
@@ -305,6 +310,12 @@ public:
     // message (show, clear) ends it.
     void showEmbedded(const MessageSummary &containing, const Attachment &part, const MessageEmbedded &res);
     bool isEmbedded() const { return m_embedded; }
+    // A pending draft's row (core/pendingdraft.h) shows what is given: the
+    // draft's headers and its plain text. Nothing is fetched or marked
+    // read (the daemon has no message of the row's id). Showing another
+    // message (show, clear, showEmbedded) ends it.
+    void showLocal(const Message &message, const MessageBody &body);
+    bool isLocal() const { return bool(m_localLoaded); }
     // The part shown by showEmbedded, as the daemon last numbered it.
     Attachment embeddedPart() const { return m_embeddedPart; }
 
@@ -332,6 +343,7 @@ public:
     QString plainText() const { return m_view.plainText; }
     QString hintText() const { return m_view.hint; }
     QString htmlDocument() const { return m_htmlDocument; }
+    int htmlRevision() const { return m_htmlRevision; }
     bool remoteBarVisible() const { return m_view.remoteBar.visible; }
     bool remoteBarLoading() const { return m_view.remoteBar.loading; }
     QString remoteBarText() const { return reading::remoteBarText(m_view.remoteBar, m_catalog); }
@@ -375,6 +387,8 @@ signals:
     // The page for the locked view changed: load it. Not emitted when only
     // the fold inside it was toggled.
     void htmlDocumentChanged();
+    // Another body was published as htmlDocument (htmlRevision).
+    void htmlRevisionChanged();
     // A short sentence for a toast, plain text.
     void toast(const QString &text);
     // The message was shown for the delay: mark it read (message.flag).
@@ -386,8 +400,9 @@ signals:
     // Hand the URL (http or https) to the desktop.
     void openUrlRequested(const QString &uri);
     // message.get of a cached message answered again after
-    // notify.signaturesChanged: another view of the shared entry (a
-    // conversation card) shows it again.
+    // notify.signaturesChanged, or its body asked for again after a
+    // download (a chip's, the pictures): another view of the shared entry
+    // (a conversation card) shows it again.
     void messageRefreshed(const QString &id);
     // A mailto: link: the composer's.
     void composeRequested(const QString &uri);
@@ -502,6 +517,7 @@ private:
     quint64 m_generation = 0;
     View m_view;
     QString m_htmlDocument;
+    int m_htmlRevision = 0;
     malachi::htmlview::PageStyle m_pageStyle;
     reading::BodyPtr m_htmlBody; // the body m_htmlDocument was built from
     reading::LoadedPtr m_rendered; // what render() last showed of the message
@@ -529,6 +545,8 @@ private:
     bool m_embedded = false;
     Attachment m_embeddedPart;
     reading::LoadedPtr m_embeddedLoaded;
+    // What showLocal shows; null otherwise.
+    reading::LoadedPtr m_localLoaded;
     void loadEmbeddedImages();
 
     QHash<QString, Handle> m_handles;

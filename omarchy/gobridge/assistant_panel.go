@@ -40,7 +40,8 @@ import (
 //
 // The panel exists once the Assistant is attached with a way to the daemon
 // (AssistantConfig.Caller or Prompter); it shows while the Assistant is
-// shown and In App chosen (panelShown). The samples never attach.
+// shown and In App chosen (panelShown). Over the samples only the sample
+// assistant attaches it (assistant_samples.go).
 
 // The panel's events (assistantbridge.h lists them for the QML side).
 const (
@@ -83,6 +84,9 @@ type assistantPanel struct {
 	// follows of the Calendar (assistant_calendar.go).
 	events   *assistantpanel.EventProposalStore
 	calendar panelCalendar
+	// tasks are the task proposals of the cards (assistant_tasks.go; nil
+	// without a daemon).
+	tasks *assistantpanel.TaskProposalStore
 }
 
 // panelResolve is a context whose members are asked for, and who waits.
@@ -156,6 +160,11 @@ func (a *AssistantBridge) initPanel() {
 	if events != nil {
 		p.events = assistantpanel.NewEventProposalStore(events, a.loop, cfg.Log.With("part", "event proposals"))
 		p.events.OnChange = func(string) { a.panelChanged() }
+		// The task proposals of the cards, through the same caller; this
+		// panel shows their cards (assistant_tasks.go).
+		p.tasks = assistantpanel.NewTaskProposalStore(events, a.loop, cfg.Log.With("part", "task proposals"))
+		p.tasks.OnChange = func(string) { a.panelChanged() }
+		ctl.ShowsTaskProposals = true
 	}
 	if cfg.WatchProfile != nil {
 		p.removeProfile = cfg.WatchProfile(a.panelChanged)
@@ -197,6 +206,9 @@ func (a *AssistantBridge) panelChanged() {
 // panelFooter says where the mail goes (syncShown's tooltip of the
 // field): to Anthropic through Claude Code, or to the account's provider.
 func (a *AssistantBridge) panelFooter() string {
+	if a.sample != nil {
+		return sampleFooter
+	}
 	if a.ai == nil {
 		return assistant.PanelTexts(a.tr()).Footer
 	}
@@ -352,6 +364,7 @@ type PanelItem struct {
 	Blocks     []PanelBlock        `json:"blocks"`
 	Proposal   *PanelProposal      `json:"proposal"`
 	Event      *PanelEventProposal `json:"event"`
+	Task       *PanelTaskProposal  `json:"task"`
 }
 
 // PanelBlock is a block of an answer: Kind "paragraph", "heading",
@@ -533,6 +546,12 @@ func (a *AssistantBridge) panelItems() []PanelItem {
 				continue
 			}
 			row.Kind, row.Text, row.Event = "event", "", card
+		case assistantpanel.ContentTaskProposal:
+			card := a.taskCard(c.Proposal)
+			if card == nil {
+				continue
+			}
+			row.Kind, row.Text, row.Task = "task", "", card
 		default:
 			continue
 		}
@@ -705,7 +724,8 @@ func (a *AssistantBridge) panelAction(name string, args AssistantArgs) (ok, hand
 	case "panelContext", "panelQuick", "panelRemove", "panelAdd", "panelNew", "panelCancelPending", "panelSubmit",
 		"panelStop", "panelRetry", "panelOffer", "panelDraft", "panelLink", "panelProposal", "panelProfile",
 		"panelResolved", "consent", "panelCalendar", "panelEventAdd", "panelEventDismiss", "panelEventEdit",
-		"panelEventCalendar", "panelEventShow":
+		"panelEventCalendar", "panelEventShow", "panelTaskAdd", "panelTaskDismiss", "panelTaskEdit", "panelTaskList",
+		"panelTaskShow":
 	default:
 		return false, false
 	}
@@ -747,6 +767,9 @@ func (a *AssistantBridge) panelAction(name string, args AssistantArgs) (ok, hand
 		return false, true
 	}
 	if ok, handled := a.panelCalendarAction(name, args); handled {
+		return ok, true
+	}
+	if ok, handled := a.panelTaskAction(name, args); handled {
 		return ok, true
 	}
 	switch name {

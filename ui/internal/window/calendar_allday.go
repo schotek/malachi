@@ -12,6 +12,7 @@ import (
 	"github.com/schotek/malachi/backend/pkg/api"
 	"github.com/schotek/malachi/ui/internal/calendar"
 	"github.com/schotek/malachi/ui/internal/i18n"
+	"github.com/schotek/malachi/ui/internal/tasks"
 )
 
 // The all-day row of the Week and Day views (docs/calendar.md §5.3, §6.5
@@ -97,8 +98,10 @@ func newCalendarAllDay(week *calendarWeek) *calendarAllDay {
 	return a
 }
 
-// set rebuilds the row for days and the occurrences.
-func (a *calendarAllDay) set(days []time.Time, occurrences []api.Occurrence, showDeclined bool, selection string) {
+// set rebuilds the row for days and the occurrences, with the days'
+// lines of tasks (nil none) in a row of their own under the bars.
+func (a *calendarAllDay) set(days []time.Time, occurrences []api.Occurrence, showDeclined bool, selection string,
+	taskLines []*tasks.CellLine) {
 	for _, c := range a.children {
 		a.grid.Remove(c)
 	}
@@ -108,6 +111,10 @@ func (a *calendarAllDay) set(days []time.Time, occurrences []api.Occurrence, sho
 	bars, lanes := calendar.AllDayLanes(occurrences, days, env.Loc, showDeclined)
 	a.lanes = lanes
 	rows := min(lanes, calAllDayMaxLanes) + 1
+	taskRow := rows
+	if len(taskLines) > 0 {
+		rows++
+	}
 	for i, d := range days {
 		cell := gtk.NewBox(gtk.OrientationVertical, 0)
 		cell.AddCSSClass("cal-allday-cell")
@@ -131,6 +138,15 @@ func (a *calendarAllDay) set(days []time.Time, occurrences []api.Occurrence, sho
 		a.grid.Attach(bar.button, b.First, b.Lane+1, b.Last-b.First+1, 1)
 		a.children = append(a.children, bar.button)
 		a.bars = append(a.bars, bar)
+	}
+	for i, c := range taskLines {
+		if c == nil || i >= len(days) {
+			continue
+		}
+		line := a.week.page.w.newCalendarTaskLine(c)
+		line.AddCSSClass("cal-task-line-week")
+		a.grid.Attach(line, i, taskRow, 1, 1)
+		a.children = append(a.children, line)
 	}
 }
 

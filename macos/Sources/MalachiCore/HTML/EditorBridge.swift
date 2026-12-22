@@ -32,7 +32,13 @@ import Foundation
 /// flavour on the clipboard, goes to the app as "paste" {id, text} (as in
 /// GTK's bridge); the app asks the daemon (draft.markdown) and answers with
 /// `window.malachi.pasted(id, html)`, or `pasted(id, null)` for the plain
-/// text (`pastedScript`); everything else is WebKit's own paste.
+/// text (`pastedScript`). A picture on the clipboard (a screenshot; a file
+/// item of an image type) is held back and posted as "pasteImage": WebKit
+/// would put it in under an address the daemon takes out of the draft
+/// (data:, blob:, webkit-fake-url:), so the message would go without it;
+/// the window reads the pasteboard itself and inserts the picture as its
+/// Insert Image does (an inline cid: part). Everything else is WebKit's
+/// own paste.
 public let bridgeJS = #"""
 (() => {
   const post = m => window.webkit.messageHandlers.malachi.postMessage(JSON.stringify(m));
@@ -66,7 +72,14 @@ public let bridgeJS = #"""
   const richHTML = /<(h[1-6]|ul|ol|li|b|strong|i|em|a|table|blockquote)[\s>]/i;
   document.addEventListener('paste', e => {
     const d = e.clipboardData;
-    if (!d || Array.from(d.types || []).includes('Files')) return;
+    if (d && Array.from(d.types || []).includes('Files')) {
+      if (Array.from(d.items || []).some(i => i.kind === 'file' && /^image\//i.test(i.type))) {
+        e.preventDefault();
+        post({type: 'pasteImage'});
+      }
+      return;
+    }
+    if (!d) return;
     const text = d.getData('text/plain');
     if (!text || !markdownHint.test(text) || richHTML.test(d.getData('text/html') || '')) return;
     e.preventDefault();
@@ -274,8 +287,8 @@ public func pastedScript(id: Int, html: String?) -> String {
 
 /// editor.bridgeMessage: what the page posts: `ready`, `changed` (with
 /// `seq`, `html`, `text`), `state` (with the formatting, flattened into
-/// the same object as Go embeds it) or `paste` (with `id` and the pasted
-/// `text`).
+/// the same object as Go embeds it), `paste` (with `id` and the pasted
+/// `text`) or `pasteImage` (no fields: the window reads the pasteboard).
 public struct BridgeMessage: Sendable, Equatable, Codable {
     public var type: String
     public var seq: Int

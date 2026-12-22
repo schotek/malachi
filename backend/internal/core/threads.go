@@ -88,7 +88,13 @@ func (s *threadService) List(ctx context.Context, p api.ThreadListParams) (*api.
 	if err := s.b.decorateThreads(ctx, a, rows, out); err != nil {
 		return nil, err
 	}
-	return &api.ThreadListResult{Threads: out, Page: api.PageInfo{NextCursor: next, Total: total}}, nil
+	res := &api.ThreadListResult{Threads: out, Page: api.PageInfo{NextCursor: next, Total: total}}
+	if p.Page.Cursor == "" && listFilter == api.FilterAll {
+		if res.Drafts, err = s.b.pendingDrafts(ctx, a.ID, string(p.FolderID)); err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
 }
 
 // Get returns one conversation with its members, in the folder given or
@@ -228,5 +234,6 @@ func toAPIThread(r store.ThreadRow) api.ThreadSummary {
 		FolderIDs:      folders,
 		SentCount:      r.SentCount,
 		DraftCount:     r.DraftCount,
+		TaskCount:      r.TaskCount,
 	}
 }

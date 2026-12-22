@@ -159,6 +159,7 @@ const QList<Icon> &table() {
         {"prefsPageMessageList", 0xf03a, true},  // list
         {"prefsPageAccounts", 0xf007, true},     // user
         {"prefsPageIntegrations", 0xf1e6, true}, // plug
+        {"prefsPageSync", 0xf0ee, true},         // cloud-upload
         {"prefsPageRules", 0xf0b0, true},        // filter
         {"prefsPageCalendar", 0xf073, true},     // calendar
         {"prefsPageContacts", 0xf2b9, true},     // address-book
@@ -199,6 +200,13 @@ const QList<Icon> &table() {
         {"saveSettings", 0xf0c7, true}, // floppy-o: Enter in a Jira account's settings
         {"prefsAdd", 0xf067, true},     // plus: Add… of a service in Preferences → Integrations (Enter)
         {"prefsEdit", 0xf040, true},    // pencil: Edit… of a connected service there (Enter)
+        // The kind of a row of Preferences → Accounts and Integrations.
+        {"serviceMail", 0xf0e0, true},     // envelope: a mail account
+        {"serviceJira", 0xf0ae, true},     // tasks
+        {"serviceCalendar", 0xf073, true}, // calendar: CalDAV
+        {"serviceCrm", 0xf2bb, true},      // address-card: eWay-CRM
+        {"serviceStorage", 0xf0c2, true},  // cloud: Nextcloud, WebDAV
+        {"serviceAi", 0xe370, true},       // sparkles, as the Assistant: an AI provider, ChatGPT, Claude
         {"checked", 0xf046, true},      // check-square-o: a check that is on
         {"unchecked", 0xf096, true},    // square-o: a check that is off
         {"pick", 0xf0dc, true},         // sort: j k in a picker
@@ -288,6 +296,8 @@ const QList<Icon> &table() {
         {"boardAddToCalendar", 0xf073, true},  // calendar: Add to Calendar… of a deadline
         {"boardShowInCalendar", 0xf274, true}, // calendar-check-o: In Calendar, Show in Calendar
         {"boardOpenCalendar", 0xf073, true},   // calendar: Open Calendar › of the Today page
+        {"boardAddToTasks", 0xf0ae, true},     // tasks: Add to Tasks… of a to-do, To Tasks… of a deadline
+        {"boardOpenTasks", 0xf0ae, true},      // tasks: N overdue › of the Today page's tasks
         {"boardRespond", 0xf0e0, true},        // envelope: Respond to an invitation of today
         {"boardTriage", 0xf0d0, true},         // magic: Triage the board (the header)
         {"boardStop", 0xf04d, true},           // stop: Stop the triage or Suggest Reply
@@ -320,6 +330,10 @@ const QList<Icon> &table() {
         {"assistantAddEvent", 0xf271, true},       // calendar-plus-o: Add to Calendar
         {"assistantDatesOpen", 0xf0d7, true},      // caret-down: the dates of a proposed event, unfolded
         {"assistantDatesClosed", 0xf0da, true},    // caret-right: the dates of a proposed event, folded
+        // The panel's card of proposed tasks (assistant_tasks.go).
+        {"assistantAddTask", 0xf0ae, true},     // tasks: Add to Tasks, the card's mark
+        {"assistantTaskList", 0xf03a, true},    // list: the list of proposed tasks
+        {"assistantShowInTasks", 0xf046, true}, // check-square-o: Show in Tasks
         // The compose window's writing row and rewrite (part 3).
         {"assistantWrite", 0xf062, true},   // arrow-up: send the instruction (Enter in the field)
         {"assistantDiscard", 0xf1f8, true}, // trash: Discard the answer, or close the rewrite (Esc)

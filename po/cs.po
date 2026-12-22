@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: malachi\n"
 "Report-Msgid-Bugs-To: https://github.com/schotek/malachi/issues\n"
-"POT-Creation-Date: 2026-11-28 17:57+0000\n"
+"POT-Creation-Date: 2026-12-22 08:28+0100\n"
 "PO-Revision-Date: 2026-09-04 12:10+0200\n"
 "Last-Translator: Vladislav Janeček\n"
 "Language-Team: Czech\n"
@@ -23,16 +23,19 @@ msgstr "Nativní poštovní klient pro prostředí GNOME."
 #: ui/internal/accountwizard/jira_flow.go:216
 #: ui/internal/accountwizard/wizard.go:260
 #: ui/internal/accountwizard/wizard.go:261 ui/internal/aiaccount/text.go:58
-#: ui/internal/integrations/integrations.go:434
-#: ui/internal/integrations/integrations.go:438
-#: ui/internal/integrations/integrations.go:447
-#: ui/internal/integrations/integrations.go:451 ui/internal/crm/text.go:422
+#: ui/internal/integrations/integrations.go:467
+#: ui/internal/integrations/integrations.go:471
+#: ui/internal/integrations/integrations.go:480
+#: ui/internal/integrations/integrations.go:484
+#: ui/internal/integrations/integrations.go:493 ui/internal/crm/text.go:422
 msgid "Edit Account"
 msgstr "Upravit účet"
 
+#. TRANSLATORS: the web storage assistant: title of the sign-in page.
 #: ui/internal/accountwizard/jira_flow.go:243
-#: ui/internal/accountwizard/wizard.go:296 ui/internal/crm/text.go:423
-#: ui/data/ui/account_wizard.ui:291 ui/data/ui/account_wizard.ui:343
+#: ui/internal/accountwizard/wizard.go:296 ui/internal/storagectl/text.go:81
+#: ui/internal/crm/text.go:423 ui/data/ui/account_wizard.ui:291
+#: ui/data/ui/account_wizard.ui:343
 msgid "Sign In"
 msgstr "Přihlášení"
 
@@ -66,6 +69,7 @@ msgstr "Použít"
 #
 #. TRANSLATORS: An event the assistant proposed, after it was added to the calendar.
 #: ui/internal/accountwizard/linked.go:93 ui/internal/calendar/proposal.go:237
+#: ui/internal/tasks/proposal.go:167
 msgid "Added"
 msgstr "Přidán"
 
@@ -85,7 +89,7 @@ msgstr ""
 "Tato adresa patří k účtu %s. Přidejte ho v Nastavení → Účty online a pak se "
 "sem vraťte."
 
-#: ui/internal/accountwizard/linked.go:178 ui/internal/window/sync.go:514
+#: ui/internal/accountwizard/linked.go:178 ui/internal/window/sync.go:522
 msgid "Could not open Online Accounts; open GNOME Settings yourself"
 msgstr "Účty online se nepodařilo otevřít; otevřete Nastavení GNOME ručně"
 
@@ -110,7 +114,7 @@ msgid "_Sign In with %s"
 msgstr "_Přihlásit se přes %s"
 
 #. TRANSLATORS: progressive form for the RPC error text
-#: ui/internal/accountwizard/oauth.go:145 ui/internal/window/sync.go:542
+#: ui/internal/accountwizard/oauth.go:145 ui/internal/window/sync.go:550
 #: ui/internal/window/contacts_consent.go:32
 msgid "Starting the sign-in"
 msgstr "Zahájení přihlášení"
@@ -212,20 +216,22 @@ msgstr "Server odmítl uživatelské jméno nebo heslo"
 #. "… accept exactly this certificate for %s and no other …".
 #. TRANSLATORS: joins the last item of a list, e.g. "Monday and
 #. Wednesday".
-#: ui/internal/accountwizard/trust.go:83 ui/internal/calendar/recurrence.go:74
+#: ui/internal/accountwizard/trust.go:85 ui/internal/calendar/recurrence.go:74
 #, c-format
 msgid "%s and %s"
 msgstr "%s a %s"
 
 #. TRANSLATORS: dialog heading, the pinned certificate of a server
 #. has changed
-#: ui/internal/accountwizard/trust.go:101 ui/internal/aiaccount/dialog.go:372
+#: ui/internal/accountwizard/trust.go:103
+#: ui/internal/accountwizard/trust.go:215 ui/internal/aiaccount/dialog.go:372
 msgid "Trust the New Certificate?"
 msgstr "Důvěřovat novému certifikátu?"
 
 #. TRANSLATORS: %s is one server ("host:port") or two joined by
 #. "%s and %s".
-#: ui/internal/accountwizard/trust.go:104 ui/internal/aiaccount/dialog.go:375
+#: ui/internal/accountwizard/trust.go:106
+#: ui/internal/accountwizard/trust.go:216 ui/internal/aiaccount/dialog.go:375
 #, c-format
 msgid ""
 "The certificate of %s has changed since you trusted it. If you did not renew "
@@ -237,13 +243,15 @@ msgstr ""
 "certifikátu důvěřujte, jen pokud víte, proč se změnil."
 
 #. TRANSLATORS: dialog heading
-#: ui/internal/accountwizard/trust.go:107 ui/internal/aiaccount/dialog.go:378
+#: ui/internal/accountwizard/trust.go:109
+#: ui/internal/accountwizard/trust.go:218 ui/internal/aiaccount/dialog.go:378
 msgid "Trust This Certificate?"
 msgstr "Důvěřovat tomuto certifikátu?"
 
 #. TRANSLATORS: %s is one server ("host:port") or two joined by
 #. "%s and %s".
-#: ui/internal/accountwizard/trust.go:110 ui/internal/aiaccount/dialog.go:381
+#: ui/internal/accountwizard/trust.go:112
+#: ui/internal/accountwizard/trust.go:219 ui/internal/aiaccount/dialog.go:381
 #, c-format
 msgid ""
 "Only trust a certificate you expect, for example the one of a mail bridge on "
@@ -257,46 +265,47 @@ msgstr ""
 "jméno nebo prošlý."
 
 #. TRANSLATORS: destructive confirm button of "Trust This Certificate?"
-#: ui/internal/accountwizard/trust.go:113 ui/internal/aiaccount/dialog.go:384
+#: ui/internal/accountwizard/trust.go:115
+#: ui/internal/accountwizard/trust.go:221 ui/internal/aiaccount/dialog.go:384
 msgid "_Trust"
 msgstr "_Důvěřovat"
 
-#: ui/internal/accountwizard/trust.go:167 ui/internal/signature/text.go:242
+#: ui/internal/accountwizard/trust.go:169 ui/internal/signature/text.go:242
 msgctxt "certificate"
 msgid "SHA-256 fingerprint"
 msgstr "Otisk SHA-256"
 
 #. TRANSLATORS: label of the fingerprint of the certificate that was
 #. pinned before
-#: ui/internal/accountwizard/trust.go:170
+#: ui/internal/accountwizard/trust.go:172
 msgctxt "certificate"
 msgid "Previously trusted"
 msgstr "Dříve důvěřovaný"
 
-#: ui/internal/accountwizard/trust.go:171 ui/internal/signature/text.go:268
+#: ui/internal/accountwizard/trust.go:173 ui/internal/signature/text.go:268
 msgctxt "certificate"
 msgid "Issued to"
 msgstr "Vystaveno pro"
 
-#: ui/internal/accountwizard/trust.go:172 ui/internal/signature/text.go:270
+#: ui/internal/accountwizard/trust.go:174 ui/internal/signature/text.go:270
 msgctxt "certificate"
 msgid "Issued by"
 msgstr "Vydal"
 
 #. TRANSLATORS: validity period of a certificate: two dates
-#: ui/internal/accountwizard/trust.go:176 ui/internal/signature/text.go:282
+#: ui/internal/accountwizard/trust.go:178 ui/internal/signature/text.go:282
 #, c-format
 msgctxt "certificate"
 msgid "%s to %s"
 msgstr "%s až %s"
 
 #. TRANSLATORS: label of a certificate's validity period
-#: ui/internal/accountwizard/trust.go:178 ui/internal/signature/text.go:272
+#: ui/internal/accountwizard/trust.go:180 ui/internal/signature/text.go:272
 msgctxt "certificate"
 msgid "Valid"
 msgstr "Platnost"
 
-#: ui/internal/accountwizard/trust.go:181
+#: ui/internal/accountwizard/trust.go:183
 msgctxt "certificate"
 msgid "Self-signed"
 msgstr "Podepsaný sám sebou"
@@ -376,10 +385,12 @@ msgstr "Přidává se účet…"
 msgid "An account with this e-mail address already exists"
 msgstr "Účet s touto e-mailovou adresou už existuje"
 
+#. TRANSLATORS: the action in the general error sentence of the web storage assistant ("… failed").
 #: ui/internal/accountwizard/wizard.go:785 ui/internal/aiaccount/text.go:94
 #: ui/internal/jira/wizard.go:96 ui/internal/jira/wizard.go:429
-#: ui/internal/jira/settings.go:125 ui/internal/crm/text.go:440
-#: ui/internal/crm/text.go:539 ui/internal/calendarctl/account.go:407
+#: ui/internal/jira/settings.go:125 ui/internal/storagectl/text.go:266
+#: ui/internal/crm/text.go:440 ui/internal/crm/text.go:539
+#: ui/internal/calendarctl/account.go:407
 msgid "Saving the account"
 msgstr "Uložení účtu"
 
@@ -390,7 +401,8 @@ msgid "Adding the account"
 msgstr "Přidání účtu"
 
 #. TRANSLATORS: button of the AI provider dialog after a test refused an https server's certificate the user may trust.
-#: ui/internal/aiaccount/dialog.go:200 ui/internal/calendar/caldav.go:483
+#: ui/internal/aiaccount/dialog.go:200 ui/internal/storagectl/text.go:145
+#: ui/internal/calendar/caldav.go:483
 msgid "Trust Certificate…"
 msgstr "Důvěřovat certifikátu…"
 
@@ -405,13 +417,14 @@ msgid "Provider"
 msgstr "Poskytovatel"
 
 #: ui/internal/aiaccount/text.go:61 ui/internal/jira/settings.go:85
-#: ui/internal/crm/text.go:428 ui/internal/calendar/caldav.go:379
-#: ui/data/ui/account_wizard.ui:145
+#: ui/internal/storagectl/text.go:100 ui/internal/crm/text.go:428
+#: ui/internal/calendar/caldav.go:379 ui/data/ui/account_wizard.ui:145
 msgid "Account Name"
 msgstr "Název účtu"
 
 #. TRANSLATORS: the base URL of an OpenAI-compatible server ("…/v1").
-#: ui/internal/aiaccount/text.go:63 ui/internal/calendar/caldav.go:373
+#: ui/internal/aiaccount/text.go:63 ui/internal/storagectl/text.go:71
+#: ui/internal/calendar/caldav.go:373
 msgid "Server Address"
 msgstr "Adresa serveru"
 
@@ -612,7 +625,7 @@ msgid "OpenAI-compatible server"
 msgstr "Server kompatibilní s OpenAI"
 
 #. TRANSLATORS: row of Settings → AI: which provider the assistant in the app runs on (Claude Code, ChatGPT, or an AI provider account).
-#: ui/internal/assistant/api.go:196
+#: ui/internal/assistant/api.go:196 ui/internal/syncctl/setting.go:99
 msgid "Assistant Uses"
 msgstr "Asistent používá"
 
@@ -645,6 +658,7 @@ msgid "Removed account"
 msgstr "Odebraný účet"
 
 #: ui/internal/assistant/api.go:206 ui/internal/assistant/assistant.go:605
+#: ui/internal/syncctl/setting.go:83
 msgid "Model"
 msgstr "Model"
 
@@ -738,38 +752,38 @@ msgid "%s tokens today"
 msgstr "Dnes %s tokenů"
 
 #. TRANSLATORS: An error line of the assistant: the user has not allowed sending mail to the AI account's provider yet.
-#: ui/internal/assistant/apitext.go:47
+#: ui/internal/assistant/apitext.go:50
 msgid "Allow sending mail to this provider under AI in the preferences first."
 msgstr ""
 "Nejdřív dovolte posílání pošty tomuto poskytovateli v Předvolbách → AI."
 
 #. TRANSLATORS: An error line of the assistant: the provider refused the API key.
-#: ui/internal/assistant/apitext.go:49
+#: ui/internal/assistant/apitext.go:52
 msgid "The provider refused the API key. Check it under AI in the preferences."
 msgstr "Poskytovatel odmítl klíč API. Zkontrolujte ho v Předvolbách → AI."
 
 #. TRANSLATORS: An error line of the assistant: the API key may not use this model.
-#: ui/internal/assistant/apitext.go:51
+#: ui/internal/assistant/apitext.go:54
 msgid "The API key may not use this model."
 msgstr "Klíč API nesmí tento model používat."
 
 #. TRANSLATORS: An error line of the assistant: the provider's rate limit was reached.
-#: ui/internal/assistant/apitext.go:53
+#: ui/internal/assistant/apitext.go:56
 msgid "The provider is receiving too many requests. Try again in a moment."
 msgstr "Poskytovatel dostává příliš mnoho požadavků. Zkuste to za chvíli."
 
 #. TRANSLATORS: An error line of the assistant: the provider is overloaded.
-#: ui/internal/assistant/apitext.go:55
+#: ui/internal/assistant/apitext.go:58
 msgid "The provider is busy right now. Try again in a moment."
 msgstr "Poskytovatel je právě zaneprázdněný. Zkuste to za chvíli."
 
 #. TRANSLATORS: An error line of the assistant: the provider rejected the request.
-#: ui/internal/assistant/apitext.go:57
+#: ui/internal/assistant/apitext.go:60
 msgid "The provider refused the request."
 msgstr "Poskytovatel požadavek odmítl."
 
 #. TRANSLATORS: An error line of the assistant: the account at the AI provider has no credit (prepaid) or used up its quota; the user tops it up on the provider's website, not in Malachi Mail.
-#: ui/internal/assistant/apitext.go:59
+#: ui/internal/assistant/apitext.go:62
 msgid ""
 "The account at the provider has no credit or has used up its quota. Top it "
 "up with the provider, then try again."
@@ -778,7 +792,7 @@ msgstr ""
 "poskytovatele a zkuste to znovu."
 
 #. TRANSLATORS: An error line of the assistant: the AI server has no such model or could not load it (a local server, where the model did not fit in memory); the user picks another model under Integrations in the preferences or loads it on the server.
-#: ui/internal/assistant/apitext.go:61
+#: ui/internal/assistant/apitext.go:64
 msgid ""
 "The server could not load the model. Load it on the server, or choose "
 "another model under Integrations in the preferences."
@@ -787,7 +801,7 @@ msgstr ""
 "Předvolbách → Integrace."
 
 #. TRANSLATORS: An error line of the assistant: the chosen model cannot call tools, which the assistant needs to read mail.
-#: ui/internal/assistant/apitext.go:63
+#: ui/internal/assistant/apitext.go:66
 msgid ""
 "This model cannot use the Malachi Mail tools. Choose another model under AI "
 "in the preferences."
@@ -796,39 +810,53 @@ msgstr ""
 "Předvolbách → AI."
 
 #. TRANSLATORS: An error line of the assistant: the MCP bridge (the Malachi Mail tools) could not be started.
-#: ui/internal/assistant/apitext.go:65
+#: ui/internal/assistant/apitext.go:68
 msgid "The Malachi Mail tools could not be started."
 msgstr "Nástroje Malachi Mail se nepodařilo spustit."
 
 #. TRANSLATORS: An error line of the assistant: the provider could not be reached.
-#: ui/internal/assistant/apitext.go:67
+#: ui/internal/assistant/apitext.go:70
 msgid "The provider could not be reached."
 msgstr "Poskytovatel není dostupný."
 
 #. TRANSLATORS: An error line of the assistant: the provider's answer could not be read.
-#: ui/internal/assistant/apitext.go:69
+#: ui/internal/assistant/apitext.go:72
 msgid "The provider's answer could not be read."
 msgstr "Odpověď poskytovatele se nepodařilo přečíst."
 
 #. TRANSLATORS: An error line of the assistant: the conversation grew too long for the model.
-#: ui/internal/assistant/apitext.go:71
+#: ui/internal/assistant/apitext.go:74
 msgid "The conversation is too long for the model. Start a new one."
 msgstr "Rozhovor je pro model příliš dlouhý. Začněte nový."
 
 #. TRANSLATORS: An error line of the assistant: the model did not answer in time.
-#: ui/internal/assistant/apitext.go:73
+#: ui/internal/assistant/apitext.go:76
 msgid "The model did not answer in time."
 msgstr "Model neodpověděl včas."
 
 #. TRANSLATORS: An error line of the assistant: the model called too many tools in one turn.
-#: ui/internal/assistant/apitext.go:75
+#: ui/internal/assistant/apitext.go:78
 msgid "The model made too many tool calls in one turn."
 msgstr "Model v jednom tahu volal příliš mnoho nástrojů."
 
 #. TRANSLATORS: An error line of the assistant: the session ended.
-#: ui/internal/assistant/apitext.go:77
+#: ui/internal/assistant/apitext.go:80
 msgid "The assistant's session ended."
 msgstr "Relace asistenta skončila."
+
+#. TRANSLATORS: An error line of the assistant and the body of the board's triage failure: a local AI server (Ollama) cut the request to the model's context window without saying so, so the model saw only part of the instructions and the mail. OLLAMA_CONTEXT_LENGTH is the name of a setting, do not translate it.
+#: ui/internal/assistant/apitext.go:82
+msgid ""
+"The AI server cut the request to fit the model’s context window, so the "
+"model saw only part of the instructions and the mail. Raise the model’s "
+"context size on the server (in Ollama, OLLAMA_CONTEXT_LENGTH, at least "
+"32768), or choose a model with a larger context under Integrations in the "
+"preferences."
+msgstr ""
+"Server AI zkrátil požadavek na velikost kontextového okna modelu, takže "
+"model viděl jen část pokynů a pošty. Zvětšete kontext modelu na serveru (v "
+"Ollamě OLLAMA_CONTEXT_LENGTH, aspoň 32768), nebo v Předvolbách v části "
+"Integrace vyberte model s větším kontextem."
 
 #: ui/internal/assistant/assistant.go:230
 msgid "Summarize"
@@ -866,7 +894,7 @@ msgid "Claude Desktop"
 msgstr "Claude Desktop"
 
 #: ui/internal/assistant/assistant.go:268
-#: ui/internal/integrations/integrations.go:710
+#: ui/internal/integrations/integrations.go:789
 msgid "Claude Code is not installed, or has not been used in a terminal yet"
 msgstr "Claude Code není nainstalovaný, nebo ještě nebyl použit v terminálu"
 
@@ -876,7 +904,7 @@ msgid "Claude Code was not found on this computer"
 msgstr "Claude Code se na tomto počítači nenašel"
 
 #: ui/internal/assistant/assistant.go:272
-#: ui/internal/integrations/integrations.go:707
+#: ui/internal/integrations/integrations.go:786
 msgid "Claude Desktop is not installed"
 msgstr "Claude Desktop není nainstalovaný"
 
@@ -995,7 +1023,7 @@ msgid "Assistant"
 msgstr "Asistent"
 
 #. TRANSLATORS: Heading above the choice between Claude Desktop and Claude Code.
-#: ui/internal/assistant/assistant.go:481
+#: ui/internal/assistant/assistant.go:481 ui/internal/syncctl/setting.go:81
 msgid "Open In"
 msgstr "Otevřít v"
 
@@ -1008,7 +1036,7 @@ msgstr "Nastavit asistenta…"
 msgid "Ask the Assistant…"
 msgstr "Zeptat se asistenta…"
 
-#: ui/internal/assistant/assistant.go:485
+#: ui/internal/assistant/assistant.go:485 ui/internal/syncctl/setting.go:57
 msgid "Show the Assistant Menu"
 msgstr "Zobrazovat nabídku Asistent"
 
@@ -1082,7 +1110,8 @@ msgstr "Nový rozhovor"
 msgid "A draft is ready"
 msgstr "Koncept je připravený"
 
-#: ui/internal/assistant/assistant.go:589 ui/internal/board/text.go:354
+#: ui/internal/assistant/assistant.go:589
+#: ui/internal/pendingdraft/waiting.go:58 ui/internal/board/text.go:354
 msgid "Open Draft"
 msgstr "Otevřít koncept"
 
@@ -1710,8 +1739,9 @@ msgstr ""
 msgid "Open malachimail.app"
 msgstr "Otevřít malachimail.app"
 
-#: ui/internal/assistant/distribution.go:55 ui/internal/updates/updates.go:157
-#: ui/internal/updates/updates.go:231 ui/internal/signature/text.go:377
+#: ui/internal/assistant/distribution.go:55 ui/internal/syncctl/text.go:165
+#: ui/internal/updates/updates.go:157 ui/internal/updates/updates.go:231
+#: ui/internal/signature/text.go:377
 msgid "Close"
 msgstr "Zavřít"
 
@@ -1800,8 +1830,9 @@ msgid "The assistant suggests remembering:"
 msgstr "Asistent navrhuje zapamatovat si:"
 
 #. TRANSLATORS: A button of a suggested profile note: add it to the profile.
-#: ui/internal/assistant/profile.go:101 ui/internal/calendar/editor.go:227
-#: ui/internal/calendar/editor.go:459
+#: ui/internal/assistant/profile.go:101 ui/internal/storagectl/text.go:134
+#: ui/internal/syncctl/text.go:127 ui/internal/calendar/editor.go:230
+#: ui/internal/calendar/editor.go:462 ui/internal/tasks/editor.go:435
 msgid "Save"
 msgstr "Uložit"
 
@@ -1814,6 +1845,7 @@ msgstr "Upravit…"
 #. TRANSLATORS: A button of a suggested profile note: drop it.
 #. TRANSLATORS: A button on the card of events the assistant proposed: do not add them.
 #: ui/internal/assistant/profile.go:105 ui/internal/calendar/proposal.go:142
+#: ui/internal/tasks/proposal.go:97
 msgid "Dismiss"
 msgstr "Zahodit"
 
@@ -2023,7 +2055,7 @@ msgstr "Editor spadl; poslední text byl obnoven"
 #: ui/internal/printing/printing.go:75
 #: ui/internal/window/conversation_card.go:571
 #: ui/data/ui/embedded_window.ui:104 ui/data/ui/message_window.ui:206
-#: ui/data/ui/window.ui:840
+#: ui/data/ui/window.ui:846
 msgid "From"
 msgstr "Od"
 
@@ -2251,7 +2283,7 @@ msgstr "Odeslat (Ctrl+Enter)"
 
 #: ui/internal/compose/write.go:82 ui/internal/board/text.go:766
 #: ui/internal/window/assistant_panel.go:720 ui/internal/window/status.go:330
-#: ui/data/ui/window.ui:393
+#: ui/data/ui/window.ui:399
 msgid "Try Again"
 msgstr "Zkusit znovu"
 
@@ -2283,7 +2315,7 @@ msgstr "Otevřít v novém okně"
 
 #: ui/internal/contextmenu/text.go:53 ui/internal/conversation/drafts.go:108
 #: ui/internal/calendar/detail.go:256 ui/internal/contacts/text.go:131
-#: ui/data/ui/window.ui:556
+#: ui/data/ui/window.ui:562
 msgid "Edit"
 msgstr "Upravit"
 
@@ -2296,30 +2328,30 @@ msgstr "Komentovat"
 #: ui/internal/jira/compose.go:164 ui/internal/board/text.go:374
 #: ui/internal/window/conversation_card.go:302
 #: ui/internal/window/quick_reply_bar.go:194 ui/data/ui/message_window.ui:698
-#: ui/data/ui/message_window.ui:703 ui/data/ui/window.ui:442
+#: ui/data/ui/message_window.ui:703 ui/data/ui/window.ui:448
 msgid "Reply"
 msgstr "Odpovědět"
 
 #: ui/internal/contextmenu/text.go:62 ui/internal/toolbar/text.go:144
 #: ui/internal/window/conversation_card.go:303
 #: ui/internal/window/quick_reply_bar.go:192 ui/data/ui/message_window.ui:686
-#: ui/data/ui/message_window.ui:691 ui/data/ui/window.ui:449
+#: ui/data/ui/message_window.ui:691 ui/data/ui/window.ui:455
 msgid "Reply All"
 msgstr "Odpovědět všem"
 
 #: ui/internal/contextmenu/text.go:64 ui/internal/toolbar/text.go:146
 #: ui/internal/window/conversation_card.go:304 ui/data/ui/message_window.ui:674
-#: ui/data/ui/message_window.ui:679 ui/data/ui/window.ui:456
+#: ui/data/ui/message_window.ui:679 ui/data/ui/window.ui:462
 msgid "Forward"
 msgstr "Přeposlat"
 
 #: ui/internal/contextmenu/text.go:66 ui/internal/toolbar/text.go:163
-#: ui/data/ui/message_window.ui:735 ui/data/ui/window.ui:1296
+#: ui/data/ui/message_window.ui:735 ui/data/ui/window.ui:1335
 msgid "Mark as _Read"
 msgstr "Označit jako _přečtené"
 
 #: ui/internal/contextmenu/text.go:68 ui/data/ui/message_window.ui:731
-#: ui/data/ui/window.ui:1292
+#: ui/data/ui/window.ui:1331
 msgid "Mark as _Unread"
 msgstr "Označit jako _nepřečtené"
 
@@ -2330,13 +2362,13 @@ msgstr "Odebrat hvězdičku"
 
 #: ui/internal/contextmenu/text.go:73 ui/internal/toolbar/text.go:154
 #: ui/internal/window/actions.go:62 ui/data/ui/message_window.ui:53
-#: ui/data/ui/window.ui:483
+#: ui/data/ui/window.ui:489
 msgid "Star"
 msgstr "Přidat hvězdičku"
 
 #. TRANSLATORS: menu of the status changes a Jira issue allows.
 #: ui/internal/contextmenu/text.go:75 ui/internal/jira/transitions.go:87
-#: ui/data/ui/message_window.ui:751 ui/data/ui/window.ui:1312
+#: ui/data/ui/message_window.ui:751 ui/data/ui/window.ui:1351
 msgid "Change Status"
 msgstr "Změnit stav"
 
@@ -2344,7 +2376,7 @@ msgstr "Změnit stav"
 #. archive.
 #: ui/internal/contextmenu/text.go:77 ui/internal/toolbar/text.go:148
 #: ui/internal/board/text.go:824 ui/internal/calendar/preferences.go:318
-#: ui/data/ui/message_window.ui:641 ui/data/ui/window.ui:542
+#: ui/data/ui/message_window.ui:641 ui/data/ui/window.ui:548
 msgid "Archive"
 msgstr "Archivovat"
 
@@ -2355,7 +2387,7 @@ msgid "Move To"
 msgstr "Přesunout do"
 
 #: ui/internal/contextmenu/text.go:81 ui/internal/toolbar/text.go:165
-#: ui/data/ui/message_window.ui:725 ui/data/ui/window.ui:1286
+#: ui/data/ui/message_window.ui:725 ui/data/ui/window.ui:1325
 msgid "Mark as Junk"
 msgstr "Označit jako nevyžádanou"
 
@@ -2365,13 +2397,13 @@ msgstr "Zrušit odeslání"
 
 #: ui/internal/contextmenu/text.go:86 ui/internal/toolbar/text.go:150
 #: ui/internal/window/outbox.go:242 ui/data/ui/message_window.ui:651
-#: ui/data/ui/window.ui:535
+#: ui/data/ui/window.ui:541
 msgid "Move to Trash"
 msgstr "Přesunout do koše"
 
 #: ui/internal/contextmenu/text.go:98 ui/internal/toolbar/text.go:140
-#: ui/internal/window/status.go:277 ui/data/ui/preferences.ui:260
-#: ui/data/ui/window.ui:171
+#: ui/internal/window/status.go:277 ui/data/ui/preferences.ui:452
+#: ui/data/ui/window.ui:177
 msgid "Check for New Mail"
 msgstr "Kontrolovat novou poštu"
 
@@ -2497,7 +2529,7 @@ msgid "All Inboxes"
 msgstr "Všechny doručené"
 
 #. TRANSLATORS: A switch in Preferences; "All Inboxes" is the sidebar item's name.
-#: ui/internal/unified/text.go:25
+#: ui/internal/unified/text.go:25 ui/internal/syncctl/setting.go:31
 msgid "Show All Inboxes"
 msgstr "Zobrazovat Všechny doručené"
 
@@ -2505,6 +2537,38 @@ msgstr "Zobrazovat Všechny doručené"
 #: ui/internal/unified/text.go:31
 msgid "In the sidebar when you have more than one mail account"
 msgstr "V postranním panelu, když máte více než jeden poštovní účet"
+
+#. TRANSLATORS: at the end of the status bar: an assistant (an AI
+#. agent) wrote a draft that the user has not opened yet; %s is
+#. its subject.
+#: ui/internal/pendingdraft/waiting.go:41
+#, c-format
+msgid "A draft from the assistant is waiting: %s"
+msgstr "Čeká koncept od asistenta: %s"
+
+#. TRANSLATORS: at the end of the status bar: an assistant (an AI
+#. agent) wrote a draft, one without a subject, that the user has
+#. not opened yet.
+#: ui/internal/pendingdraft/waiting.go:46
+msgid "A draft from the assistant is waiting"
+msgstr "Čeká koncept od asistenta"
+
+#. TRANSLATORS: at the end of the status bar: how many drafts an
+#. assistant (an AI agent) wrote that the user has not opened yet;
+#. always two or more.
+#: ui/internal/pendingdraft/waiting.go:51
+#, c-format
+msgid "%d draft from the assistant is waiting"
+msgid_plural "%d drafts from the assistant are waiting"
+msgstr[0] "Čeká %d koncept od asistenta"
+msgstr[1] "Čekají %d koncepty od asistenta"
+msgstr[2] "Čeká %d konceptů od asistenta"
+
+#. TRANSLATORS: tooltip of the status bar's hint that several drafts
+#. wait: a click shows the Drafts folder.
+#: ui/internal/pendingdraft/waiting.go:62
+msgid "Show the Drafts Folder"
+msgstr "Zobrazit složku Koncepty"
 
 #. TRANSLATORS: File menu item that prints the selected message, conversation, event or day.
 #: ui/internal/printing/printing.go:37
@@ -2523,14 +2587,14 @@ msgstr "Předmět"
 #: ui/internal/printing/printing.go:76
 #: ui/internal/window/conversation_card.go:571 ui/data/ui/compose_pane.ui:27
 #: ui/data/ui/embedded_window.ui:130 ui/data/ui/message_window.ui:256
-#: ui/data/ui/window.ui:866
+#: ui/data/ui/window.ui:872
 msgid "To"
 msgstr "Komu"
 
 #: ui/internal/printing/printing.go:77
 #: ui/internal/window/conversation_card.go:571 ui/data/ui/compose_pane.ui:73
 #: ui/data/ui/embedded_window.ui:158 ui/data/ui/message_window.ui:295
-#: ui/data/ui/window.ui:894
+#: ui/data/ui/window.ui:900
 msgid "Cc"
 msgstr "Kopie"
 
@@ -2582,7 +2646,7 @@ msgid "Icons Only"
 msgstr "Jen ikony"
 
 #: ui/internal/toolbar/text.go:70 ui/internal/board/text.go:57
-#: ui/data/ui/preferences.ui:256
+#: ui/data/ui/preferences.ui:448
 msgid "Mail"
 msgstr "Pošta"
 
@@ -2603,11 +2667,11 @@ msgid "Calendar"
 msgstr "Kalendář"
 
 #: ui/internal/toolbar/text.go:89 ui/internal/jira/settings.go:100
-#: ui/data/ui/window.ui:66
+#: ui/data/ui/window.ui:72
 msgid "Folders"
 msgstr "Složky"
 
-#: ui/internal/toolbar/text.go:94 ui/data/ui/preferences.ui:481
+#: ui/internal/toolbar/text.go:94 ui/data/ui/preferences.ui:673
 msgid "Message List"
 msgstr "Seznam zpráv"
 
@@ -2617,7 +2681,7 @@ msgid "Cases"
 msgstr "Případy"
 
 #: ui/internal/toolbar/text.go:99 ui/data/ui/message_window.ui:40
-#: ui/data/ui/window.ui:433
+#: ui/data/ui/window.ui:439
 msgid "Message"
 msgstr "Zpráva"
 
@@ -2629,7 +2693,7 @@ msgstr "Detail případu"
 #. TRANSLATORS: the window's second mode beside Mail: the conversations
 #. that need something, sorted into four states.
 #: ui/internal/toolbar/text.go:107 ui/internal/board/text.go:65
-#: ui/data/ui/preferences.ui:128 ui/data/ui/preferences.ui:617
+#: ui/data/ui/preferences.ui:320 ui/data/ui/preferences.ui:809
 msgid "Board"
 msgstr "Nástěnka"
 
@@ -2670,12 +2734,12 @@ msgid "Save to eWay-CRM…"
 msgstr "Uložit do eWay-CRM…"
 
 #: ui/internal/toolbar/text.go:158 ui/internal/window/attachments.go:201
-#: ui/data/ui/message_window.ui:46 ui/data/ui/window.ui:471
+#: ui/data/ui/message_window.ui:46 ui/data/ui/window.ui:477
 msgid "More Actions"
 msgstr "Další akce"
 
-#: ui/internal/toolbar/text.go:160 ui/internal/window/window.go:1156
-#: ui/data/ui/window.ui:178
+#: ui/internal/toolbar/text.go:160 ui/internal/window/window.go:1171
+#: ui/data/ui/window.ui:184
 msgid "Search"
 msgstr "Hledat"
 
@@ -2688,8 +2752,8 @@ msgstr "Zpět"
 
 #: ui/internal/toolbar/text.go:173 ui/internal/window/conversation_card.go:797
 #: ui/data/ui/embedded_window.ui:61 ui/data/ui/message_window.ui:443
-#: ui/data/ui/message_window.ui:741 ui/data/ui/window.ui:678
-#: ui/data/ui/window.ui:1302
+#: ui/data/ui/message_window.ui:741 ui/data/ui/window.ui:684
+#: ui/data/ui/window.ui:1341
 msgid "Load _Images"
 msgstr "Načíst _obrázky"
 
@@ -2698,7 +2762,8 @@ msgstr "Načíst _obrázky"
 msgid "Board Style"
 msgstr "Styl nástěnky"
 
-#: ui/internal/toolbar/text.go:178 ui/internal/board/text.go:132
+#: ui/internal/toolbar/text.go:178 ui/internal/syncctl/setting.go:215
+#: ui/internal/board/text.go:132
 msgctxt "account filter"
 msgid "All Accounts"
 msgstr "Všechny účty"
@@ -2709,9 +2774,12 @@ msgstr "Všechny účty"
 msgid "✦ Triage"
 msgstr "✦ Roztřídit"
 
+#. TRANSLATORS: a side of a sync conflict: the case is done.
+#. TRANSLATORS: what a sync conflict is about: whether the case is done.
 #. TRANSLATORS: the board's filter and section of the finished cases,
 #. and the button that marks a case finished.
-#: ui/internal/toolbar/text.go:182 ui/internal/board/text.go:138
+#: ui/internal/toolbar/text.go:182 ui/internal/syncctl/text.go:274
+#: ui/internal/syncctl/text.go:294 ui/internal/board/text.go:138
 msgid "Done"
 msgstr "Hotovo"
 
@@ -2725,7 +2793,7 @@ msgstr "Připomenout…"
 #. messages go to the trash and the case is done.
 #: ui/internal/toolbar/text.go:186 ui/internal/board/text.go:917
 #: ui/internal/calendar/detail.go:272 ui/internal/calendar/detail.go:313
-#: ui/internal/contacts/text.go:146
+#: ui/internal/tasks/editor.go:444 ui/internal/contacts/text.go:146
 msgid "Delete"
 msgstr "Smazat"
 
@@ -2783,7 +2851,8 @@ msgstr "Obnovit výchozí lištu?"
 msgid "Your changes to the “%s” toolbar will be lost."
 msgstr "Vaše úpravy lišty „%s“ se ztratí."
 
-#: ui/internal/toolbar/text.go:239 ui/internal/calendar/editor.go:245
+#: ui/internal/toolbar/text.go:239 ui/internal/storagectl/text.go:107
+#: ui/internal/syncctl/text.go:126 ui/internal/calendar/editor.go:248
 #: ui/internal/contacts/text.go:140 ui/internal/updates/updates.go:195
 msgid "Cancel"
 msgstr "Zrušit"
@@ -2838,7 +2907,7 @@ msgstr "Otevřít %s v prohlížeči"
 
 #. TRANSLATORS: a field of a Jira issue.
 #: ui/internal/jira/jira.go:267 ui/internal/board/text.go:1075
-#: ui/data/ui/preferences.ui:651
+#: ui/data/ui/preferences.ui:843
 msgid "Status"
 msgstr "Stav"
 
@@ -2921,7 +2990,7 @@ msgid "The Jira site rejected the token of %s"
 msgstr "Web Jira odmítl token účtu %s"
 
 #. TRANSLATORS: menu item; "Jira" is a product name.
-#: ui/internal/jira/wizard.go:78 ui/data/ui/window.ui:769
+#: ui/internal/jira/wizard.go:78 ui/data/ui/window.ui:775
 msgid "Add _Jira Account…"
 msgstr "Přidat účet _Jira…"
 
@@ -3057,22 +3126,22 @@ msgstr[0] "Vyberte nejvýš %d prostor"
 msgstr[1] "Vyberte nejvýš %d prostory"
 msgstr[2] "Vyberte nejvýš %d prostorů"
 
-#: ui/internal/jira/wizard.go:277 ui/data/ui/preferences.ui:295
-#: ui/data/ui/preferences.ui:315
+#: ui/internal/jira/wizard.go:277 ui/data/ui/preferences.ui:487
+#: ui/data/ui/preferences.ui:507
 msgid "1 week"
 msgstr "1 týden"
 
-#: ui/internal/jira/wizard.go:277 ui/data/ui/preferences.ui:296
-#: ui/data/ui/preferences.ui:316
+#: ui/internal/jira/wizard.go:277 ui/data/ui/preferences.ui:488
+#: ui/data/ui/preferences.ui:508
 msgid "1 month"
 msgstr "1 měsíc"
 
-#: ui/internal/jira/wizard.go:277 ui/data/ui/preferences.ui:297
-#: ui/data/ui/preferences.ui:317
+#: ui/internal/jira/wizard.go:277 ui/data/ui/preferences.ui:489
+#: ui/data/ui/preferences.ui:509
 msgid "3 months"
 msgstr "3 měsíce"
 
-#: ui/internal/jira/wizard.go:277 ui/data/ui/preferences.ui:298
+#: ui/internal/jira/wizard.go:277 ui/data/ui/preferences.ui:490
 msgid "1 year"
 msgstr "1 rok"
 
@@ -3280,7 +3349,7 @@ msgstr "Vyžaduje pole v Jiře"
 #: ui/internal/jira/transitions.go:98
 #: ui/internal/window/assistant_panel_event_proposal.go:190
 #: ui/internal/window/conversation_card.go:178 ui/internal/window/folders.go:90
-#: ui/internal/window/messages.go:255
+#: ui/internal/window/messages.go:256
 msgid "Loading…"
 msgstr "Načítá se…"
 
@@ -3312,24 +3381,34 @@ msgid "The status could not be changed: %s"
 msgstr "Stav se nepodařilo změnit: %s"
 
 #. TRANSLATORS: capsule on an AI integration that uses the apps installed on this computer (Claude Code, Claude Desktop, Codex).
-#: ui/internal/integrations/integrations.go:250
+#: ui/internal/integrations/integrations.go:252
 msgid "This computer"
 msgstr "Tento počítač"
 
 #. TRANSLATORS: capsule on an AI provider account that uses an API key.
-#: ui/internal/integrations/integrations.go:252
+#: ui/internal/integrations/integrations.go:254
 msgid "API key"
 msgstr "Klíč API"
 
+#. TRANSLATORS: Preferences → Integrations: the name of the service (a Nextcloud or WebDAV server) in the list of services that can be added.
+#: ui/internal/integrations/integrations.go:280 ui/internal/syncctl/text.go:69
+msgid "Web Storage"
+msgstr "Webové úložiště"
+
+#. TRANSLATORS: Preferences → Integrations: what a web storage account brings: Malachi Mail uses one folder of it.
+#: ui/internal/integrations/integrations.go:282
+msgid "Nextcloud and WebDAV: one folder for Malachi Mail"
+msgstr "Nextcloud a WebDAV: jedna složka pro Malachi Mail"
+
 #. TRANSLATORS: Preferences → Integrations: what Claude Desktop on this computer brings once the bridge is registered in it.
-#: ui/internal/integrations/integrations.go:290
+#: ui/internal/integrations/integrations.go:315
 msgid ""
 "Let Claude Desktop read your mail and prepare drafts through the MCP bridge"
 msgstr ""
 "Umožňuje Claude Desktop číst vaši poštu a připravovat koncepty přes most MCP"
 
 #. TRANSLATORS: Preferences → Integrations: what Claude Code on this computer brings: the bridge registered in it, and the assistant in the app run with it.
-#: ui/internal/integrations/integrations.go:296
+#: ui/internal/integrations/integrations.go:321
 msgid ""
 "Let Claude Code read your mail and prepare drafts, and run the assistant in "
 "the app with it"
@@ -3338,25 +3417,25 @@ msgstr ""
 "asistenta v aplikaci"
 
 #. TRANSLATORS: Preferences → Integrations: what ChatGPT (Codex) brings.
-#: ui/internal/integrations/integrations.go:302
+#: ui/internal/integrations/integrations.go:327
 msgid "Run the assistant in the app through Codex, using your ChatGPT plan"
 msgstr "Spouští asistenta v aplikaci přes Codex s vaším plánem ChatGPT"
 
 #. TRANSLATORS: Preferences → Integrations: what an Anthropic API account brings.
-#: ui/internal/integrations/integrations.go:308
+#: ui/internal/integrations/integrations.go:333
 msgid ""
 "Run the assistant in the app over the Anthropic API with your own API key"
 msgstr ""
 "Spouští asistenta v aplikaci přes Anthropic API s vaším vlastním klíčem API"
 
 #. TRANSLATORS: Preferences → Integrations: what an OpenAI API account brings.
-#: ui/internal/integrations/integrations.go:314
+#: ui/internal/integrations/integrations.go:339
 msgid "Run the assistant in the app over the OpenAI API with your own API key"
 msgstr ""
 "Spouští asistenta v aplikaci přes OpenAI API s vaším vlastním klíčem API"
 
 #. TRANSLATORS: Preferences → Integrations: what an OpenAI-compatible server brings; the product names stay as they are.
-#: ui/internal/integrations/integrations.go:320
+#: ui/internal/integrations/integrations.go:345
 msgid ""
 "Ollama, llama.cpp, LM Studio, vLLM and gateways such as OpenRouter: a model "
 "on your computer or a server of your choice"
@@ -3366,28 +3445,28 @@ msgstr ""
 
 #. TRANSLATORS: Preferences → Integrations: what a Jira
 #. account brings ("issues" as in Jira's own word).
-#: ui/internal/integrations/integrations.go:333
+#: ui/internal/integrations/integrations.go:358
 msgid "Issues read as mail, comments and status changes"
 msgstr "Issues jako pošta, komentáře a změny stavu"
 
 #. TRANSLATORS: Preferences → Integrations: the name of the
 #. service in the list of services that can be added.
-#: ui/internal/integrations/integrations.go:340
+#: ui/internal/integrations/integrations.go:365
 msgid "CalDAV Calendar"
 msgstr "Kalendář CalDAV"
 
-#: ui/internal/integrations/integrations.go:341
+#: ui/internal/integrations/integrations.go:366
 msgid "Nextcloud, iCloud, Fastmail and other CalDAV servers"
 msgstr "Nextcloud, iCloud, Fastmail a další servery CalDAV"
 
 #. TRANSLATORS: Preferences → Integrations: what an eWay-CRM
 #. account brings ("deals" as eWay-CRM's sales opportunities).
-#: ui/internal/integrations/integrations.go:348
+#: ui/internal/integrations/integrations.go:373
 msgid "Save messages to your CRM with their contacts, companies and deals"
 msgstr "Ukládání zpráv do CRM s kontakty, společnostmi a obchody"
 
 #. TRANSLATORS: %s is the account's e-mail address.
-#: ui/internal/integrations/integrations.go:436
+#: ui/internal/integrations/integrations.go:469
 #, c-format
 msgid ""
 "%s will be removed from Malachi Mail. Mail on the server is not affected."
@@ -3396,7 +3475,7 @@ msgstr ""
 "nedotčena."
 
 #. TRANSLATORS: %s is the account's name (or its site's host).
-#: ui/internal/integrations/integrations.go:440
+#: ui/internal/integrations/integrations.go:473
 #, c-format
 msgid ""
 "%s will be removed from Malachi Mail. Issues on the Jira site are not "
@@ -3406,7 +3485,7 @@ msgstr ""
 "zůstanou beze změny."
 
 #. TRANSLATORS: %s is the calendar account's name.
-#: ui/internal/integrations/integrations.go:445
+#: ui/internal/integrations/integrations.go:478
 #, c-format
 msgid ""
 "%s will be removed from Malachi Mail. Calendars on the server are not "
@@ -3416,7 +3495,7 @@ msgstr ""
 "beze změny."
 
 #. TRANSLATORS: %s is the eWay-CRM account's name.
-#: ui/internal/integrations/integrations.go:449
+#: ui/internal/integrations/integrations.go:482
 #, c-format
 msgid ""
 "%s will be removed from Malachi Mail. Messages saved in eWay-CRM stay there."
@@ -3425,63 +3504,70 @@ msgstr ""
 "zůstanou."
 
 #. TRANSLATORS: %s is the AI provider account's name; its API key leaves the keyring with it.
-#: ui/internal/integrations/integrations.go:458
+#: ui/internal/integrations/integrations.go:491
 #, c-format
 msgid "%s will be removed from Malachi Mail, and its API key with it."
 msgstr "%s bude z Malachi Mail odebrán i s klíčem API."
 
+#. TRANSLATORS: %s is the web storage account's name (or its server's host); the files on the server are not deleted.
+#: ui/internal/integrations/integrations.go:500
+#, c-format
+msgid "%s will be removed from Malachi Mail. The files on the server stay."
+msgstr ""
+"Účet %s bude z aplikace Malachi Mail odebrán. Soubory na serveru zůstanou."
+
 #. TRANSLATORS: %s is the account's name.
-#: ui/internal/integrations/integrations.go:462
+#: ui/internal/integrations/integrations.go:504
 #, c-format
 msgid "%s will be removed from Malachi Mail."
 msgstr "Účet %s bude z aplikace Malachi Mail odebrán."
 
 #. TRANSLATORS: Preferences → Integrations, the row of Claude Desktop or Claude Code: the malachi-mcp bridge is registered in that app.
-#: ui/internal/integrations/integrations.go:633
+#: ui/internal/integrations/integrations.go:712
 msgid "MCP bridge registered"
 msgstr "Most MCP zaregistrován"
 
 #. TRANSLATORS: the Remove button of the Claude Desktop and Claude Code rows in Preferences → Integrations: it unregisters the bridge from that app.
-#: ui/internal/integrations/integrations.go:638
+#: ui/internal/integrations/integrations.go:717
 msgid "Unregister"
 msgstr "Odregistrovat"
 
-#: ui/internal/integrations/integrations.go:644
+#: ui/internal/integrations/integrations.go:723
 msgid "Claude Code not found"
 msgstr "Claude Code se nenašel"
 
 #. TRANSLATORS: Preferences → Integrations, the Claude Code row: Claude Code is signed in (lower case, after " · ").
-#: ui/internal/integrations/integrations.go:653
+#: ui/internal/integrations/integrations.go:732
 msgid "signed in"
 msgstr "přihlášen"
 
 #. TRANSLATORS: Preferences → Integrations, the Claude Code row: Claude Code is not signed in (lower case, after " · ").
-#: ui/internal/integrations/integrations.go:656
+#: ui/internal/integrations/integrations.go:735
 msgid "not signed in"
 msgstr "nepřihlášen"
 
 #. TRANSLATORS: confirmation of the Unregister of the Claude Desktop or Claude Code row in Preferences → Integrations; %s is the app's name.
-#: ui/internal/integrations/integrations.go:662
+#: ui/internal/integrations/integrations.go:741
 #, c-format
 msgid "Unregister from %s?"
 msgstr "Odregistrovat z %s?"
 
 #. TRANSLATORS: body of that confirmation; %s is the app's name (Claude Desktop, Claude Code).
-#: ui/internal/integrations/integrations.go:664
+#: ui/internal/integrations/integrations.go:743
 #, c-format
 msgid "%s will no longer read your mail through Malachi Mail."
 msgstr "%s už nebude číst vaši poštu přes Malachi Mail."
 
-#: ui/internal/integrations/integrations.go:670
+#: ui/internal/integrations/integrations.go:749
 msgid "Codex not found"
 msgstr "Codex se nenašel"
 
 #. TRANSLATORS: confirmation of the ChatGPT row's Disconnect in Preferences → Integrations.
-#: ui/internal/integrations/integrations.go:677
+#: ui/internal/integrations/integrations.go:756
 msgid "Disconnect ChatGPT?"
 msgstr "Odpojit ChatGPT?"
 
-#: ui/internal/integrations/integrations.go:678
+#: ui/internal/integrations/integrations.go:757
 msgid ""
 "Malachi Mail signs out of ChatGPT on this computer. You can connect it again "
 "any time."
@@ -3490,58 +3576,1128 @@ msgstr ""
 "připojit znovu."
 
 #. TRANSLATORS: the switch of the Claude Desktop and Claude Code dialogs in Preferences → Integrations.
-#: ui/internal/integrations/integrations.go:715
+#: ui/internal/integrations/integrations.go:794
 msgid "Register with Claude"
 msgstr "Registrovat v Claude"
 
 #. TRANSLATORS: under the switch Register with Claude; %s is the app's name (Claude Desktop, Claude Code).
-#: ui/internal/integrations/integrations.go:717
+#: ui/internal/integrations/integrations.go:796
 #, c-format
 msgid "Adds the malachi-mcp bridge to %s on this computer"
 msgstr "Přidá most malachi-mcp do %s na tomto počítači"
 
 #. TRANSLATORS: a page of the preferences: services beside the
 #. mail, such as Jira, CalDAV calendars, eWay-CRM and AI.
-#: ui/internal/integrations/integrations.go:769
+#: ui/internal/integrations/integrations.go:848
 msgid "Integrations"
 msgstr "Integrace"
 
-#: ui/internal/integrations/integrations.go:770
+#: ui/internal/integrations/integrations.go:849
 msgid "Services beside your mail: issue trackers, calendars, CRM and AI"
 msgstr "Služby vedle pošty: sledování úkolů, kalendáře, CRM a AI"
 
-#: ui/internal/integrations/integrations.go:771
+#: ui/internal/integrations/integrations.go:850
 msgid "Connected Services"
 msgstr "Připojené služby"
 
-#: ui/internal/integrations/integrations.go:772
+#: ui/internal/integrations/integrations.go:851
 msgid "Available Services"
 msgstr "Dostupné služby"
 
-#: ui/internal/integrations/integrations.go:773
+#: ui/internal/integrations/integrations.go:852
 msgid "No integrations yet"
 msgstr "Zatím žádné integrace"
 
-#: ui/internal/integrations/integrations.go:774
+#: ui/internal/integrations/integrations.go:853
 msgid "Add one from the list below"
 msgstr "Přidejte některou ze seznamu níže"
 
 #. TRANSLATORS: the button of a service in Preferences →
 #. Integrations → Available Services.
-#: ui/internal/integrations/integrations.go:777
+#: ui/internal/integrations/integrations.go:856
 msgid "Add…"
 msgstr "Přidat…"
 
 #. TRANSLATORS: tooltip of the Edit button of a local integration (Claude Desktop, Claude Code, ChatGPT) in Preferences → Integrations.
-#: ui/internal/integrations/integrations.go:779
+#: ui/internal/integrations/integrations.go:858
 msgid "Settings"
 msgstr "Nastavení"
 
 #. TRANSLATORS: tooltip of a CalDAV account's Edit button in
 #. Preferences → Integrations; it opens the Calendar page.
-#: ui/internal/integrations/integrations.go:788
+#: ui/internal/integrations/integrations.go:867
 msgid "Calendar Settings"
 msgstr "Nastavení kalendáře"
+
+#. TRANSLATORS: title of the assistant that adds a web storage account (Nextcloud, WebDAV) in Preferences → Integrations.
+#: ui/internal/storagectl/text.go:65
+msgid "Add Web Storage"
+msgstr "Přidat webové úložiště"
+
+#. TRANSLATORS: title of that assistant when it edits an existing web storage account.
+#: ui/internal/storagectl/text.go:67
+msgid "Edit Web Storage"
+msgstr "Upravit webové úložiště"
+
+#. TRANSLATORS: the web storage assistant: title of its first page, where the server's address is typed.
+#: ui/internal/storagectl/text.go:70 ui/data/ui/account_wizard.ui:155
+#: ui/data/ui/account_wizard.ui:212
+msgid "Server"
+msgstr "Server"
+
+#. TRANSLATORS: the web storage assistant: the hint under the server address.
+#: ui/internal/storagectl/text.go:73
+msgid "The address of your Nextcloud, or of a folder on a WebDAV server"
+msgstr "Adresa vašeho Nextcloudu nebo složky na serveru WebDAV"
+
+#. TRANSLATORS: the web storage assistant: under the server address when it starts with http:// (not on this computer).
+#: ui/internal/storagectl/text.go:75
+msgid "Use an address that starts with https://"
+msgstr "Použijte adresu, která začíná https://"
+
+#. TRANSLATORS: the calendar's toolbar button › and its key.
+#: ui/internal/storagectl/text.go:76 ui/internal/calendar/text.go:56
+msgid "Next"
+msgstr "Další"
+
+#. TRANSLATORS: the web storage assistant: progress while it asks the server what it is.
+#: ui/internal/storagectl/text.go:78
+msgid "Contacting the server…"
+msgstr "Kontaktuje se server…"
+
+#. TRANSLATORS: the web storage assistant: the button that signs in to Nextcloud in the web browser.
+#: ui/internal/storagectl/text.go:83
+msgid "Sign In with Browser"
+msgstr "Přihlásit se v prohlížeči"
+
+#. TRANSLATORS: the web storage assistant: under Sign In with Browser.
+#: ui/internal/storagectl/text.go:85
+msgid "Nextcloud opens in your web browser and asks you to allow Malachi Mail."
+msgstr ""
+"Nextcloud se otevře ve webovém prohlížeči a požádá vás o povolení aplikace "
+"Malachi Mail."
+
+#. TRANSLATORS: the web storage assistant: the link that shows the user name and app password fields instead of the browser sign-in.
+#: ui/internal/storagectl/text.go:87
+msgid "Enter an app password instead"
+msgstr "Zadat místo toho heslo aplikace"
+
+#. TRANSLATORS: the web storage assistant: the link back from the app password fields to the browser sign-in.
+#: ui/internal/storagectl/text.go:89
+msgid "Sign in with the browser instead"
+msgstr "Přihlásit se místo toho v prohlížeči"
+
+#. TRANSLATORS: the web storage assistant: hint above the app password fields of a Nextcloud.
+#: ui/internal/storagectl/text.go:91
+msgid "Create an app password in Nextcloud under Settings → Security."
+msgstr "Heslo aplikace vytvoříte v Nextcloudu v Nastavení → Zabezpečení."
+
+#: ui/internal/storagectl/text.go:92 ui/internal/crm/text.go:429
+#: ui/data/ui/account_wizard.ui:187 ui/data/ui/account_wizard.ui:244
+msgid "User Name"
+msgstr "Uživatelské jméno"
+
+#: ui/internal/storagectl/text.go:93 ui/internal/syncctl/text.go:118
+#: ui/internal/crm/text.go:430 ui/internal/calendar/caldav.go:377
+#: ui/data/ui/account_wizard.ui:94
+msgid "Password"
+msgstr "Heslo"
+
+#. TRANSLATORS: the web storage assistant: the password field of a Nextcloud (a password made for one app).
+#: ui/internal/storagectl/text.go:95
+msgid "App Password"
+msgstr "Heslo aplikace"
+
+#. TRANSLATORS: the web storage assistant, editing an account: the placeholder of the empty password field.
+#: ui/internal/storagectl/text.go:97
+msgid "Leave empty to keep the stored password"
+msgstr "Prázdné pole ponechá uložené heslo"
+
+#. TRANSLATORS: the web storage assistant: the banner when the user name changed and no password was typed.
+#: ui/internal/storagectl/text.go:99
+msgid "Enter the password for this user name."
+msgstr "Zadejte heslo k tomuto uživatelskému jménu."
+
+#. TRANSLATORS: the web storage assistant: the button of the sign-in page with a user name and password.
+#: ui/internal/storagectl/text.go:102
+msgid "Continue"
+msgstr "Pokračovat"
+
+#. TRANSLATORS: the web storage assistant: progress while it signs in with the typed password.
+#: ui/internal/storagectl/text.go:104
+msgid "Signing in…"
+msgstr "Přihlašuje se…"
+
+#. TRANSLATORS: the web storage assistant: progress while the sign-in in the web browser is not finished; a Cancel button is beside it.
+#: ui/internal/storagectl/text.go:106
+msgid "Waiting for the sign-in in the browser…"
+msgstr "Čeká se na přihlášení v prohlížeči…"
+
+#. TRANSLATORS: the web storage assistant, editing an account: the button that signs in to the server anew.
+#: ui/internal/storagectl/text.go:109
+msgid "Sign In Again"
+msgstr "Přihlásit se znovu"
+
+#. TRANSLATORS: the web storage assistant: after the browser sign-in; %s is the login name the server reported.
+#: ui/internal/storagectl/text.go:111
+#, c-format
+msgid "Signed in as %s"
+msgstr "Přihlášeno jako %s"
+
+#. TRANSLATORS: the web storage assistant: title of the page where the folder for Malachi Mail is chosen.
+#: ui/internal/storagectl/text.go:114 ui/internal/rules/text.go:400
+msgid "Choose a Folder"
+msgstr "Vyberte složku"
+
+#. TRANSLATORS: the web storage assistant: the first part of the folder path, the user's file root on the server.
+#: ui/internal/storagectl/text.go:116
+msgid "Files"
+msgstr "Soubory"
+
+#. TRANSLATORS: the web storage assistant: the button that goes to the parent folder.
+#: ui/internal/storagectl/text.go:118
+msgid "Up One Level"
+msgstr "O úroveň výš"
+
+#. TRANSLATORS: the web storage assistant: the button that creates a folder in the folder shown.
+#: ui/internal/storagectl/text.go:120
+msgid "New Folder…"
+msgstr "Nová složka…"
+
+#. TRANSLATORS: heading of the question for a new folder's name in the web storage assistant.
+#: ui/internal/storagectl/text.go:122
+msgid "New Folder"
+msgstr "Nová složka"
+
+#. TRANSLATORS: the label of a new contact's name in Add to Contacts.
+#: ui/internal/storagectl/text.go:123 ui/internal/contacts/form.go:539
+#: ui/internal/rules/text.go:229
+msgid "Name"
+msgstr "Jméno"
+
+#. TRANSLATORS: the button that creates the new folder in the web storage assistant.
+#: ui/internal/storagectl/text.go:125 ui/internal/syncctl/text.go:124
+msgid "Create"
+msgstr "Vytvořit"
+
+#. TRANSLATORS: the web storage assistant: the folder shown has no folders in it.
+#: ui/internal/storagectl/text.go:127
+msgid "No folders here"
+msgstr "Žádné složky"
+
+#. TRANSLATORS: the web storage assistant: progress while the folders are listed.
+#: ui/internal/storagectl/text.go:129
+msgid "Loading folders…"
+msgstr "Načítají se složky…"
+
+#. TRANSLATORS: the web storage assistant: progress while a new folder is created on the server.
+#: ui/internal/storagectl/text.go:131
+msgid "Creating the folder…"
+msgstr "Vytváří se složka…"
+
+#. TRANSLATORS: the web storage assistant: the button that chooses the folder shown and adds the account.
+#: ui/internal/storagectl/text.go:133
+msgid "Use This Folder"
+msgstr "Použít tuto složku"
+
+#. TRANSLATORS: the web storage assistant: progress while a small test file is written, read and deleted in the folder.
+#: ui/internal/storagectl/text.go:136
+msgid "Testing the folder…"
+msgstr "Zkouší se složka…"
+
+#: ui/internal/storagectl/text.go:137 ui/internal/calendar/caldav.go:410
+msgid "Adding the account…"
+msgstr "Přidává se účet…"
+
+#. TRANSLATORS: the web storage assistant: progress while an edited account is saved.
+#: ui/internal/storagectl/text.go:139
+msgid "Saving…"
+msgstr "Ukládá se…"
+
+#. TRANSLATORS: the web storage assistant: under the chosen folder of a Nextcloud or WebDAV server; the password would allow access to every file of the user, only Malachi Mail itself keeps to the folder.
+#: ui/internal/storagectl/text.go:141
+msgid ""
+"Malachi Mail writes only into this folder. The server itself does not "
+"restrict the access."
+msgstr ""
+"Malachi Mail bude zapisovat jen do této složky. Server sám přístup neomezuje."
+
+#. TRANSLATORS: the web storage assistant: a row in the file root that creates the suggested folder; %s is its name (Malachi Mail).
+#: ui/internal/storagectl/text.go:143
+#, c-format
+msgid "Create the Folder “%s”"
+msgstr "Vytvořit složku „%s“"
+
+#. TRANSLATORS: the web storage assistant: a line once the server's certificate was trusted.
+#: ui/internal/storagectl/text.go:147
+msgid "The server's certificate is trusted by its fingerprint."
+msgstr "Certifikátu serveru se důvěřuje podle jeho otisku."
+
+#. TRANSLATORS: the web storage assistant: under a list of folders the server had more of; %d is how many are shown.
+#: ui/internal/storagectl/text.go:155
+#, c-format
+msgid "Only the first %d folder is shown."
+msgid_plural "Only the first %d folders are shown."
+msgstr[0] "Zobrazuje se jen první %d složka."
+msgstr[1] "Zobrazují se jen první %d složky."
+msgstr[2] "Zobrazuje se jen prvních %d složek."
+
+#: ui/internal/storagectl/text.go:185 ui/internal/storagectl/text.go:229
+msgid "The server did not answer in time. Try again."
+msgstr "Server neodpověděl včas. Zkuste to znovu."
+
+#. TRANSLATORS: the web storage assistant: the server refused the sign-in in the browser.
+#: ui/internal/storagectl/text.go:196
+msgid "The server refused the sign-in."
+msgstr "Server přihlášení odmítl."
+
+#. TRANSLATORS: the web storage assistant: the server refused the user name or password.
+#: ui/internal/storagectl/text.go:199
+msgid "The server refused the user name or password."
+msgstr "Server odmítl uživatelské jméno nebo heslo."
+
+#. TRANSLATORS: the web storage assistant: the folder is not on the server (any more).
+#: ui/internal/storagectl/text.go:204
+msgid "The folder does not exist on the server. Choose another one."
+msgstr "Složka na serveru neexistuje. Vyberte jinou."
+
+#. TRANSLATORS: the web storage assistant: the server does not let this user read or write the folder.
+#: ui/internal/storagectl/text.go:207
+msgid "The server does not allow this account to use the folder."
+msgstr "Server tomuto účtu nedovoluje složku používat."
+
+#. TRANSLATORS: the web storage assistant: the user's storage on the server is full.
+#: ui/internal/storagectl/text.go:210
+msgid "The storage on the server is full."
+msgstr "Úložiště na serveru je plné."
+
+#. TRANSLATORS: the web storage assistant: no secure connection could be made (no certificate to judge).
+#: ui/internal/storagectl/text.go:215
+msgid "A secure connection to the server failed."
+msgstr "Zabezpečené spojení se serverem selhalo."
+
+#. TRANSLATORS: the web storage assistant: the server's certificate was refused; Trust Certificate… may be offered beside it.
+#: ui/internal/storagectl/text.go:218
+msgid "The server's certificate is not trusted."
+msgstr "Certifikát serveru není důvěryhodný."
+
+#. TRANSLATORS: the web storage assistant: the server could not be reached.
+#: ui/internal/storagectl/text.go:222
+msgid "The server cannot be reached. Check the address and your connection."
+msgstr "Server není dostupný. Zkontrolujte adresu a připojení."
+
+#. TRANSLATORS: the web storage assistant: the sign-in in the browser took too long (20 minutes) and ended.
+#: ui/internal/storagectl/text.go:227
+msgid "The sign-in in the browser expired. Start it again."
+msgstr "Přihlášení v prohlížeči vypršelo. Začněte znovu."
+
+#. TRANSLATORS: the web storage assistant: the server answered with an error.
+#: ui/internal/storagectl/text.go:233
+msgid "The server answered with an error. Try again later."
+msgstr "Server odpověděl chybou. Zkuste to později."
+
+#. TRANSLATORS: the web storage assistant: an account for the same server, user and folder exists.
+#: ui/internal/storagectl/text.go:237
+msgid "This folder is already connected to Malachi Mail."
+msgstr "Tato složka už je k Malachi Mail připojená."
+
+#. TRANSLATORS: the web storage assistant: the address is no Nextcloud and no WebDAV server.
+#: ui/internal/storagectl/text.go:242
+msgid "No Nextcloud or WebDAV server was found at this address."
+msgstr "Na této adrese nebyl nalezen Nextcloud ani server WebDAV."
+
+#. TRANSLATORS: the action in the general error sentence of the web storage assistant ("… failed").
+#: ui/internal/storagectl/text.go:254
+msgid "Contacting the server"
+msgstr "Kontaktování serveru"
+
+#. TRANSLATORS: the action in the general error sentence of the web storage assistant ("… failed").
+#: ui/internal/storagectl/text.go:257
+msgid "Signing in to the server"
+msgstr "Přihlášení k serveru"
+
+#. TRANSLATORS: the action in the general error sentence of the web storage assistant ("… failed").
+#: ui/internal/storagectl/text.go:260
+msgid "Creating the folder"
+msgstr "Vytvoření složky"
+
+#. TRANSLATORS: the action in the general error sentence of the web storage assistant ("… failed").
+#: ui/internal/storagectl/text.go:263
+msgid "Testing the folder"
+msgstr "Zkouška složky"
+
+#. TRANSLATORS: the web storage assistant: a new folder's name that is "." or "..", or has control characters.
+#: ui/internal/storagectl/text.go:272
+msgid "This name cannot be used for a folder."
+msgstr "Tento název nelze pro složku použít."
+
+#. TRANSLATORS: the web storage assistant: a new folder's name with a slash or backslash.
+#: ui/internal/storagectl/text.go:274
+msgid "A folder name cannot contain / or \\."
+msgstr "Název složky nesmí obsahovat / ani \\."
+
+#. TRANSLATORS: the web storage assistant: a new folder's name (or the path with it) is longer than the server's paths may be.
+#: ui/internal/storagectl/text.go:276
+msgid "This name is too long."
+msgstr "Název je příliš dlouhý."
+
+#: ui/internal/syncctl/controller.go:887
+msgid "The password is not right."
+msgstr "Heslo není správné."
+
+#: ui/internal/syncctl/controller.go:889
+msgid "The folder already holds a sync group: join it instead."
+msgstr "Ve složce už synchronizační skupina je: připojte se k ní."
+
+#: ui/internal/syncctl/controller.go:901
+msgid "Sync failed."
+msgstr "Synchronizace selhala."
+
+#: ui/internal/syncctl/setting.go:33 ui/data/ui/preferences.ui:422
+msgid "Confirm Before Deleting"
+msgstr "Potvrdit před smazáním"
+
+#: ui/internal/syncctl/setting.go:35 ui/data/ui/preferences.ui:434
+msgid "Show Desktop Notifications"
+msgstr "Zobrazovat oznámení na ploše"
+
+#: ui/internal/syncctl/setting.go:37 ui/data/ui/preferences.ui:440
+msgid "Play Sound"
+msgstr "Přehrát zvuk"
+
+#: ui/internal/syncctl/setting.go:39 ui/data/ui/preferences.ui:689
+msgid "Show Preview Line"
+msgstr "Zobrazit řádek s náhledem"
+
+#: ui/internal/syncctl/setting.go:41 ui/data/ui/preferences.ui:719
+msgid "Group by Conversation"
+msgstr "Seskupovat podle konverzací"
+
+#. TRANSLATORS: a toggle button above a conversation in the reading pane, off; a click shows the messages as chat bubbles.
+#: ui/internal/syncctl/setting.go:43 ui/internal/conversation/chat.go:179
+#: ui/internal/board/text.go:804
+msgid "Show as Chat"
+msgstr "Zobrazit jako chat"
+
+#. TRANSLATORS: a switch in Preferences → Message list; on, a message in the chat layout of a conversation shows its formatting (HTML) instead of plain text.
+#: ui/internal/syncctl/setting.go:45 ui/internal/conversation/chat.go:212
+#: ui/data/ui/preferences.ui:725
+msgid "Render HTML in Chat"
+msgstr "V chatu vykreslovat HTML"
+
+#. TRANSLATORS: a switch in Preferences → Message list; on, the user's own messages in the chat layout of a conversation show only their first lines until clicked.
+#: ui/internal/syncctl/setting.go:47 ui/internal/conversation/chat.go:308
+#: ui/data/ui/preferences.ui:731
+msgid "Shorten My Messages in Chat"
+msgstr "Zkracovat moje zprávy v chatu"
+
+#. TRANSLATORS: a switch in Preferences → Message list; on, the other party's messages in the chat layout of a conversation show only their first lines until clicked.
+#: ui/internal/syncctl/setting.go:49 ui/internal/conversation/chat.go:315
+#: ui/data/ui/preferences.ui:737
+msgid "Shorten Others' Messages in Chat"
+msgstr "Zkracovat cizí zprávy v chatu"
+
+#: ui/internal/syncctl/setting.go:51 ui/data/ui/preferences.ui:695
+msgid "Show Avatars"
+msgstr "Zobrazit avatary"
+
+#: ui/internal/syncctl/setting.go:53 ui/data/ui/preferences.ui:701
+msgid "Monochrome Avatars"
+msgstr "Jednobarevné avatary"
+
+#: ui/internal/syncctl/setting.go:55 ui/data/ui/preferences.ui:748
+msgid "Use Monospace Font for Plain Text"
+msgstr "Pro prostý text použít neproporcionální písmo"
+
+#: ui/internal/syncctl/setting.go:59
+#: data/io.github.schotek.Malachi.gschema.xml:244
+msgid "The assistant panel may send mail to Claude"
+msgstr "Panel asistenta smí posílat poštu do Claude"
+
+#: ui/internal/syncctl/setting.go:61
+#: data/io.github.schotek.Malachi.gschema.xml:310
+msgid "The Board's triage may send mail to Claude"
+msgstr "Třídění nástěnky smí posílat poštu do Claude"
+
+#: ui/internal/syncctl/setting.go:67 ui/data/ui/preferences.ui:403
+msgid "Mark as Read After"
+msgstr "Označit jako přečtené po"
+
+#: ui/internal/syncctl/setting.go:69 ui/data/ui/preferences.ui:753
+msgid "Text Zoom"
+msgstr "Přiblížení textu"
+
+#: ui/internal/syncctl/setting.go:71
+#: data/io.github.schotek.Malachi.gschema.xml:266
+msgid "The accepted ChatGPT mail consent version"
+msgstr "Přijatá verze souhlasu s odesíláním pošty do ChatGPT"
+
+#: ui/internal/syncctl/setting.go:73
+#: data/io.github.schotek.Malachi.gschema.xml:277
+msgid "The accepted OpenAI board consent version"
+msgstr "Přijatá verze souhlasu pro nástěnku v OpenAI"
+
+#: ui/internal/syncctl/setting.go:75 ui/data/ui/preferences.ui:657
+msgid "Color Scheme"
+msgstr "Barevné schéma"
+
+#: ui/internal/syncctl/setting.go:77 ui/data/ui/preferences.ui:676
+msgid "Density"
+msgstr "Hustota"
+
+#: ui/internal/syncctl/setting.go:79
+#: data/io.github.schotek.Malachi.gschema.xml:200
+msgid "Where a search looks"
+msgstr "Kde se hledá"
+
+#: ui/internal/syncctl/setting.go:89
+#: data/io.github.schotek.Malachi.gschema.xml:315
+msgid "The model the Board's triage uses"
+msgstr "Model, který používá třídění nástěnky"
+
+#: ui/internal/syncctl/setting.go:91
+#: data/io.github.schotek.Malachi.gschema.xml:320
+msgid "The view the Calendar was shown in last"
+msgstr "Zobrazení, ve kterém byl Kalendář zobrazen naposledy"
+
+#: ui/internal/syncctl/setting.go:95
+#: data/io.github.schotek.Malachi.gschema.xml:260
+msgid "The model the ChatGPT provider uses"
+msgstr "Model, který používá poskytovatel ChatGPT"
+
+#: ui/internal/syncctl/setting.go:97
+#: data/io.github.schotek.Malachi.gschema.xml:271
+msgid "The model ChatGPT uses for the board"
+msgstr "Model, který ChatGPT používá pro nástěnku"
+
+#: ui/internal/syncctl/setting.go:101
+#: data/io.github.schotek.Malachi.gschema.xml:305
+msgid "The account the Board is filtered to"
+msgstr "Účet, na který je Nástěnka filtrovaná"
+
+#: ui/internal/syncctl/setting.go:103
+#: data/io.github.schotek.Malachi.gschema.xml:119
+msgid "Accounts whose folders are hidden in the sidebar"
+msgstr "Účty, jejichž složky jsou v bočním panelu skryté"
+
+#: ui/internal/syncctl/setting.go:105
+#: data/io.github.schotek.Malachi.gschema.xml:123
+msgid "Folders pinned to the Favourites section of the sidebar"
+msgstr "Složky připnuté v sekci Oblíbené v bočním panelu"
+
+#: ui/internal/syncctl/setting.go:107
+#: data/io.github.schotek.Malachi.gschema.xml:115
+msgid "Folders whose subfolders are hidden in the sidebar"
+msgstr "Složky, jejichž podsložky jsou v bočním panelu skryté"
+
+#. TRANSLATORS: a sync conflict about a setting this version does not
+#. name; %s is its technical key, such as "text-zoom".
+#: ui/internal/syncctl/setting.go:111
+#, c-format
+msgid "Setting: %s"
+msgstr "Nastavení: %s"
+
+#. TRANSLATORS: a version of the setting Mark as Read After.
+#: ui/internal/syncctl/setting.go:143
+#, c-format
+msgid "%d second"
+msgid_plural "%d seconds"
+msgstr[0] "%d sekunda"
+msgstr[1] "%d sekundy"
+msgstr[2] "%d sekund"
+
+#: ui/internal/syncctl/setting.go:165 ui/data/ui/preferences.ui:662
+msgid "Light"
+msgstr "Světlé"
+
+#: ui/internal/syncctl/setting.go:167 ui/data/ui/preferences.ui:663
+msgid "Dark"
+msgstr "Tmavé"
+
+#: ui/internal/syncctl/setting.go:169 ui/data/ui/preferences.ui:661
+msgid "Follow System"
+msgstr "Podle systému"
+
+#: ui/internal/syncctl/setting.go:172 ui/data/ui/preferences.ui:681
+msgid "Compact"
+msgstr "Kompaktní"
+
+#: ui/internal/syncctl/setting.go:174 ui/data/ui/preferences.ui:680
+msgid "Comfortable"
+msgstr "Pohodlná"
+
+#: ui/internal/syncctl/setting.go:178 ui/data/ui/window.ui:229
+msgctxt "search scope"
+msgid "Account"
+msgstr "Účet"
+
+#: ui/internal/syncctl/setting.go:180 ui/data/ui/window.ui:235
+msgctxt "search scope"
+msgid "All Accounts"
+msgstr "Všechny účty"
+
+#: ui/internal/syncctl/setting.go:182 ui/data/ui/window.ui:223
+msgctxt "search scope"
+msgid "Folder"
+msgstr "Složka"
+
+#. TRANSLATORS: a view of the calendar: one day.
+#: ui/internal/syncctl/setting.go:194 ui/internal/calendar/text.go:28
+msgid "Day"
+msgstr "Den"
+
+#. TRANSLATORS: a view of the calendar: seven days side by side.
+#: ui/internal/syncctl/setting.go:196 ui/internal/calendar/text.go:38
+msgid "Week"
+msgstr "Týden"
+
+#. TRANSLATORS: a view of the calendar: the month's grid.
+#: ui/internal/syncctl/setting.go:198 ui/internal/calendar/text.go:31
+msgid "Month"
+msgstr "Měsíc"
+
+#. TRANSLATORS: a view of the calendar: a list of the coming events
+#. by day.
+#: ui/internal/syncctl/setting.go:200 ui/internal/calendar/text.go:35
+msgid "Agenda"
+msgstr "Agenda"
+
+#: ui/internal/syncctl/setting.go:226
+#: ui/internal/window/chatgpt_integration.go:112
+#: ui/data/ui/account_wizard.ui:142
+msgid "Account"
+msgstr "Účet"
+
+#. TRANSLATORS: a version of a switch in the dialog of sync conflicts.
+#: ui/internal/syncctl/setting.go:232
+msgctxt "setting value"
+msgid "On"
+msgstr "Zapnuto"
+
+#. TRANSLATORS: a version of a switch in the dialog of sync conflicts.
+#: ui/internal/syncctl/setting.go:235
+msgctxt "setting value"
+msgid "Off"
+msgstr "Vypnuto"
+
+#. TRANSLATORS: a version of a list setting (favourite folders, folded
+#. accounts) in the dialog of sync conflicts.
+#: ui/internal/syncctl/setting.go:241
+#, c-format
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] "%d položka"
+msgstr[1] "%d položky"
+msgstr[2] "%d položek"
+
+#. TRANSLATORS: a version of a setting in the dialog of sync conflicts
+#. that names only accounts or folders this computer does not have.
+#: ui/internal/syncctl/setting.go:247
+msgid "Only on another computer"
+msgstr "Jen na jiném počítači"
+
+#. TRANSLATORS: a difference of the board's settings in the dialog
+#. of sync conflicts; %[1]s is the setting's row, %[2]s its value.
+#: ui/internal/syncctl/setting.go:273
+msgid "%[1]s: %[2]s"
+msgstr "%[1]s: %[2]s"
+
+#. TRANSLATORS: the strength meter under a new sync password.
+#: ui/internal/syncctl/strength.go:131
+msgid "Weak: use a longer password or a phrase of several words."
+msgstr "Slabé: použijte delší heslo nebo frázi z několika slov."
+
+#. TRANSLATORS: the strength meter under a new sync password.
+#: ui/internal/syncctl/strength.go:134
+msgid "Fair: a longer password would be safer."
+msgstr "Ucházející: delší heslo by bylo bezpečnější."
+
+#. TRANSLATORS: the strength meter under a new sync password.
+#: ui/internal/syncctl/strength.go:137
+msgctxt "password strength"
+msgid "Good"
+msgstr "Dobré"
+
+#. TRANSLATORS: the strength meter under a new sync password.
+#: ui/internal/syncctl/strength.go:140
+msgctxt "password strength"
+msgid "Strong"
+msgstr "Silné"
+
+#. TRANSLATORS: a page of Preferences: sharing the board between the user's computers through their web storage.
+#: ui/internal/syncctl/text.go:64
+msgid "Sync"
+msgstr "Synchronizace"
+
+#: ui/internal/syncctl/text.go:65
+msgid ""
+"Share the board, settings and tasks between your computers through a folder "
+"of your web storage. The files are encrypted with a password only you know."
+msgstr ""
+"Sdílejte nástěnku, nastavení a úkoly mezi svými počítači přes složku "
+"webového úložiště. Soubory jsou zašifrované heslem, které znáte jen vy."
+
+#. TRANSLATORS: the Sync page when no web storage account exists.
+#: ui/internal/syncctl/text.go:67
+msgid "Add a web storage account in Integrations first."
+msgstr "Nejdřív přidejte účet webového úložiště v Integracích."
+
+#: ui/internal/syncctl/text.go:68
+msgid "Open Integrations"
+msgstr "Otevřít Integrace"
+
+#. TRANSLATORS: button of the Sync page: create a sync group or join the one in the folder.
+#: ui/internal/syncctl/text.go:71
+msgid "Set Up Sync…"
+msgstr "Nastavit synchronizaci…"
+
+#: ui/internal/syncctl/text.go:72
+msgid "Looking at the folder…"
+msgstr "Prohlíží se složka…"
+
+#. TRANSLATORS: the Sync page: heading of this computer's name in the group.
+#. TRANSLATORS: a choice in the conflicts dialog.
+#. TRANSLATORS: Preferences → Calendar: the group of the task list kept
+#. only on this computer, after the accounts' groups.
+#: ui/internal/syncctl/text.go:74 ui/internal/syncctl/text.go:151
+#: ui/internal/tasks/text.go:45
+msgid "This Computer"
+msgstr "Tento počítač"
+
+#: ui/internal/syncctl/text.go:75
+msgid "Computer Name"
+msgstr "Název počítače"
+
+#. TRANSLATORS: the Sync page: heading of the list of the computers in the group.
+#: ui/internal/syncctl/text.go:77
+msgid "Computers"
+msgstr "Počítače"
+
+#. TRANSLATORS: the Sync page: beside the name of the computer the app runs on.
+#: ui/internal/syncctl/text.go:79
+msgid "this computer"
+msgstr "tento počítač"
+
+#: ui/internal/syncctl/text.go:80
+msgid "Remove…"
+msgstr "Odebrat…"
+
+#: ui/internal/syncctl/text.go:81
+msgid "Sync Now"
+msgstr "Synchronizovat nyní"
+
+#: ui/internal/syncctl/text.go:82 ui/internal/window/accounts_page.go:456
+#: ui/internal/window/status.go:121
+msgid "Syncing…"
+msgstr "Synchronizuje se…"
+
+#. TRANSLATORS: the Sync page: change the password of the sync group.
+#: ui/internal/syncctl/text.go:84
+msgid "Change Password…"
+msgstr "Změnit heslo…"
+
+#. TRANSLATORS: the Sync page: forget the key until the password is typed again.
+#: ui/internal/syncctl/text.go:86
+msgid "Lock"
+msgstr "Zamknout"
+
+#. TRANSLATORS: the Sync page: take this computer out of the sync group.
+#: ui/internal/syncctl/text.go:88
+msgid "Leave the Sync Group…"
+msgstr "Opustit synchronizační skupinu…"
+
+#: ui/internal/syncctl/text.go:89
+msgid "Unlock…"
+msgstr "Odemknout…"
+
+#. TRANSLATORS: a check box when typing the sync password.
+#: ui/internal/syncctl/text.go:91
+msgid "Remember for 30 days"
+msgstr "Pamatovat si 30 dní"
+
+#: ui/internal/syncctl/text.go:92
+msgid ""
+"The key stays in the keyring of this computer; then Malachi Mail asks for "
+"the password again."
+msgstr ""
+"Klíč zůstane v klíčence tohoto počítače, potom se Malachi Mail na heslo "
+"zeptá znovu."
+
+#. TRANSLATORS: the Sync page: decisions made differently on two computers.
+#: ui/internal/syncctl/text.go:94
+msgid "Conflicts"
+msgstr "Konflikty"
+
+#: ui/internal/syncctl/text.go:95 ui/internal/syncctl/text.go:158
+msgid "Resolve…"
+msgstr "Vyřešit…"
+
+#. TRANSLATORS: the Sync page: heading of what the computers share.
+#: ui/internal/syncctl/text.go:97
+msgid "What Is Shared"
+msgstr "Co se sdílí"
+
+#: ui/internal/syncctl/text.go:98
+msgid ""
+"The board: states, done and reminders, the assistant's notes, promises, "
+"deadline events and triage runs. The drafts of suggested replies stay on "
+"each computer."
+msgstr ""
+"Nástěnka: stavy, hotové případy a připomenutí, poznámky asistenta, sliby, "
+"události z termínů a běhy třídění. Koncepty navržených odpovědí zůstávají na "
+"každém počítači."
+
+#. TRANSLATORS: the Sync page: a switch under What Is Shared, the preferences shared with the user's other computers.
+#: ui/internal/syncctl/text.go:102
+msgctxt "sync scope"
+msgid "Settings"
+msgstr "Nastavení"
+
+#: ui/internal/syncctl/text.go:103
+msgid ""
+"Appearance, behaviour and consents to the assistant. Paths to programs and "
+"window sizes stay on each computer."
+msgstr ""
+"Vzhled, chování a souhlasy s asistentem. Cesty k programům a velikosti oken "
+"zůstávají na každém počítači."
+
+#. TRANSLATORS: the Sync page: a switch under What Is Shared, the tasks of the local task list.
+#: ui/internal/syncctl/text.go:105
+msgctxt "sync scope"
+msgid "Tasks"
+msgstr "Úkoly"
+
+#: ui/internal/syncctl/text.go:106
+msgid ""
+"The tasks on this computer, with the messages they were made from and the "
+"reminders you dismissed. Tasks of Microsoft To Do and CalDAV stay with their "
+"servers."
+msgstr ""
+"Úkoly na tomto počítači se zprávami, ze kterých vznikly, a připomenutími, "
+"která jste zavřeli. Úkoly Microsoft To Do a CalDAV zůstávají na svých "
+"serverech."
+
+#. TRANSLATORS: the sheets that create or join a sync group: heading of the check boxes Board, Settings and Tasks.
+#: ui/internal/syncctl/text.go:108
+msgid "Share"
+msgstr "Sdílet"
+
+#. TRANSLATORS: the Sync page; %s is a date.
+#: ui/internal/syncctl/text.go:110
+#, c-format
+msgid "The key is remembered until %s."
+msgstr "Klíč je zapamatovaný do %s."
+
+#. TRANSLATORS: title of the sheet that creates a sync group.
+#: ui/internal/syncctl/text.go:113
+msgid "Create a Sync Group"
+msgstr "Vytvořit synchronizační skupinu"
+
+#. TRANSLATORS: title of the sheet that joins the sync group in the folder.
+#: ui/internal/syncctl/text.go:115
+msgid "Join the Sync Group"
+msgstr "Připojit se k synchronizační skupině"
+
+#: ui/internal/syncctl/text.go:116
+msgid "Unlock Sync"
+msgstr "Odemknout synchronizaci"
+
+#: ui/internal/syncctl/text.go:117
+msgid "Change the Sync Password"
+msgstr "Změnit heslo synchronizace"
+
+#: ui/internal/syncctl/text.go:119
+msgid "Password Again"
+msgstr "Heslo znovu"
+
+#: ui/internal/syncctl/text.go:120
+msgid "Current Password"
+msgstr "Současné heslo"
+
+#: ui/internal/syncctl/text.go:121
+msgid "New Password"
+msgstr "Nové heslo"
+
+#: ui/internal/syncctl/text.go:122
+msgid "New Password Again"
+msgstr "Nové heslo znovu"
+
+#: ui/internal/syncctl/text.go:123
+msgid ""
+"A forgotten password cannot be recovered: keep it somewhere safe. Your web "
+"storage never sees it."
+msgstr ""
+"Zapomenuté heslo nejde obnovit, uložte si ho na bezpečné místo. Webové "
+"úložiště ho nikdy neuvidí."
+
+#. TRANSLATORS: the action of an event's notification that joins its
+#. video call.
+#: ui/internal/syncctl/text.go:125 ui/internal/calendar/notifications.go:69
+msgid "Join"
+msgstr "Připojit se"
+
+#. TRANSLATORS: the join sheet: what happens with what this computer already decided on the board.
+#: ui/internal/syncctl/text.go:129
+msgid "What This Computer Has"
+msgstr "Co má tento počítač"
+
+#: ui/internal/syncctl/text.go:130
+msgid "Take the Group's"
+msgstr "Převzít ze skupiny"
+
+#: ui/internal/syncctl/text.go:131
+msgid "Merge"
+msgstr "Sloučit"
+
+#: ui/internal/syncctl/text.go:132
+msgid "Keep This Computer's"
+msgstr "Ponechat z tohoto počítače"
+
+#: ui/internal/syncctl/text.go:133
+msgid "The group's decisions win; what only this computer decided stays here."
+msgstr "Platí rozhodnutí skupiny; co rozhodl jen tento počítač, zůstane tady."
+
+#: ui/internal/syncctl/text.go:134
+msgid "Both are kept; you choose where they differ."
+msgstr "Zůstane obojí; kde se liší, vyberete sami."
+
+#: ui/internal/syncctl/text.go:135
+msgid "This computer's decisions win and go to the others."
+msgstr "Platí rozhodnutí tohoto počítače a dostanou je i ostatní."
+
+#. TRANSLATORS: title of the question before removing a computer from the sync group; %s is its name.
+#: ui/internal/syncctl/text.go:137 ui/internal/calendar/detail.go:323
+#, c-format
+msgid "Remove “%s”?"
+msgstr "Odebrat „%s“?"
+
+#: ui/internal/syncctl/text.go:138
+msgid ""
+"Its files are deleted from the web storage. If the computer is lost, change "
+"the password too: whoever has it could join again with the remembered key."
+msgstr ""
+"Jeho soubory se z webového úložiště smažou. Pokud jste počítač ztratili, "
+"změňte i heslo: kdo ho má, by se mohl se zapamatovaným klíčem připojit znovu."
+
+#. TRANSLATORS: check box of that question.
+#: ui/internal/syncctl/text.go:140
+msgid "Change the password"
+msgstr "Změnit heslo"
+
+#: ui/internal/syncctl/text.go:141
+msgid "Every other computer then joins again with the new password."
+msgstr "Všechny ostatní počítače se pak připojí znovu s novým heslem."
+
+#: ui/internal/syncctl/text.go:142
+msgid "Leave the Sync Group?"
+msgstr "Opustit synchronizační skupinu?"
+
+#: ui/internal/syncctl/text.go:143
+msgid "This computer stops syncing; the board here stays as it is."
+msgstr "Tento počítač přestane synchronizovat, nástěnka tady zůstane, jak je."
+
+#: ui/internal/syncctl/text.go:144
+msgid "Delete this computer's files from the web storage"
+msgstr "Smazat soubory tohoto počítače z webového úložiště"
+
+#. TRANSLATORS: the button of that question.
+#: ui/internal/syncctl/text.go:146
+msgid "Leave"
+msgstr "Opustit"
+
+#. TRANSLATORS: title of the dialog of sync conflicts.
+#: ui/internal/syncctl/text.go:148
+msgid "Sync Conflicts"
+msgstr "Konflikty synchronizace"
+
+#: ui/internal/syncctl/text.go:149
+msgid ""
+"These cases and settings were changed differently on two computers. Choose "
+"which version applies; the choice goes to every computer."
+msgstr ""
+"Tyto případy a nastavení se na dvou počítačích změnily různě. Vyberte, která "
+"verze platí; volba se dostane na všechny počítače."
+
+#. TRANSLATORS: a button of the conflicts dialog; %s is a computer's name.
+#: ui/internal/syncctl/text.go:153
+#, c-format
+msgid "All as on “%s”"
+msgstr "Vše jako na „%s“"
+
+#: ui/internal/syncctl/text.go:154
+msgid ""
+"A newer Malachi Mail made the sync group in this folder; update this one to "
+"join it."
+msgstr ""
+"Synchronizační skupinu v této složce vytvořila novější verze Malachi Mail; "
+"aktualizujte tuto, abyste se mohli připojit."
+
+#: ui/internal/syncctl/text.go:156
+msgid "Sync is locked: the board is not shared until you type the password."
+msgstr "Synchronizace je zamčená: nástěnka se nesdílí, dokud nezadáte heslo."
+
+#: ui/internal/syncctl/text.go:157
+msgid "Enter Password…"
+msgstr "Zadat heslo…"
+
+#: ui/internal/syncctl/text.go:160
+msgid ""
+"Share the board and tasks with your computers through a folder of your web "
+"storage. The files are encrypted with a password only you know."
+msgstr ""
+"Sdílejte nástěnku a úkoly se svými počítači přes složku webového úložiště. "
+"Soubory jsou zašifrované heslem, které znáte jen vy."
+
+#. TRANSLATORS: on a phone, where a sync group can only be joined.
+#: ui/internal/syncctl/text.go:162
+msgid ""
+"This folder has no sync group yet. Set up sync on a computer first, then "
+"join it here."
+msgstr ""
+"V této složce zatím žádná synchronizační skupina není. Nejdřív "
+"synchronizaci nastavte na počítači, pak se k ní tady připojte."
+
+#: ui/internal/syncctl/text.go:163
+msgid "Sync Is Not Automatic Here"
+msgstr "Synchronizace tu není automatická"
+
+#: ui/internal/syncctl/text.go:164
+msgid ""
+"This device syncs the board and tasks when you open them, when the app comes "
+"back with one of them open, shortly after you change something there, and "
+"when you tap Sync Now. Nothing syncs in the background."
+msgstr ""
+"Toto zařízení synchronizuje nástěnku a úkoly, když je otevřete, když se "
+"aplikace vrátí s některou z nich otevřenou, krátce poté, co v nich něco "
+"změníte, a když klepnete na Synchronizovat teď. Na pozadí se nesynchronizuje "
+"nic."
+
+#. TRANSLATORS: a bar of the main window.
+#: ui/internal/syncctl/text.go:172
+#, c-format
+msgid "%d decision differs between your computers."
+msgid_plural "%d decisions differ between your computers."
+msgstr[0] "%d rozhodnutí se mezi vašimi počítači liší."
+msgstr[1] "%d rozhodnutí se mezi vašimi počítači liší."
+msgstr[2] "%d rozhodnutí se mezi vašimi počítači liší."
+
+#: ui/internal/syncctl/text.go:180
+msgid "This computer was removed from the sync group."
+msgstr "Tento počítač byl odebrán ze synchronizační skupiny."
+
+#: ui/internal/syncctl/text.go:182
+msgid "The sync group got a new password. Join it again with the new password."
+msgstr ""
+"Synchronizační skupina má nové heslo. Připojte se k ní znovu s novým heslem."
+
+#: ui/internal/syncctl/text.go:193
+msgid "Sync is locked"
+msgstr "Synchronizace je zamčená"
+
+#: ui/internal/syncctl/text.go:195
+#, c-format
+msgid "Sync failed: %s"
+msgstr "Synchronizace selhala: %s"
+
+#: ui/internal/syncctl/text.go:198
+msgid "Not synced yet"
+msgstr "Zatím nesynchronizováno"
+
+#. TRANSLATORS: %s is a relative time such as "2 minutes ago".
+#: ui/internal/syncctl/text.go:201
+#, c-format
+msgid "Synced %s"
+msgstr "Synchronizováno %s"
+
+#: ui/internal/syncctl/text.go:213
+msgid "a file of the group is damaged or was changed"
+msgstr "soubor skupiny je poškozený nebo byl změněn"
+
+#: ui/internal/syncctl/text.go:215
+msgid "a newer Malachi Mail changed the group"
+msgstr "novější verze Malachi Mail skupinu změnila"
+
+#: ui/internal/syncctl/text.go:217
+msgid "the web storage refused the sign-in"
+msgstr "webové úložiště odmítlo přihlášení"
+
+#: ui/internal/syncctl/text.go:219
+msgid "the web storage is full"
+msgstr "webové úložiště je plné"
+
+#: ui/internal/syncctl/text.go:221
+msgid "the web storage could not be reached"
+msgstr "webové úložiště není dostupné"
+
+#. TRANSLATORS: under a computer of the sync group; %s is a relative time such as "2 hours ago".
+#. TRANSLATORS: state of an account; %s is the time of its last
+#. check for new mail, e.g. "15:04", or its date when that was
+#. before today.
+#: ui/internal/syncctl/text.go:233 ui/internal/window/status.go:153
+#, c-format
+msgid "Last synced %s"
+msgstr "Naposledy synchronizováno %s"
+
+#: ui/internal/syncctl/text.go:241
+#, c-format
+msgid ""
+"%d change from another computer waits for mail this computer does not have "
+"yet."
+msgid_plural ""
+"%d changes from other computers wait for mail this computer does not have "
+"yet."
+msgstr[0] ""
+"%d změna z jiného počítače čeká na poštu, kterou tento počítač ještě nemá."
+msgstr[1] ""
+"%d změny z jiných počítačů čekají na poštu, kterou tento počítač ještě nemá."
+msgstr[2] ""
+"%d změn z jiných počítačů čeká na poštu, kterou tento počítač ještě nemá."
+
+#: ui/internal/syncctl/text.go:252
+#, c-format
+msgid "Use at least %d character."
+msgid_plural "Use at least %d characters."
+msgstr[0] "Použijte aspoň %d znak."
+msgstr[1] "Použijte aspoň %d znaky."
+msgstr[2] "Použijte aspoň %d znaků."
+
+#: ui/internal/syncctl/text.go:254
+msgid "The password is too long."
+msgstr "Heslo je příliš dlouhé."
+
+#: ui/internal/syncctl/text.go:256
+msgid "The passwords differ."
+msgstr "Hesla se liší."
+
+#. TRANSLATORS: a side of a sync conflict: the state is left to the rules.
+#: ui/internal/syncctl/text.go:270
+msgid "Decided by the rules"
+msgstr "Podle pravidel"
+
+#: ui/internal/syncctl/text.go:276
+msgid "Not done"
+msgstr "Nehotovo"
+
+#: ui/internal/syncctl/text.go:279
+msgid "No reminder"
+msgstr "Bez připomenutí"
+
+#. TRANSLATORS: a side of a sync conflict; %s is when the case comes back.
+#: ui/internal/syncctl/text.go:282
+#, c-format
+msgid "Remind %s"
+msgstr "Připomenout %s"
+
+#. TRANSLATORS: what a sync conflict is about: when the case comes back.
+#: ui/internal/syncctl/text.go:297
+msgid "Reminder"
+msgstr "Připomenutí"
+
+#. TRANSLATORS: what a sync conflict is about: a preference shared by the user's computers.
+#: ui/internal/syncctl/text.go:300
+msgctxt "sync conflict"
+msgid "Setting"
+msgstr "Nastavení"
 
 #. TRANSLATORS: the button of a message that saves it to eWay-CRM (a CRM; a brand name).
 #: ui/internal/crm/text.go:37 ui/internal/crm/text.go:40
@@ -3679,7 +4835,7 @@ msgstr "Odebráno z eWay-CRM"
 
 #: ui/internal/crm/text.go:289 ui/internal/board/view.go:874
 #: ui/internal/widget/message_row.go:417 ui/internal/window/message_view.go:656
-#: ui/internal/window/notify.go:168
+#: ui/internal/window/notify.go:174
 msgid "(No subject)"
 msgstr "(Bez předmětu)"
 
@@ -3698,7 +4854,7 @@ msgstr ""
 "Zpráva „%s“ bude z eWay-CRM smazána i s vazbami, pro všechny jeho uživatele. "
 "Zpráva v Malachi Mail zůstane."
 
-#: ui/internal/crm/text.go:296 ui/internal/window/accounts_page.go:351
+#: ui/internal/crm/text.go:296 ui/internal/window/accounts_page.go:353
 #: ui/internal/window/preferences_calendar.go:460
 #: ui/internal/signature/text.go:430
 msgid "_Remove"
@@ -3785,16 +4941,6 @@ msgstr ""
 "webové aplikaci ji zobrazíte najetím na název firmy v panelu svého účtu, v "
 "Outlooku je v eWay-CRM → Nastavení → Připojení."
 
-#: ui/internal/crm/text.go:429 ui/data/ui/account_wizard.ui:187
-#: ui/data/ui/account_wizard.ui:244
-msgid "User Name"
-msgstr "Uživatelské jméno"
-
-#: ui/internal/crm/text.go:430 ui/internal/calendar/caldav.go:377
-#: ui/data/ui/account_wizard.ui:94
-msgid "Password"
-msgstr "Heslo"
-
 #. TRANSLATORS: check box of the eWay-CRM account: once a message is saved, the later messages of its conversation are saved too.
 #: ui/internal/crm/text.go:442
 msgid "Also save later messages of saved conversations"
@@ -3813,11 +4959,6 @@ msgstr ""
 msgid "Malachi Mail connects to eWay-CRM over https only."
 msgstr "Malachi Mail se k eWay-CRM připojuje jen přes https."
 
-#. TRANSLATORS: a toggle button above a conversation in the reading pane, off; a click shows the messages as chat bubbles.
-#: ui/internal/conversation/chat.go:179 ui/internal/board/text.go:804
-msgid "Show as Chat"
-msgstr "Zobrazit jako chat"
-
 #. TRANSLATORS: the same toggle button above a conversation, on (the messages show as chat bubbles); a click goes back to the conversation as cards.
 #: ui/internal/conversation/chat.go:182 ui/internal/board/text.go:807
 msgid "Show as Thread"
@@ -3835,13 +4976,8 @@ msgstr "Ostatní vlevo, vaše zprávy vpravo; dvojklik otevře zprávu"
 msgid "Back to the timeline: the messages as cards, newest first"
 msgstr "Zpět na časovou osu: zprávy jako karty, nejnovější první"
 
-#. TRANSLATORS: a switch in Preferences → Message list; on, a message in the chat layout of a conversation shows its formatting (HTML) instead of plain text.
-#: ui/internal/conversation/chat.go:212 ui/data/ui/preferences.ui:533
-msgid "Render HTML in Chat"
-msgstr "V chatu vykreslovat HTML"
-
 #. TRANSLATORS: the subtitle of the "Render HTML in Chat" switch in Preferences → Message list.
-#: ui/internal/conversation/chat.go:219 ui/data/ui/preferences.ui:534
+#: ui/internal/conversation/chat.go:219 ui/data/ui/preferences.ui:726
 msgid ""
 "Messages in the chat layout as they were sent, in a locked web view, instead "
 "of their plain text"
@@ -3855,23 +4991,13 @@ msgid "Show More"
 msgstr "Zobrazit více"
 
 #. TRANSLATORS: the title of a group of switches in Preferences → Message list about conversations (grouping, the chat layout).
-#: ui/internal/conversation/chat.go:300 ui/data/ui/preferences.ui:524
+#: ui/internal/conversation/chat.go:300 ui/data/ui/preferences.ui:716
 msgid "Conversations"
 msgstr "Konverzace"
 
-#. TRANSLATORS: a switch in Preferences → Message list; on, the user's own messages in the chat layout of a conversation show only their first lines until clicked.
-#: ui/internal/conversation/chat.go:308 ui/data/ui/preferences.ui:539
-msgid "Shorten My Messages in Chat"
-msgstr "Zkracovat moje zprávy v chatu"
-
-#. TRANSLATORS: a switch in Preferences → Message list; on, the other party's messages in the chat layout of a conversation show only their first lines until clicked.
-#: ui/internal/conversation/chat.go:315 ui/data/ui/preferences.ui:545
-msgid "Shorten Others' Messages in Chat"
-msgstr "Zkracovat cizí zprávy v chatu"
-
 #. TRANSLATORS: the subtitle of the "Shorten My Messages in Chat" and "Shorten Others' Messages in Chat" switches in Preferences → Message list.
-#: ui/internal/conversation/chat.go:323 ui/data/ui/preferences.ui:540
-#: ui/data/ui/preferences.ui:546
+#: ui/internal/conversation/chat.go:323 ui/data/ui/preferences.ui:732
+#: ui/data/ui/preferences.ui:738
 msgid ""
 "About three lines of each message in its bubble; a click shows the whole "
 "message"
@@ -4011,7 +5137,7 @@ msgstr[2] "%d případů"
 #. TRANSLATORS: subtitle of the message list; %d is the number of
 #. messages in the folder.
 #: ui/internal/board/text.go:150 ui/internal/widget/message_row.go:269
-#: ui/internal/window/folders.go:367
+#: ui/internal/window/folders.go:368
 #, c-format
 msgid "%d message"
 msgid_plural "%d messages"
@@ -4302,7 +5428,8 @@ msgstr "Slíbené"
 
 #. TRANSLATORS: spoken by the screen reader; %s is a deadline's day,
 #. such as "Tomorrow" or "20 Oct".
-#: ui/internal/board/text.go:537
+#. TRANSLATORS: a task's reminder; %s is a date, e.g. "Fri 11 Dec".
+#: ui/internal/board/text.go:537 ui/internal/tasks/notifications.go:58
 #, c-format
 msgid "Due %s"
 msgstr "Termín: %s"
@@ -4426,9 +5553,11 @@ msgstr "Nový kontakt"
 
 #. TRANSLATORS: a name and a short badge after it, such as "Work
 #. (IMAP)" or "Offer (Reminded)".
+#. TRANSLATORS: a task list with its kind, e.g. "Tasks (M365)".
 #. TRANSLATORS: an address book with its account, e.g. "Contacts
 #. (jana@example.org)"; also a brand with an address.
-#: ui/internal/board/text.go:634 ui/internal/contacts/model.go:96
+#: ui/internal/board/text.go:634 ui/internal/tasks/text.go:104
+#: ui/internal/contacts/model.go:96
 #, c-format
 msgid "%s (%s)"
 msgstr "%s (%s)"
@@ -4447,7 +5576,9 @@ msgstr "%s · %s"
 
 #. TRANSLATORS: a day and a time of day, such as "Thu at 18:00",
 #. "Tomorrow at 09:00" or "20 Oct at 09:00".
-#: ui/internal/board/text.go:654
+#. TRANSLATORS: a task's reminder: a date and a time, e.g. "Fri 11 Dec at
+#. 9:00".
+#: ui/internal/board/text.go:654 ui/internal/tasks/detail.go:137
 #, c-format
 msgid "%s at %s"
 msgstr "%s v %s"
@@ -4554,7 +5685,7 @@ msgstr "Konverzaci se nepodařilo načíst."
 msgid "Assistant: %s"
 msgstr "Asistent: %s"
 
-#: ui/internal/board/text.go:781
+#: ui/internal/board/text.go:781 ui/internal/tasks/text.go:187
 msgid "Show in Mail"
 msgstr "Zobrazit v Poště"
 
@@ -4862,98 +5993,105 @@ msgid "Triage stopped."
 msgstr "Třídění zastaveno."
 
 #. TRANSLATORS: %s is the reason, such as "it took too long".
-#: ui/internal/board/triage.go:130
+#: ui/internal/board/triage.go:134
 #, c-format
 msgid "Triage failed: %s."
 msgstr "Třídění selhalo: %s."
 
-#: ui/internal/board/triage.go:140
+#: ui/internal/board/triage.go:144
 msgid "Claude Code was not found"
 msgstr "Claude Code se nenašel"
 
-#: ui/internal/board/triage.go:142
+#: ui/internal/board/triage.go:146
 msgid "the Malachi Mail tools are not available to the assistant"
 msgstr "asistent nemá k dispozici nástroje Malachi Mail"
 
-#: ui/internal/board/triage.go:144
+#: ui/internal/board/triage.go:148
 msgid "it took too long"
 msgstr "trvalo příliš dlouho"
 
-#: ui/internal/board/triage.go:146
+#: ui/internal/board/triage.go:150
 msgid "it was stopped"
 msgstr "bylo zastaveno"
 
-#: ui/internal/board/triage.go:148
+#: ui/internal/board/triage.go:152
 msgid "sending mail to the assistant was not allowed"
 msgstr "odeslání pošty asistentovi nebylo povoleno"
 
-#: ui/internal/board/triage.go:150
+#: ui/internal/board/triage.go:154
 msgid "the assistant is off"
 msgstr "asistent je vypnutý"
 
-#: ui/internal/board/triage.go:152
+#: ui/internal/board/triage.go:156
 msgid "the mail backend did not answer"
 msgstr "poštovní démon neodpověděl"
 
-#: ui/internal/board/triage.go:154
+#: ui/internal/board/triage.go:158
 msgid "the assistant stopped"
 msgstr "asistent skončil"
 
-#: ui/internal/board/triage.go:156
+#: ui/internal/board/triage.go:160
 msgid "no conversation waits for the assistant"
 msgstr "na asistenta nečeká žádná konverzace"
 
-#: ui/internal/board/triage.go:158
+#: ui/internal/board/triage.go:162
 msgid "the board refused the assistant’s notes"
 msgstr "nástěnka odmítla poznámky asistenta"
 
-#: ui/internal/board/triage.go:160
+#: ui/internal/board/triage.go:164
 msgid "the assistant added no notes"
 msgstr "asistent nepřidal žádné poznámky"
 
 #. TRANSLATORS: why a triage or a suggested reply failed, inside a
 #. sentence such as "Triage failed: %s.": the user's plan allows no
 #. more use of the assistant for now.
-#: ui/internal/board/triage.go:165
+#: ui/internal/board/triage.go:169
 msgid "the assistant’s usage limit was reached"
 msgstr "asistent vyčerpal limit používání"
 
-#: ui/internal/board/triage.go:178
+#. TRANSLATORS: why a triage failed, inside a sentence such as
+#. "Triage failed: %s.": the AI server cut the request to the
+#. model's context window.
+#: ui/internal/board/triage.go:174
+msgid "the request did not fit the model’s context window"
+msgstr "požadavek se nevešel do kontextového okna modelu"
+
+#: ui/internal/board/triage.go:187
 msgid "Triaged by rules · not refined by the assistant yet"
 msgstr "Roztříděno pravidly · asistent zatím nezpřesnil"
 
 #. TRANSLATORS: %s is when, such as "5 minutes ago" or "yesterday".
-#: ui/internal/board/triage.go:181
+#: ui/internal/board/triage.go:190
 #, c-format
 msgid "Triaged by rules · refined by the assistant %s"
 msgstr "Roztříděno pravidly · asistent zpřesnil %s"
 
 #. TRANSLATORS: the first %s is the reason, such as "it took too
 #. long", the second when the next try comes, such as "in 5 minutes".
-#: ui/internal/board/triage.go:211
+#: ui/internal/board/triage.go:220
 #, c-format
 msgid "Automatic triage paused: %s · next try %s"
 msgstr "Automatické třídění pozastaveno: %s · další pokus %s"
 
-#: ui/internal/board/triage.go:216
+#: ui/internal/board/triage.go:225
 msgid "the assistant cannot run"
 msgstr "asistenta nelze spustit"
 
-#: ui/internal/board/triage.go:218
+#: ui/internal/board/triage.go:227
 msgid "sending mail to the assistant is not allowed"
 msgstr "odesílání pošty asistentovi není povoleno"
 
 #. TRANSLATORS: %s is the reason, such as "the assistant cannot run".
-#: ui/internal/board/triage.go:221
+#: ui/internal/board/triage.go:230
 #, c-format
 msgid "Automatic triage paused: %s"
 msgstr "Automatické třídění pozastaveno: %s"
 
-#: ui/internal/board/triage.go:226
+#: ui/internal/board/triage.go:235
 msgid "Let the Assistant Triage the Board?"
 msgstr "Nechat asistenta roztřídit nástěnku?"
 
-#: ui/internal/board/triage.go:230
+#: ui/internal/board/triage.go:239
 msgid ""
 "The assistant reads the conversations on the board that need notes, and any "
 "other mail and attachments it needs to understand them, and sends their text "
@@ -4975,11 +6113,11 @@ msgstr ""
 "svých odesílatelů, které asistent podle svého zadání nemá plnit. Které účty "
 "třídí a zda vůbec běží, zvolíte v Předvolbách."
 
-#: ui/internal/board/triage.go:236
+#: ui/internal/board/triage.go:245
 msgid "Let the assistant refine the board"
 msgstr "Nechat asistenta zpřesňovat nástěnku"
 
-#: ui/internal/board/triage.go:240
+#: ui/internal/board/triage.go:249
 msgid ""
 "Sends the newest messages of conversations that need sorting to Anthropic "
 "through your Claude Code. It cannot send, move or delete mail; a triage you "
@@ -4993,32 +6131,32 @@ msgstr ""
 
 #. TRANSLATORS: Settings → AI → Board: a list of the user's accounts
 #. with a check box each; the assistant triages only the checked ones.
-#: ui/internal/board/triage.go:248
+#: ui/internal/board/triage.go:257
 msgid "Triage These Accounts"
 msgstr "Třídit tyto účty"
 
 #. TRANSLATORS: under "Triage These Accounts" when none is checked.
-#: ui/internal/board/triage.go:255
+#: ui/internal/board/triage.go:264
 msgid "All accounts, while none is checked"
 msgstr "Všechny účty, dokud není žádný zaškrtnutý"
 
-#: ui/internal/board/triage.go:259
+#: ui/internal/board/triage.go:268
 msgid "Triage new mail automatically"
 msgstr "Automaticky třídit novou poštu"
 
 #. TRANSLATORS: a row followed by a choice such as "15 minutes" or
 #. "1 hour": automatic triage runs at most this often.
-#: ui/internal/board/triage.go:266
+#: ui/internal/board/triage.go:275
 msgid "At most every"
 msgstr "Nejvýš jednou za"
 
 #. TRANSLATORS: a row followed by a choice such as "Up to 60": how many
 #. conversations automatic triage sends to the assistant a day.
-#: ui/internal/board/triage.go:274
+#: ui/internal/board/triage.go:283
 msgid "Conversations a day"
 msgstr "Konverzací denně"
 
-#: ui/internal/board/triage.go:280
+#: ui/internal/board/triage.go:289
 msgid ""
 "The triage runs your Claude Code, which was not found on this computer. The "
 "Claude Code row above offers to get it."
@@ -5026,13 +6164,13 @@ msgstr ""
 "Třídění spouští váš Claude Code, který se na tomto počítači nenašel. Získat "
 "ho můžete v řádku Claude Code výše."
 
-#: ui/internal/board/triage.go:286
+#: ui/internal/board/triage.go:295
 msgid ""
 "Claude Code is not signed in. The Claude Code row above offers to sign in."
 msgstr ""
 "Claude Code není přihlášený. Přihlásit se můžete v řádku Claude Code výše."
 
-#: ui/internal/board/triage.go:291
+#: ui/internal/board/triage.go:300
 msgid ""
 "The Malachi Mail tools are not available to the assistant, so the board "
 "cannot be triaged."
@@ -5040,14 +6178,14 @@ msgstr ""
 "Asistent nemá k dispozici nástroje Malachi Mail, takže nástěnku nelze "
 "roztřídit."
 
-#: ui/internal/board/triage.go:297
+#: ui/internal/board/triage.go:306
 msgid ""
 "The mail backend did not answer with the board’s settings, so they cannot be "
 "changed now."
 msgstr "Poštovní démon nastavení nástěnky neposlal, takže je teď nelze změnit."
 
 #. TRANSLATORS: a value after "At most every".
-#: ui/internal/board/triage.go:306
+#: ui/internal/board/triage.go:315
 #, c-format
 msgid "%d hour"
 msgid_plural "%d hours"
@@ -5056,7 +6194,7 @@ msgstr[1] "%d hodiny"
 msgstr[2] "%d hodin"
 
 #. TRANSLATORS: a value after "At most every".
-#: ui/internal/board/triage.go:309
+#: ui/internal/board/triage.go:318
 #, c-format
 msgid "%d minute"
 msgid_plural "%d minutes"
@@ -5066,24 +6204,24 @@ msgstr[2] "%d minut"
 
 #. TRANSLATORS: a value of "Conversations a day": automatic triage
 #. sends none.
-#: ui/internal/board/triage.go:318
+#: ui/internal/board/triage.go:327
 msgctxt "daily cap"
 msgid "None"
 msgstr "Žádné"
 
 #. TRANSLATORS: a value of "Conversations a day"; %d is the most.
-#: ui/internal/board/triage.go:321
+#: ui/internal/board/triage.go:330
 #, c-format
 msgid "Up to %d"
 msgstr "Nejvýš %d"
 
-#: ui/internal/board/triage.go:327
+#: ui/internal/board/triage.go:336
 msgid "Tokens in the Last 24 Hours"
 msgstr "Tokeny za posledních 24 hodin"
 
 #. TRANSLATORS: the value of "Tokens in the Last 24 Hours" when no
 #. triage run reported any.
-#: ui/internal/board/triage.go:334
+#: ui/internal/board/triage.go:343
 msgctxt "token usage"
 msgid "None"
 msgstr "Žádné"
@@ -5092,14 +6230,14 @@ msgstr "Žádné"
 #. by kind: sent to the model, written by it, written to the prompt
 #. cache, read from the prompt cache. Each %s is a number such as
 #. "12,345".
-#: ui/internal/board/triage.go:344
+#: ui/internal/board/triage.go:353
 #, c-format
 msgid "Input %s · output %s · written to cache %s · read from cache %s"
 msgstr "Vstup %s · výstup %s · zápis do cache %s · čtení z cache %s"
 
 #. TRANSLATORS: under the tokens of the last 24 hours: the number of
 #. the assistant's triage runs they come from.
-#: ui/internal/board/triage.go:352
+#: ui/internal/board/triage.go:361
 #, c-format
 msgid "From %d triage run"
 msgid_plural "From %d triage runs"
@@ -5110,12 +6248,12 @@ msgstr[2] "Z %d běhů třídění"
 #. TRANSLATORS: the value of "Tokens in the Last 24 Hours" when a run
 #. was stopped before it reported all its tokens; %s is a number such
 #. as "12,345".
-#: ui/internal/board/triage.go:361
+#: ui/internal/board/triage.go:370
 #, c-format
 msgid "at least %s"
 msgstr "nejméně %s"
 
-#: ui/internal/board/triage.go:375
+#: ui/internal/board/triage.go:384
 msgid ""
 "Counts only the triage runs Malachi Mail started, not those of other "
 "assistants"
@@ -5123,11 +6261,11 @@ msgstr ""
 "Počítá jen běhy třídění spuštěné aplikací Malachi Mail, ne běhy jiných "
 "asistentů"
 
-#: ui/internal/board/triage.go:384
+#: ui/internal/board/triage.go:393
 msgid "just now"
 msgstr "právě teď"
 
-#: ui/internal/board/triage.go:386
+#: ui/internal/board/triage.go:395
 #, c-format
 msgid "%d minute ago"
 msgid_plural "%d minutes ago"
@@ -5135,7 +6273,7 @@ msgstr[0] "před %d minutou"
 msgstr[1] "před %d minutami"
 msgstr[2] "před %d minutami"
 
-#: ui/internal/board/triage.go:388
+#: ui/internal/board/triage.go:397
 #, c-format
 msgid "%d hour ago"
 msgid_plural "%d hours ago"
@@ -5144,11 +6282,11 @@ msgstr[1] "před %d hodinami"
 msgstr[2] "před %d hodinami"
 
 #. TRANSLATORS: when the assistant last refined the board.
-#: ui/internal/board/triage.go:393
+#: ui/internal/board/triage.go:402
 msgid "yesterday"
 msgstr "včera"
 
-#: ui/internal/board/triage.go:395
+#: ui/internal/board/triage.go:404
 #, c-format
 msgid "%d day ago"
 msgid_plural "%d days ago"
@@ -5157,12 +6295,12 @@ msgstr[1] "před %d dny"
 msgstr[2] "před %d dny"
 
 #. TRANSLATORS: when automatic triage tries again: at once.
-#: ui/internal/board/triage.go:405
+#: ui/internal/board/triage.go:414
 msgid "now"
 msgstr "teď"
 
 #. TRANSLATORS: an alert of an event that starts in a few minutes.
-#: ui/internal/board/triage.go:407 ui/internal/calendar/notifications.go:51
+#: ui/internal/board/triage.go:416 ui/internal/calendar/notifications.go:51
 #, c-format
 msgid "in %d minute"
 msgid_plural "in %d minutes"
@@ -5170,7 +6308,7 @@ msgstr[0] "za %d minutu"
 msgstr[1] "za %d minuty"
 msgstr[2] "za %d minut"
 
-#: ui/internal/board/triage.go:409
+#: ui/internal/board/triage.go:418
 #, c-format
 msgid "in %d hour"
 msgid_plural "in %d hours"
@@ -5179,11 +6317,11 @@ msgstr[1] "za %d hodiny"
 msgstr[2] "za %d hodin"
 
 #. TRANSLATORS: when automatic triage tries again.
-#: ui/internal/board/triage.go:414
+#: ui/internal/board/triage.go:423
 msgid "tomorrow"
 msgstr "zítra"
 
-#: ui/internal/board/triage.go:416
+#: ui/internal/board/triage.go:425
 #, c-format
 msgid "in %d day"
 msgid_plural "in %d days"
@@ -5286,59 +6424,33 @@ msgstr "Zobrazit nástěnku"
 msgid "Mark as Done or Move Back to Board"
 msgstr "Označit jako hotové nebo vrátit na nástěnku"
 
-#: ui/internal/board/deadline_event.go:108
+#: ui/internal/board/deadline_event.go:119
 msgid "Add to Calendar…"
 msgstr "Přidat do kalendáře…"
 
 #. TRANSLATORS: an item of a board case's context menu: opens New Event
 #. filled with the deadline the assistant found in the case.
-#: ui/internal/board/deadline_event.go:114
+#: ui/internal/board/deadline_event.go:125
 msgid "Add Deadline to Calendar…"
 msgstr "Přidat termín do kalendáře…"
 
 #. TRANSLATORS: next to a deadline on the board: the user added it to
 #. the calendar.
-#: ui/internal/board/deadline_event.go:121
+#: ui/internal/board/deadline_event.go:132
 msgid "In Calendar"
 msgstr "V kalendáři"
 
 #. TRANSLATORS: the first line of the notes of a calendar event made of
 #. a deadline the assistant found on the board; the quoted sentence
 #. follows.
-#: ui/internal/board/deadline_event.go:130
+#: ui/internal/board/deadline_event.go:141
 msgid "Deadline from the Malachi Mail board:"
 msgstr "Termín z nástěnky Malachi Mail:"
-
-#. TRANSLATORS: a view of the calendar: one day.
-#: ui/internal/calendar/text.go:28
-msgid "Day"
-msgstr "Den"
-
-#. TRANSLATORS: a view of the calendar: the month's grid.
-#: ui/internal/calendar/text.go:31
-msgid "Month"
-msgstr "Měsíc"
-
-#. TRANSLATORS: a view of the calendar: a list of the coming events
-#. by day.
-#: ui/internal/calendar/text.go:35
-msgid "Agenda"
-msgstr "Agenda"
-
-#. TRANSLATORS: a view of the calendar: seven days side by side.
-#: ui/internal/calendar/text.go:38
-msgid "Week"
-msgstr "Týden"
 
 #. TRANSLATORS: the calendar's toolbar button ‹ and its key.
 #: ui/internal/calendar/text.go:50
 msgid "Previous"
 msgstr "Předchozí"
-
-#. TRANSLATORS: the calendar's toolbar button › and its key.
-#: ui/internal/calendar/text.go:56
-msgid "Next"
-msgstr "Další"
 
 #: ui/internal/calendar/text.go:64
 msgid "Edit Event"
@@ -5415,7 +6527,7 @@ msgstr ""
 "Zapněte u účtu Microsoft 365 volbu Synchronizovat kalendáře tohoto účtu v "
 "Předvolbách → Kalendář."
 
-#: ui/internal/calendar/text.go:190
+#: ui/internal/calendar/text.go:190 ui/internal/tasks/text.go:393
 msgid "The Malachi Mail backend is not running."
 msgstr "Démon Malachi Mail neběží."
 
@@ -5427,8 +6539,8 @@ msgstr ""
 "Přidejte kalendář CalDAV, nebo v Předvolbách → Kalendář synchronizujte "
 "kalendáře účtu Microsoft 365."
 
-#: ui/internal/calendar/text.go:196 ui/internal/window/sync.go:595
-#: ui/data/ui/window.ui:254
+#: ui/internal/calendar/text.go:196 ui/internal/window/sync.go:603
+#: ui/data/ui/window.ui:260
 msgid "Open Preferences"
 msgstr "Otevřít předvolby"
 
@@ -5859,11 +6971,6 @@ msgstr[0] "Událost „%s“ bude zrušena pro %d účastníka."
 msgstr[1] "Událost „%s“ bude zrušena pro %d účastníky."
 msgstr[2] "Událost „%s“ bude zrušena pro %d účastníků."
 
-#: ui/internal/calendar/detail.go:323
-#, c-format
-msgid "Remove “%s”?"
-msgstr "Odebrat „%s“?"
-
 #. TRANSLATORS: a weekday of a month in a recurrence, %s is its name:
 #. "Monthly on the first Monday".
 #: ui/internal/calendar/recurrence.go:84
@@ -6055,7 +7162,7 @@ msgid "Custom…"
 msgstr "Vlastní…"
 
 #. TRANSLATORS: the editor's Repeat popup: the event does not repeat.
-#: ui/internal/calendar/recurrence.go:336 ui/data/ui/preferences.ui:280
+#: ui/internal/calendar/recurrence.go:336 ui/data/ui/preferences.ui:472
 msgid "Never"
 msgstr "Nikdy"
 
@@ -6097,27 +7204,27 @@ msgstr[2] "dnech"
 msgid "Every"
 msgstr "Opakovat po"
 
-#: ui/internal/calendar/editor.go:166
+#: ui/internal/calendar/editor.go:167
 msgid "Choose a calendar for the event."
 msgstr "Vyberte pro událost kalendář."
 
-#: ui/internal/calendar/editor.go:168
+#: ui/internal/calendar/editor.go:169
 msgid "The event must end after it starts."
 msgstr "Událost musí skončit až po svém začátku."
 
-#: ui/internal/calendar/editor.go:170
+#: ui/internal/calendar/editor.go:171 ui/internal/tasks/editor.go:270
 msgid "The title is too long."
 msgstr "Název je příliš dlouhý."
 
-#: ui/internal/calendar/editor.go:172
+#: ui/internal/calendar/editor.go:173
 msgid "The location is too long."
 msgstr "Místo je příliš dlouhé."
 
-#: ui/internal/calendar/editor.go:174
+#: ui/internal/calendar/editor.go:175 ui/internal/tasks/editor.go:272
 msgid "The notes are too long."
 msgstr "Poznámky jsou příliš dlouhé."
 
-#: ui/internal/calendar/editor.go:176
+#: ui/internal/calendar/editor.go:177
 #, c-format
 msgid "An event can have at most %d attendee."
 msgid_plural "An event can have at most %d attendees."
@@ -6125,11 +7232,11 @@ msgstr[0] "Událost může mít nejvýš %d účastníka."
 msgstr[1] "Událost může mít nejvýš %d účastníky."
 msgstr[2] "Událost může mít nejvýš %d účastníků."
 
-#: ui/internal/calendar/editor.go:179
+#: ui/internal/calendar/editor.go:180
 msgid "An attendee’s address is not valid."
 msgstr "Adresa jednoho z účastníků není platná."
 
-#: ui/internal/calendar/editor.go:181
+#: ui/internal/calendar/editor.go:182
 #, c-format
 msgid "An event can have at most %d alert."
 msgid_plural "An event can have at most %d alerts."
@@ -6137,41 +7244,41 @@ msgstr[0] "Událost může mít nejvýš %d upozornění."
 msgstr[1] "Událost může mít nejvýš %d upozornění."
 msgstr[2] "Událost může mít nejvýš %d upozornění."
 
-#: ui/internal/calendar/editor.go:225
+#: ui/internal/calendar/editor.go:228
 msgid "Save and Send Invitations"
 msgstr "Uložit a odeslat pozvánky"
 
-#: ui/internal/calendar/editor.go:256
+#: ui/internal/calendar/editor.go:259
 #, c-format
 msgid "Invitations leave by e-mail from account %s (%s) through the Outbox."
 msgstr "Pozvánky odejdou e-mailem z účtu %s (%s) přes Poštu k odeslání."
 
-#: ui/internal/calendar/editor.go:259
+#: ui/internal/calendar/editor.go:262
 msgid "The server sends the invitations."
 msgstr "Pozvánky rozešle server."
 
-#: ui/internal/calendar/editor.go:261
+#: ui/internal/calendar/editor.go:264
 msgid "No account can send invitations from this calendar."
 msgstr "Pozvánky z tohoto kalendáře nemůže odeslat žádný účet."
 
 #. TRANSLATORS: the event editor's footer: a file attached to the
 #. event; %s is its name.
-#: ui/internal/calendar/editor.go:267
+#: ui/internal/calendar/editor.go:270
 #, c-format
 msgid "Attachment: %s"
 msgstr "Příloha: %s"
 
 #. TRANSLATORS: the event editor's Alert popup: no alert.
-#: ui/internal/calendar/editor.go:283
+#: ui/internal/calendar/editor.go:286
 msgctxt "alert"
 msgid "None"
 msgstr "Žádné"
 
-#: ui/internal/calendar/editor.go:285
+#: ui/internal/calendar/editor.go:288
 msgid "At time of event"
 msgstr "V čase události"
 
-#: ui/internal/calendar/editor.go:287
+#: ui/internal/calendar/editor.go:290
 #, c-format
 msgid "%d day before"
 msgid_plural "%d days before"
@@ -6179,7 +7286,7 @@ msgstr[0] "%d den předem"
 msgstr[1] "%d dny předem"
 msgstr[2] "%d dní předem"
 
-#: ui/internal/calendar/editor.go:289
+#: ui/internal/calendar/editor.go:292
 #, c-format
 msgid "%d hour before"
 msgid_plural "%d hours before"
@@ -6187,7 +7294,7 @@ msgstr[0] "%d hodinu předem"
 msgstr[1] "%d hodiny předem"
 msgstr[2] "%d hodin předem"
 
-#: ui/internal/calendar/editor.go:291
+#: ui/internal/calendar/editor.go:294
 #, c-format
 msgid "%d minute before"
 msgid_plural "%d minutes before"
@@ -6197,13 +7304,13 @@ msgstr[2] "%d minut předem"
 
 #. TRANSLATORS: the Alert popup of an all-day event: a week before
 #. the event's day, at 9:00.
-#: ui/internal/calendar/editor.go:329
+#: ui/internal/calendar/editor.go:332
 msgid "1 week before (9:00)"
 msgstr "1 týden předem (9:00)"
 
 #. TRANSLATORS: the Alert popup of an all-day event: a number of days
 #. before the event's day, at 9:00.
-#: ui/internal/calendar/editor.go:333
+#: ui/internal/calendar/editor.go:336
 #, c-format
 msgid "%d day before (9:00)"
 msgid_plural "%d days before (9:00)"
@@ -6213,201 +7320,202 @@ msgstr[2] "%d dní předem (9:00)"
 
 #. TRANSLATORS: the event editor's link to the time-zone popover; %s is
 #. a zone's name such as "Europe/Prague".
-#: ui/internal/calendar/editor.go:371
+#: ui/internal/calendar/editor.go:374
 #, c-format
 msgid "Time zone: %s"
 msgstr "Časové pásmo: %s"
 
-#: ui/internal/calendar/editor.go:375
+#: ui/internal/calendar/editor.go:378
 msgid "Search Time Zones"
 msgstr "Hledat časová pásma"
 
-#: ui/internal/calendar/editor.go:380
+#: ui/internal/calendar/editor.go:383
 msgid "Title"
 msgstr "Název"
 
 #. TRANSLATORS: The label of the calendar popup on the card of events the assistant proposed.
-#: ui/internal/calendar/editor.go:386 ui/internal/calendar/proposal.go:140
+#: ui/internal/calendar/editor.go:389 ui/internal/calendar/proposal.go:140
 msgid "Calendar:"
 msgstr "Kalendář:"
 
-#: ui/internal/calendar/editor.go:388
+#: ui/internal/calendar/editor.go:391
 msgid "Starts:"
 msgstr "Začátek:"
 
-#: ui/internal/calendar/editor.go:390
+#: ui/internal/calendar/editor.go:393
 msgid "Ends:"
 msgstr "Konec:"
 
-#: ui/internal/calendar/editor.go:392
+#: ui/internal/calendar/editor.go:395
 msgid "Repeat:"
 msgstr "Opakování:"
 
-#: ui/internal/calendar/editor.go:394
+#: ui/internal/calendar/editor.go:397
 msgid "Location:"
 msgstr "Místo:"
 
-#: ui/internal/calendar/editor.go:396
+#: ui/internal/calendar/editor.go:399
 msgid "Attendees:"
 msgstr "Účastníci:"
 
-#: ui/internal/calendar/editor.go:398
+#: ui/internal/calendar/editor.go:401
 msgid "Availability:"
 msgstr "Dostupnost:"
 
-#: ui/internal/calendar/editor.go:400
+#: ui/internal/calendar/editor.go:403
 msgid "Alert:"
 msgstr "Upozornění:"
 
-#: ui/internal/calendar/editor.go:402
+#: ui/internal/calendar/editor.go:405
 msgid "Notes:"
 msgstr "Poznámky:"
 
-#: ui/internal/calendar/editor.go:404
+#: ui/internal/calendar/editor.go:407
 msgid "All Day:"
 msgstr "Celý den:"
 
-#: ui/internal/calendar/editor.go:430
+#: ui/internal/calendar/editor.go:433
 msgid "Add Video Call"
 msgstr "Přidat videohovor"
 
-#: ui/internal/calendar/editor.go:433
+#: ui/internal/calendar/editor.go:436
 msgid "Paste Link…"
 msgstr "Vložit odkaz…"
 
 #. TRANSLATORS: an online-meeting provider the calendar does not know.
-#: ui/internal/calendar/editor.go:447
+#: ui/internal/calendar/editor.go:450
 msgid "Online Meeting"
 msgstr "Online schůzka"
 
-#: ui/internal/calendar/editor.go:451
+#: ui/internal/calendar/editor.go:454
 msgid "Attach"
 msgstr "Přiložit"
 
-#: ui/internal/calendar/editor.go:457
+#: ui/internal/calendar/editor.go:460
 msgid "Save the Changes to This Event?"
 msgstr "Uložit změny této události?"
 
-#: ui/internal/calendar/editor.go:458
+#: ui/internal/calendar/editor.go:461 ui/internal/tasks/editor.go:434
 msgid "If you don’t save, your changes are lost."
 msgstr "Pokud je neuložíte, změny se ztratí."
 
 #. TRANSLATORS: the button that drops the unsaved changes of a
 #. contact.
-#: ui/internal/calendar/editor.go:460 ui/internal/contacts/text.go:271
+#: ui/internal/calendar/editor.go:463 ui/internal/tasks/editor.go:435
+#: ui/internal/contacts/text.go:271
 msgid "Discard"
 msgstr "Zahodit"
 
-#: ui/internal/calendar/editor.go:498
+#: ui/internal/calendar/editor.go:501
 #, c-format
 msgid "Updated invitation: %s"
 msgstr "Aktualizovaná pozvánka: %s"
 
-#: ui/internal/calendar/editor.go:499
+#: ui/internal/calendar/editor.go:502
 #, c-format
 msgid "The event “%s” has changed."
 msgstr "Událost „%s“ se změnila."
 
-#: ui/internal/calendar/editor.go:501
+#: ui/internal/calendar/editor.go:504
 #, c-format
 msgid "Cancelled: %s"
 msgstr "Zrušeno: %s"
 
-#: ui/internal/calendar/editor.go:502
+#: ui/internal/calendar/editor.go:505
 #, c-format
 msgid "The event “%s” has been cancelled."
 msgstr "Událost „%s“ byla zrušena."
 
-#: ui/internal/calendar/editor.go:504
+#: ui/internal/calendar/editor.go:507
 #, c-format
 msgid "Accepted: %s"
 msgstr "Přijato: %s"
 
-#: ui/internal/calendar/editor.go:505
+#: ui/internal/calendar/editor.go:508
 #, c-format
 msgid "%s has accepted the invitation to “%s”."
 msgstr "%s přijal(a) pozvánku na „%s“."
 
-#: ui/internal/calendar/editor.go:507
+#: ui/internal/calendar/editor.go:510
 #, c-format
 msgid "Tentative: %s"
 msgstr "Možná: %s"
 
-#: ui/internal/calendar/editor.go:508
+#: ui/internal/calendar/editor.go:511
 #, c-format
 msgid "%s has tentatively accepted the invitation to “%s”."
 msgstr "%s na pozvánku na „%s“ odpověděl(a) možná."
 
-#: ui/internal/calendar/editor.go:510
+#: ui/internal/calendar/editor.go:513
 #, c-format
 msgid "Declined: %s"
 msgstr "Odmítnuto: %s"
 
-#: ui/internal/calendar/editor.go:511
+#: ui/internal/calendar/editor.go:514
 #, c-format
 msgid "%s has declined the invitation to “%s”."
 msgstr "%s odmítl(a) pozvánku na „%s“."
 
-#: ui/internal/calendar/editor.go:513
+#: ui/internal/calendar/editor.go:516
 #, c-format
 msgid "Invitation: %s"
 msgstr "Pozvánka: %s"
 
-#: ui/internal/calendar/editor.go:514
+#: ui/internal/calendar/editor.go:517
 #, c-format
 msgid "You are invited to “%s”."
 msgstr "Jste zváni na „%s“."
 
 #. TRANSLATORS: a line of an invitation e-mail: the event's time.
-#: ui/internal/calendar/editor.go:519
+#: ui/internal/calendar/editor.go:522
 #, c-format
 msgid "When: %s"
 msgstr "Kdy: %s"
 
 #. TRANSLATORS: a line of an invitation e-mail: the event's place.
-#: ui/internal/calendar/editor.go:523
+#: ui/internal/calendar/editor.go:526
 #, c-format
 msgid "Where: %s"
 msgstr "Kde: %s"
 
-#: ui/internal/calendar/editor.go:569
+#: ui/internal/calendar/editor.go:572
 msgid "This and Future Events"
 msgstr "Tuto a budoucí události"
 
-#: ui/internal/calendar/editor.go:571
+#: ui/internal/calendar/editor.go:574
 msgid "All Events"
 msgstr "Všechny události"
 
-#: ui/internal/calendar/editor.go:573
+#: ui/internal/calendar/editor.go:576
 msgid "This Event Only"
 msgstr "Jen tuto událost"
 
-#: ui/internal/calendar/editor.go:585
+#: ui/internal/calendar/editor.go:588
 msgid "Delete a Repeating Event?"
 msgstr "Smazat opakovanou událost?"
 
-#: ui/internal/calendar/editor.go:586
+#: ui/internal/calendar/editor.go:589
 msgid "Do you want to delete only this occurrence, or also the ones after it?"
 msgstr "Chcete smazat jen tento výskyt, nebo i ty následující?"
 
-#: ui/internal/calendar/editor.go:588
+#: ui/internal/calendar/editor.go:591
 msgid "Answer for the Whole Series?"
 msgstr "Odpovědět za celou sérii?"
 
-#: ui/internal/calendar/editor.go:589
+#: ui/internal/calendar/editor.go:592
 msgid ""
 "Do you want to answer for this occurrence only, or for every occurrence?"
 msgstr "Chcete odpovědět jen za tento výskyt, nebo za všechny?"
 
-#: ui/internal/calendar/editor.go:592
+#: ui/internal/calendar/editor.go:595
 msgid "Change a Repeating Event?"
 msgstr "Změnit opakovanou událost?"
 
-#: ui/internal/calendar/editor.go:593
+#: ui/internal/calendar/editor.go:596
 msgid "Do you want to change only this occurrence, or also the ones after it?"
 msgstr "Chcete změnit jen tento výskyt, nebo i ty následující?"
 
-#: ui/internal/calendar/editor.go:597
+#: ui/internal/calendar/editor.go:600
 msgid ""
 "This event repeats in a way that can be changed only for the whole series."
 msgstr "Tato událost se opakuje tak, že ji lze změnit jen jako celou sérii."
@@ -6690,12 +7798,6 @@ msgstr "teď"
 msgid "at %s"
 msgstr "v %s"
 
-#. TRANSLATORS: the action of an event's notification that joins its
-#. video call.
-#: ui/internal/calendar/notifications.go:69
-msgid "Join"
-msgstr "Připojit se"
-
 #. TRANSLATORS: the action of an event's notification that shows it
 #. again in a few minutes.
 #: ui/internal/calendar/notifications.go:76
@@ -6942,10 +8044,6 @@ msgstr "Zjistit kalendáře"
 msgid "Looking for calendars…"
 msgstr "Hledají se kalendáře…"
 
-#: ui/internal/calendar/caldav.go:410
-msgid "Adding the account…"
-msgstr "Přidává se účet…"
-
 #. TRANSLATORS: how a CalDAV server was found: a DNS record.
 #: ui/internal/calendar/caldav.go:422
 msgid "a DNS SRV record"
@@ -7115,7 +8213,7 @@ msgid "Created in the event editor."
 msgstr "Vytvořeno v editoru události."
 
 #. TRANSLATORS: The card of events the assistant proposed, when the user dismissed them.
-#: ui/internal/calendar/proposal.go:181
+#: ui/internal/calendar/proposal.go:181 ui/internal/tasks/proposal.go:138
 msgid "Dismissed."
 msgstr "Zahozeno."
 
@@ -7129,7 +8227,7 @@ msgstr[1] "%d termíny"
 msgstr[2] "%d termínů"
 
 #. TRANSLATORS: An event the assistant proposed, while it is being added to the calendar.
-#: ui/internal/calendar/proposal.go:234
+#: ui/internal/calendar/proposal.go:234 ui/internal/tasks/proposal.go:165
 msgid "Adding…"
 msgstr "Přidává se…"
 
@@ -7145,12 +8243,12 @@ msgid "Created in the event editor"
 msgstr "Vytvořeno v editoru události"
 
 #. TRANSLATORS: An event the assistant proposed, after the user dismissed it.
-#: ui/internal/calendar/proposal.go:247
+#: ui/internal/calendar/proposal.go:247 ui/internal/tasks/proposal.go:173
 msgid "Dismissed"
 msgstr "Zahozeno"
 
 #. TRANSLATORS: An event the assistant proposed that could not be added; %s is why (offline, the calendar is read-only, …).
-#: ui/internal/calendar/proposal.go:251
+#: ui/internal/calendar/proposal.go:251 ui/internal/tasks/proposal.go:176
 #, c-format
 msgid "Not added: %s"
 msgstr "Nepřidáno: %s"
@@ -7159,6 +8257,804 @@ msgstr "Nepřidáno: %s"
 #: ui/internal/calendar/proposal.go:264
 msgid "The calendar server refused it."
 msgstr "Server kalendáře ji odmítl."
+
+#. TRANSLATORS: the Calendar's fifth view beside Day, Week, Month and
+#. Agenda, and its sidebar group: the to-dos of the task lists.
+#: ui/internal/tasks/text.go:23
+msgctxt "tasks"
+msgid "Tasks"
+msgstr "Úkoly"
+
+#. TRANSLATORS: the Calendar sidebar's heading over the task lists.
+#: ui/internal/tasks/text.go:29
+msgid "Task Lists"
+msgstr "Seznamy úkolů"
+
+#. TRANSLATORS: the name of the one task list that lives only on this
+#. computer.
+#: ui/internal/tasks/text.go:37
+msgid "My Tasks"
+msgstr "Moje úkoly"
+
+#: ui/internal/tasks/text.go:50
+msgid "Only on this computer, never sent anywhere."
+msgstr "Jen na tomto počítači, nikam se neposílá."
+
+#. TRANSLATORS: Microsoft To Do's built-in list of the messages flagged
+#. in Outlook.
+#: ui/internal/tasks/text.go:58
+msgid "Flagged E-mails"
+msgstr "Označené e-maily"
+
+#: ui/internal/tasks/text.go:62
+msgid "Untitled List"
+msgstr "Seznam bez názvu"
+
+#. TRANSLATORS: the capsule beside the task list kept only on this
+#. computer; short, upper case like the other capsules (M365, CALDAV).
+#: ui/internal/tasks/text.go:86
+msgid "LOCAL"
+msgstr "MÍSTNÍ"
+
+#. TRANSLATORS: a task without a title.
+#: ui/internal/tasks/text.go:110
+msgid "Untitled Task"
+msgstr "Úkol bez názvu"
+
+#: ui/internal/tasks/text.go:128
+msgid "New Task"
+msgstr "Nový úkol"
+
+#: ui/internal/tasks/text.go:131
+msgid "Edit Task"
+msgstr "Upravit úkol"
+
+#. TRANSLATORS: the placeholder of the field under the task list: type
+#. a title and press Enter.
+#: ui/internal/tasks/text.go:138
+msgid "New Task…"
+msgstr "Nový úkol…"
+
+#. TRANSLATORS: an item of a message's menu: opens New Task with the
+#. message's subject.
+#: ui/internal/tasks/text.go:145
+msgid "Create Task…"
+msgstr "Vytvořit úkol…"
+
+#. TRANSLATORS: the button beside a to-do the assistant noted on a board
+#. case: opens New Task with it.
+#: ui/internal/tasks/text.go:153
+msgid "Add to Tasks…"
+msgstr "Přidat do úkolů…"
+
+#. TRANSLATORS: the button beside a deadline on the board, next to "Add
+#. to Calendar…": opens New Task with the deadline.
+#: ui/internal/tasks/text.go:161
+msgid "To Tasks…"
+msgstr "Do úkolů…"
+
+#. TRANSLATORS: next to a to-do or deadline on the board: the user made
+#. a task of it.
+#: ui/internal/tasks/text.go:168
+msgid "In Tasks"
+msgstr "V úkolech"
+
+#. TRANSLATORS: next to a to-do or deadline on the board: the user made
+#. a task of it and the task is done.
+#: ui/internal/tasks/text.go:175
+msgid "In Tasks, done"
+msgstr "V úkolech, hotovo"
+
+#. TRANSLATORS: the pill in the message list of a message that has an
+#. open task.
+#: ui/internal/tasks/text.go:183
+msgctxt "message list"
+msgid "Task"
+msgstr "Úkol"
+
+#: ui/internal/tasks/text.go:202
+msgid "The task no longer exists."
+msgstr "Úkol už neexistuje."
+
+#: ui/internal/tasks/text.go:204
+msgid "The task list no longer exists."
+msgstr "Seznam úkolů už neexistuje."
+
+#: ui/internal/tasks/text.go:208 ui/internal/tasks/text.go:337
+msgid "Tasks need a new permission from Microsoft."
+msgstr "Úkoly potřebují nové povolení Microsoftu."
+
+#: ui/internal/tasks/text.go:214
+msgid "The task could not be saved: the server is not reachable."
+msgstr "Úkol se nepodařilo uložit: server není dostupný."
+
+#: ui/internal/tasks/text.go:221
+msgid "The task was changed elsewhere meanwhile."
+msgstr "Úkol se mezitím změnil jinde."
+
+#. TRANSLATORS: the button after a task was changed elsewhere: show the
+#. task as the server has it (the editor keeps what the user changed).
+#: ui/internal/tasks/text.go:228
+msgctxt "tasks"
+msgid "Reload"
+msgstr "Načíst znovu"
+
+#. TRANSLATORS: a task's check mark was refused because the
+#. server cannot be reached; the client unchecked it again.
+#: ui/internal/tasks/text.go:239
+msgid ""
+"The task could not be saved: the server is not reachable. The check mark was "
+"put back."
+msgstr ""
+"Úkol se nepodařilo uložit: server není dostupný. Zaškrtnutí se vrátilo."
+
+#. TRANSLATORS: a task's check mark was refused; the client unchecked it
+#. again.
+#: ui/internal/tasks/text.go:249
+msgid "The task could not be saved. The check mark was put back."
+msgstr "Úkol se nepodařilo uložit. Zaškrtnutí se vrátilo."
+
+#: ui/internal/tasks/text.go:273
+msgid "This task list cannot be changed."
+msgstr "Tento seznam úkolů nejde měnit."
+
+#: ui/internal/tasks/text.go:275
+msgid ""
+"Repeating tasks can only be read in Malachi Mail for now. Change or complete "
+"them where they were made."
+msgstr ""
+"Opakované úkoly jde v Malachi Mail zatím jen číst. Změňte nebo dokončete je "
+"tam, kde vznikly."
+
+#: ui/internal/tasks/text.go:277
+msgid ""
+"Someone else assigned this task; it can be changed only where it was "
+"assigned."
+msgstr ""
+"Tento úkol přidělil někdo jiný; změnit ho jde jen tam, kde byl přidělen."
+
+#: ui/internal/tasks/text.go:279
+msgid "This task was cancelled."
+msgstr "Tento úkol byl zrušen."
+
+#: ui/internal/tasks/text.go:281
+msgid "Flagged e-mails can only be read here; change them in Outlook."
+msgstr "Označené e-maily jde tady jen číst; měňte je v Outlooku."
+
+#: ui/internal/tasks/text.go:283
+msgid "This task cannot be changed."
+msgstr "Tento úkol nejde měnit."
+
+#. TRANSLATORS: Preferences → Calendar: the switch of an account that
+#. synchronizes its task lists.
+#: ui/internal/tasks/text.go:290
+msgid "Synchronize Tasks"
+msgstr "Synchronizovat úkoly"
+
+#. TRANSLATORS: Preferences → Calendar: beside the task list new tasks
+#. go to.
+#: ui/internal/tasks/text.go:297
+msgctxt "task list"
+msgid "default"
+msgstr "výchozí"
+
+#. TRANSLATORS: the Tasks view's banner; %s is an account's address.
+#: ui/internal/tasks/text.go:309
+#, c-format
+msgid "The tasks of the account %s need a new permission from Microsoft."
+msgstr "Úkoly účtu %s potřebují nové povolení Microsoftu."
+
+#: ui/internal/tasks/text.go:314
+msgid "Allow Tasks…"
+msgstr "Povolit úkoly…"
+
+#: ui/internal/tasks/text.go:319
+msgid "Allow task access in the account’s own sign-in settings."
+msgstr "Přístup k úkolům povolte v nastavení přihlášení účtu."
+
+#: ui/internal/tasks/text.go:325
+msgid "Tasks are not available for this account."
+msgstr "Úkoly nejsou pro tento účet dostupné."
+
+#: ui/internal/tasks/text.go:333
+msgid "Tasks are offline."
+msgstr "Úkoly jsou offline."
+
+#: ui/internal/tasks/text.go:335
+msgid "Tasks need a new sign-in."
+msgstr "Úkoly potřebují nové přihlášení."
+
+#: ui/internal/tasks/text.go:341
+msgid "The tasks could not be synchronised."
+msgstr "Úkoly se nepodařilo synchronizovat."
+
+#: ui/internal/tasks/text.go:365
+msgid "Loading Tasks…"
+msgstr "Načítají se úkoly…"
+
+#: ui/internal/tasks/text.go:367
+msgid "Tasks Unavailable"
+msgstr "Úkoly nejsou dostupné"
+
+#: ui/internal/tasks/text.go:369
+msgid "This List Is Hidden"
+msgstr "Tento seznam je skrytý"
+
+#: ui/internal/tasks/text.go:372
+msgid "No Tasks in This List"
+msgstr "V tomto seznamu nejsou úkoly"
+
+#: ui/internal/tasks/text.go:376
+msgid "Nothing Upcoming"
+msgstr "Nic nadcházejícího"
+
+#: ui/internal/tasks/text.go:378
+msgid "No Tasks without a Date"
+msgstr "Žádné úkoly bez termínu"
+
+#: ui/internal/tasks/text.go:380
+msgid "No Done Tasks"
+msgstr "Žádné hotové úkoly"
+
+#. TRANSLATORS: the Tasks view's empty state of the Today group.
+#: ui/internal/tasks/text.go:383
+msgid "Nothing for Today"
+msgstr "Dnes nic nečeká"
+
+#: ui/internal/tasks/text.go:395
+msgid "Show it with its checkbox in the sidebar."
+msgstr "Zobrazíte ho zaškrtnutím v postranním panelu."
+
+#: ui/internal/tasks/text.go:398
+msgid "New tasks go to the default list."
+msgstr "Nové úkoly se přidávají do výchozího seznamu."
+
+#. TRANSLATORS: the Tasks view's empty state; %s is a key, e.g. "n".
+#: ui/internal/tasks/text.go:401
+#, c-format
+msgid "%s adds a task to the default list."
+msgstr "%s přidá úkol do výchozího seznamu."
+
+#. TRANSLATORS: the placeholder of the search field of the Tasks view
+#. (Ctrl+F); it searches the titles and notes of the tasks.
+#: ui/internal/tasks/text.go:408
+msgid "Search Tasks"
+msgstr "Hledat úkoly"
+
+#. TRANSLATORS: the Tasks view's empty state while a search found no
+#. task.
+#: ui/internal/tasks/text.go:416
+msgid "No tasks match the search."
+msgstr "Hledání neodpovídá žádný úkol."
+
+#. TRANSLATORS: strftime format for a short date with the weekday and
+#. without the year, e.g. "Fri 11 Dec" (a task's due date).
+#: ui/internal/tasks/due.go:108
+#, no-c-format
+msgid "%a %-d %b"
+msgstr "%a %-d. %-m."
+
+#. TRANSLATORS: strftime format for a short date with the weekday and
+#. the year, e.g. "Fri 18 Dec 2026" (a task's due date).
+#: ui/internal/tasks/due.go:117
+#, no-c-format
+msgid "%a %-d %b %Y"
+msgstr "%a %-d. %-m. %Y"
+
+#. TRANSLATORS: a task's due date: today.
+#: ui/internal/tasks/due.go:127 ui/internal/tasks/due.go:174
+msgctxt "due"
+msgid "today"
+msgstr "dnes"
+
+#. TRANSLATORS: a task's due date: tomorrow.
+#: ui/internal/tasks/due.go:130
+msgctxt "due"
+msgid "tomorrow"
+msgstr "zítra"
+
+#. TRANSLATORS: a task's due date: yesterday.
+#: ui/internal/tasks/due.go:133
+msgctxt "due"
+msgid "yesterday"
+msgstr "včera"
+
+#. TRANSLATORS: after a task's due date in its detail: the date has
+#. passed and the task is not done.
+#: ui/internal/tasks/due.go:172
+msgid "overdue"
+msgstr "po termínu"
+
+#. TRANSLATORS: a task's Due field: the task has no due date.
+#: ui/internal/tasks/due.go:182
+msgid "No due date"
+msgstr "Bez termínu"
+
+#. TRANSLATORS: a smart group of the tasks: due after today.
+#: ui/internal/tasks/list.go:65
+msgctxt "tasks"
+msgid "Upcoming"
+msgstr "Nadcházející"
+
+#. TRANSLATORS: a smart group and a section of the tasks: without a
+#. due date.
+#: ui/internal/tasks/list.go:69
+msgctxt "tasks"
+msgid "No Date"
+msgstr "Bez termínu"
+
+#. TRANSLATORS: a smart group and a section of the tasks: the
+#. finished ones.
+#: ui/internal/tasks/list.go:73
+msgctxt "tasks"
+msgid "Done"
+msgstr "Hotové"
+
+#. TRANSLATORS: a smart group: every task of the visible lists.
+#: ui/internal/tasks/list.go:78
+msgctxt "tasks"
+msgid "All Tasks"
+msgstr "Všechny úkoly"
+
+#. TRANSLATORS: a smart group and a section of the tasks: due today
+#. (and the overdue ones in the group).
+#: ui/internal/tasks/list.go:82
+msgctxt "tasks"
+msgid "Today"
+msgstr "Dnes"
+
+#. TRANSLATORS: a section of the tasks: due before today and not done.
+#: ui/internal/tasks/list.go:122
+msgctxt "tasks"
+msgid "Overdue"
+msgstr "Po termínu"
+
+#. TRANSLATORS: a section of the tasks: due later this week.
+#: ui/internal/tasks/list.go:127
+msgctxt "tasks"
+msgid "This Week"
+msgstr "Tento týden"
+
+#. TRANSLATORS: a section of the tasks: due after this week.
+#: ui/internal/tasks/list.go:130
+msgctxt "tasks"
+msgid "Later"
+msgstr "Později"
+
+#. TRANSLATORS: a section of the tasks: finished today.
+#: ui/internal/tasks/list.go:135
+msgctxt "tasks"
+msgid "Done Today"
+msgstr "Hotovo dnes"
+
+#. TRANSLATORS: a small label in a task's row: the task was made from
+#. a board case.
+#: ui/internal/tasks/list.go:165
+msgctxt "task chip"
+msgid "case"
+msgstr "případ"
+
+#. TRANSLATORS: a small label in a task's row: the task repeats.
+#: ui/internal/tasks/list.go:168
+msgctxt "task chip"
+msgid "repeats"
+msgstr "opakuje se"
+
+#. TRANSLATORS: a small label in a task's row: the task was made from a
+#. message.
+#: ui/internal/tasks/list.go:172
+msgctxt "task chip"
+msgid "message"
+msgstr "zpráva"
+
+#: ui/internal/tasks/list.go:417
+#, c-format
+msgid "%d subtask"
+msgid_plural "%d subtasks"
+msgstr[0] "%d podúkol"
+msgstr[1] "%d podúkoly"
+msgstr[2] "%d podúkolů"
+
+#. TRANSLATORS: after the one task shown on a day of the week: how many
+#. more tasks are due that day.
+#: ui/internal/tasks/calendar_rows.go:114
+#, c-format
+msgid "+%d task"
+msgid_plural "+%d tasks"
+msgstr[0] "+%d úkol"
+msgstr[1] "+%d úkoly"
+msgstr[2] "+%d úkolů"
+
+#: ui/internal/tasks/calendar_rows.go:119
+#, c-format
+msgid "%d task"
+msgid_plural "%d tasks"
+msgstr[0] "%d úkol"
+msgstr[1] "%d úkoly"
+msgstr[2] "%d úkolů"
+
+#. TRANSLATORS: Preferences → Calendar: show the tasks with a due date in
+#. the Week and Month views.
+#: ui/internal/tasks/calendar_rows.go:126
+msgid "Tasks in Week and Month"
+msgstr "Úkoly v týdnu a měsíci"
+
+#. TRANSLATORS: Preferences → Calendar: a done task disappears from its
+#. list after some days (the choices follow: "After 7 days", "Never").
+#: ui/internal/tasks/calendar_rows.go:133
+msgid "Hide Done Tasks"
+msgstr "Skrýt hotové úkoly"
+
+#. TRANSLATORS: the choice of "Hide Done Tasks" that keeps them.
+#: ui/internal/tasks/calendar_rows.go:140
+msgctxt "hide done tasks"
+msgid "Never"
+msgstr "Nikdy"
+
+#. TRANSLATORS: a choice of "Hide Done Tasks": a done task disappears
+#. from its list this many days after it was done.
+#: ui/internal/tasks/calendar_rows.go:144
+#, c-format
+msgid "After %d day"
+msgid_plural "After %d days"
+msgstr[0] "Po %d dni"
+msgstr[1] "Po %d dnech"
+msgstr[2] "Po %d dnech"
+
+#. TRANSLATORS: a field of the task editor: the task's title.
+#: ui/internal/tasks/detail.go:44
+msgctxt "task field"
+msgid "Title"
+msgstr "Název"
+
+#. TRANSLATORS: a field of a task: the task list it is in.
+#: ui/internal/tasks/detail.go:47
+msgctxt "task field"
+msgid "List"
+msgstr "Seznam"
+
+#. TRANSLATORS: a field of a task: its due date.
+#: ui/internal/tasks/detail.go:50
+msgctxt "task field"
+msgid "Due"
+msgstr "Termín"
+
+#. TRANSLATORS: a field of a task: when to remind the user.
+#: ui/internal/tasks/detail.go:53
+msgctxt "task field"
+msgid "Remind"
+msgstr "Připomenout"
+
+#. TRANSLATORS: a field of a task: how it repeats.
+#: ui/internal/tasks/detail.go:56
+msgctxt "task field"
+msgid "Repeat"
+msgstr "Opakování"
+
+#. TRANSLATORS: a field of a task: low, normal or high.
+#: ui/internal/tasks/detail.go:59
+msgctxt "task field"
+msgid "Importance"
+msgstr "Důležitost"
+
+#. TRANSLATORS: a field of a task: its notes, plain text.
+#: ui/internal/tasks/detail.go:62
+msgctxt "task field"
+msgid "Notes"
+msgstr "Poznámky"
+
+#. TRANSLATORS: a field of a task: the message it was made from.
+#: ui/internal/tasks/detail.go:65
+msgctxt "task field"
+msgid "From Message"
+msgstr "Ze zprávy"
+
+#. TRANSLATORS: a field of a task: the board case it was made from.
+#: ui/internal/tasks/detail.go:68
+msgctxt "task field"
+msgid "Board Case"
+msgstr "Případ nástěnky"
+
+#. TRANSLATORS: a task's importance.
+#: ui/internal/tasks/detail.go:76
+msgctxt "importance"
+msgid "Low"
+msgstr "Nízká"
+
+#. TRANSLATORS: a task's importance.
+#: ui/internal/tasks/detail.go:79
+msgctxt "importance"
+msgid "High"
+msgstr "Vysoká"
+
+#. TRANSLATORS: a task's importance.
+#: ui/internal/tasks/detail.go:82
+msgctxt "importance"
+msgid "Normal"
+msgstr "Normální"
+
+#. TRANSLATORS: a task's Repeat field: it does not repeat.
+#: ui/internal/tasks/detail.go:91
+msgid "Does not repeat"
+msgstr "Neopakuje se"
+
+#. TRANSLATORS: a task's Remind field: no reminder.
+#: ui/internal/tasks/detail.go:112
+msgctxt "reminder"
+msgid "None"
+msgstr "Žádné"
+
+#. TRANSLATORS: a task's reminder; %s is a time, e.g. "9:00".
+#: ui/internal/tasks/detail.go:129 ui/internal/tasks/editor.go:182
+#, c-format
+msgid "On the due day at %s"
+msgstr "V den termínu v %s"
+
+#. TRANSLATORS: a task's reminder; %s is a time, e.g. "9:00".
+#: ui/internal/tasks/detail.go:132 ui/internal/tasks/editor.go:184
+#, c-format
+msgid "The day before at %s"
+msgstr "Den předem v %s"
+
+#. TRANSLATORS: a choice of a task's Remind field: at its due time.
+#: ui/internal/tasks/editor.go:187
+msgid "At the due time"
+msgstr "V čas termínu"
+
+#. TRANSLATORS: a choice of a task's Remind field; %s is a time.
+#: ui/internal/tasks/editor.go:190
+#, c-format
+msgid "Tomorrow at %s"
+msgstr "Zítra v %s"
+
+#: ui/internal/tasks/editor.go:274
+msgid "The due date is not valid."
+msgstr "Termín není platný."
+
+#: ui/internal/tasks/editor.go:276
+msgid "The due time is not valid."
+msgstr "Čas termínu není platný."
+
+#: ui/internal/tasks/editor.go:278
+msgid "This list keeps only the due day, not a time."
+msgstr "Tento seznam si pamatuje jen den termínu, ne čas."
+
+#: ui/internal/tasks/editor.go:280
+msgid "Choose a task list that can be changed."
+msgstr "Vyberte seznam úkolů, který jde měnit."
+
+#: ui/internal/tasks/editor.go:282
+msgid "Enter a title."
+msgstr "Zadejte název."
+
+#: ui/internal/tasks/editor.go:424
+msgid "Repetition can be set only where the task list lives."
+msgstr "Opakování jde nastavit jen tam, kde seznam úkolů žije."
+
+#: ui/internal/tasks/editor.go:430
+msgid "Save the New Task?"
+msgstr "Uložit nový úkol?"
+
+#: ui/internal/tasks/editor.go:432
+msgid "Save the Changes to This Task?"
+msgstr "Uložit změny tohoto úkolu?"
+
+#. TRANSLATORS: the question before a task is deleted; %s is its title.
+#: ui/internal/tasks/editor.go:443
+#, c-format
+msgid "Delete “%s”?"
+msgstr "Smazat „%s“?"
+
+#. TRANSLATORS: the question before a task is deleted; %s is its list,
+#. e.g. "Tasks (M365)".
+#: ui/internal/tasks/editor.go:449
+#, c-format
+msgid "The task will be deleted from %s for every app that shows it."
+msgstr "Úkol se smaže ze seznamu %s pro všechny aplikace, které ho zobrazují."
+
+#: ui/internal/tasks/editor.go:451
+msgid "The task will be deleted from this computer."
+msgstr "Úkol se smaže z tohoto počítače."
+
+#: ui/internal/tasks/keys.go:71
+msgctxt "key hint"
+msgid "new"
+msgstr "nový"
+
+#: ui/internal/tasks/keys.go:72
+msgid "Mark Task Done or Not Done"
+msgstr "Označit úkol jako hotový nebo nehotový"
+
+#: ui/internal/tasks/keys.go:72
+msgctxt "key hint"
+msgid "done"
+msgstr "hotovo"
+
+#: ui/internal/tasks/keys.go:73
+msgid "Show Task Details"
+msgstr "Zobrazit podrobnosti úkolu"
+
+#: ui/internal/tasks/keys.go:73
+msgctxt "key hint"
+msgid "detail"
+msgstr "detail"
+
+#: ui/internal/tasks/keys.go:74
+msgctxt "key hint"
+msgid "edit"
+msgstr "upravit"
+
+#: ui/internal/tasks/keys.go:75
+msgid "Change Due Date"
+msgstr "Změnit termín"
+
+#: ui/internal/tasks/keys.go:75
+msgctxt "key hint"
+msgid "due date"
+msgstr "termín"
+
+#: ui/internal/tasks/keys.go:76
+msgid "Delete Task"
+msgstr "Smazat úkol"
+
+#: ui/internal/tasks/keys.go:76
+msgctxt "key hint"
+msgid "delete"
+msgstr "smazat"
+
+#: ui/internal/tasks/keys.go:77
+msgctxt "key hint"
+msgid "in Mail"
+msgstr "v Poště"
+
+#: ui/internal/tasks/keys.go:78
+msgctxt "key hint"
+msgid "this view"
+msgstr "tento pohled"
+
+#: ui/internal/tasks/keys.go:79 ui/internal/tasks/keys.go:80
+msgid "Select Previous Task"
+msgstr "Vybrat předchozí úkol"
+
+#: ui/internal/tasks/keys.go:81 ui/internal/tasks/keys.go:82
+msgid "Select Next Task"
+msgstr "Vybrat další úkol"
+
+#. TRANSLATORS: the space bar's name in the Tasks view's key bar.
+#: ui/internal/tasks/keys.go:94
+msgctxt "key"
+msgid "Space"
+msgstr "Mezerník"
+
+#. TRANSLATORS: the Return key's name in the Tasks view's key bar.
+#: ui/internal/tasks/keys.go:97
+msgctxt "key"
+msgid "Enter"
+msgstr "Enter"
+
+#. TRANSLATORS: the Delete key's name in the Tasks view's key bar.
+#: ui/internal/tasks/keys.go:100
+msgctxt "key"
+msgid "Delete"
+msgstr "Delete"
+
+#. TRANSLATORS: the board's line of today's tasks: how many tasks are
+#. overdue; the arrow opens the Tasks view.
+#: ui/internal/tasks/today.go:73
+#, c-format
+msgid "%d overdue ›"
+msgid_plural "%d overdue ›"
+msgstr[0] "%d po termínu ›"
+msgstr[1] "%d po termínu ›"
+msgstr[2] "%d po termínu ›"
+
+#. TRANSLATORS: the board's Today page: the heading of the line of the
+#. tasks due today.
+#: ui/internal/tasks/today.go:82
+msgid "Tasks Today"
+msgstr "Úkoly dnes"
+
+#. TRANSLATORS: the title of a task's reminder; %s is the task's title.
+#: ui/internal/tasks/notifications.go:29
+#, c-format
+msgid "Task: %s"
+msgstr "Úkol: %s"
+
+#: ui/internal/tasks/notifications.go:50
+msgid "Due today"
+msgstr "Termín dnes"
+
+#: ui/internal/tasks/notifications.go:52
+msgid "Due tomorrow"
+msgstr "Termín zítra"
+
+#. TRANSLATORS: a task's reminder; %s is a past date, e.g. "Fri 11 Dec".
+#: ui/internal/tasks/notifications.go:55
+#, c-format
+msgid "Was due %s"
+msgstr "Termín byl %s"
+
+#. TRANSLATORS: a button of a task's reminder: mark the task done.
+#: ui/internal/tasks/notifications.go:79
+msgctxt "task alert"
+msgid "Done"
+msgstr "Hotovo"
+
+#. TRANSLATORS: a button of a task's reminder.
+#: ui/internal/tasks/notifications.go:85
+msgid "Snooze a Day"
+msgstr "Odložit o den"
+
+#. TRANSLATORS: the task detail, under the message the task was made
+#. from, when that message is no longer stored (deleted, or older than
+#. the mail kept offline): Show in Mail cannot open it.
+#: ui/internal/tasks/links.go:76
+msgid "This message is not stored in Malachi Mail."
+msgstr "Tato zpráva není uložená v Malachi Mail."
+
+#. TRANSLATORS: an item of a board case's menu, next to "Add Deadline to
+#. Calendar…": opens New Task with the case's deadline.
+#: ui/internal/tasks/links.go:85
+msgid "Add Deadline to Tasks…"
+msgstr "Přidat termín do úkolů…"
+
+#. TRANSLATORS: a button on the card of tasks the assistant proposed,
+#. once one was added: shows it in the Calendar's Tasks view.
+#: ui/internal/tasks/proposal.go:83
+msgid "Show in Tasks"
+msgstr "Zobrazit v úkolech"
+
+#. TRANSLATORS: the title of a card in the assistant panel: tasks the
+#. assistant proposes; the user adds them with the button below.
+#: ui/internal/tasks/proposal.go:92
+msgid "The assistant suggests adding to your tasks:"
+msgstr "Asistent navrhuje přidat do úkolů:"
+
+#. TRANSLATORS: the label of the task list popup on the card of tasks
+#. the assistant proposed.
+#: ui/internal/tasks/proposal.go:96
+msgid "List:"
+msgstr "Seznam:"
+
+#. TRANSLATORS: the button of the card of tasks the assistant
+#. proposed, when one task is left to add.
+#: ui/internal/tasks/proposal.go:121
+msgid "Add to Tasks"
+msgstr "Přidat do úkolů"
+
+#. TRANSLATORS: the button of the card of tasks the assistant
+#. proposed: %d tasks are left to add.
+#: ui/internal/tasks/proposal.go:125
+#, c-format
+msgid "Add %d Task"
+msgid_plural "Add %d Tasks"
+msgstr[0] "Přidat %d úkol"
+msgstr[1] "Přidat %d úkoly"
+msgstr[2] "Přidat %d úkolů"
+
+#. TRANSLATORS: the card of tasks the assistant proposed, when the
+#. user added them.
+#: ui/internal/tasks/proposal.go:132
+msgid "Added to your tasks."
+msgstr "Přidáno do úkolů."
+
+#. TRANSLATORS: the card of tasks the assistant proposed, when the
+#. user created them in the New Task window instead.
+#: ui/internal/tasks/proposal.go:136
+msgid "Created in the task editor."
+msgstr "Vytvořeno v editoru úkolu."
+
+#. TRANSLATORS: a task the assistant proposed, after the user created
+#. it in the New Task window.
+#: ui/internal/tasks/proposal.go:171
+msgid "Created in the task editor"
+msgstr "Vytvořeno v editoru úkolu"
+
+#. TRANSLATORS: why a task the assistant proposed was not added, when
+#. there is no more specific reason.
+#: ui/internal/tasks/proposal.go:190
+msgid "The task list refused it."
+msgstr "Seznam úkolů ho odmítl."
 
 #. TRANSLATORS: the Contacts window's sidebar row that lists the
 #. contacts of every address book.
@@ -7701,11 +9597,6 @@ msgstr "Země"
 msgid "Address Book"
 msgstr "Adresář"
 
-#. TRANSLATORS: the label of a new contact's name in Add to Contacts.
-#: ui/internal/contacts/form.go:539 ui/internal/rules/text.go:229
-msgid "Name"
-msgstr "Jméno"
-
 #: ui/internal/contacts/form.go:564
 msgid "Enter a name, a company or an email address."
 msgstr "Zadejte jméno, firmu nebo e-mailovou adresu."
@@ -8066,60 +9957,56 @@ msgid "Resuming the account"
 msgstr "Obnovení účtu"
 
 #. TRANSLATORS: %s is the edited account's e-mail address.
-#: ui/internal/window/accounts_page.go:341 ui/internal/window/ai_editors.go:69
+#: ui/internal/window/accounts_page.go:343 ui/internal/window/ai_editors.go:69
 #: ui/internal/window/jira_editors.go:70
 #, c-format
 msgid "Saved %s"
 msgstr "Uložen účet %s"
 
-#: ui/internal/window/accounts_page.go:349
+#: ui/internal/window/accounts_page.go:351
 #: ui/internal/window/preferences_calendar.go:457
 msgid "Also delete _drafts and downloaded data"
 msgstr "Smazat také _koncepty a stažená data"
 
-#: ui/internal/window/accounts_page.go:351
+#: ui/internal/window/accounts_page.go:353
 #: ui/internal/window/preferences_calendar.go:460
 msgid "Remove this account?"
 msgstr "Odebrat tento účet?"
 
-#: ui/internal/window/accounts_page.go:367
+#: ui/internal/window/accounts_page.go:369
 #: ui/internal/window/preferences_calendar.go:473
 msgid "Removing the account"
 msgstr "Odebrání účtu"
 
-#: ui/internal/window/accounts_page.go:448 ui/internal/window/status.go:82
+#: ui/internal/window/accounts_page.go:454 ui/internal/window/status.go:82
 #: ui/internal/window/sync.go:235
 msgid "Paused"
 msgstr "Pozastaveno"
 
-#: ui/internal/window/accounts_page.go:450 ui/internal/window/status.go:121
-msgid "Syncing…"
-msgstr "Synchronizuje se…"
-
 #. TRANSLATORS: account status in Settings → Accounts; %s says why.
 #. TRANSLATORS: status line of an account that cannot reach its
 #. server and keeps trying; %s is an account name.
-#: ui/internal/window/accounts_page.go:454 ui/internal/window/sync.go:269
+#: ui/internal/window/accounts_page.go:460 ui/internal/window/sync.go:269
 #, c-format
 msgid "Offline: %s"
 msgstr "Offline: %s"
 
-#: ui/internal/window/accounts_page.go:456
+#: ui/internal/window/accounts_page.go:462
 msgid "Offline"
 msgstr "Offline"
 
-#: ui/internal/window/accounts_page.go:458 ui/internal/window/status.go:129
+#: ui/internal/window/accounts_page.go:464 ui/internal/window/status.go:129
 #: ui/internal/window/sync.go:250
 msgid "Sign-in required"
 msgstr "Vyžaduje přihlášení"
 
 #. TRANSLATORS: account status in Settings → Accounts; %s says why.
-#: ui/internal/window/accounts_page.go:462
+#: ui/internal/window/accounts_page.go:468
 #, c-format
 msgid "Error: %s"
 msgstr "Chyba: %s"
 
-#: ui/internal/window/accounts_page.go:464
+#: ui/internal/window/accounts_page.go:470
 msgid "Error"
 msgstr "Chyba"
 
@@ -8181,11 +10068,11 @@ msgstr[0] "Odebrání hvězdičky %d zprávě"
 msgstr[1] "Odebrání hvězdičky %d zprávám"
 msgstr[2] "Odebrání hvězdičky %d zprávám"
 
-#: ui/internal/window/actions.go:358
+#: ui/internal/window/actions.go:361
 msgid "Moving the message to Trash"
 msgstr "Přesunutí zprávy do koše"
 
-#: ui/internal/window/actions.go:360
+#: ui/internal/window/actions.go:363
 #, c-format
 msgid "Moving %d message to Trash"
 msgid_plural "Moving %d messages to Trash"
@@ -8193,11 +10080,11 @@ msgstr[0] "Přesunutí %d zprávy do koše"
 msgstr[1] "Přesunutí %d zpráv do koše"
 msgstr[2] "Přesunutí %d zpráv do koše"
 
-#: ui/internal/window/actions.go:432
+#: ui/internal/window/actions.go:435
 msgid "Archiving the message"
 msgstr "Archivace zprávy"
 
-#: ui/internal/window/actions.go:434
+#: ui/internal/window/actions.go:437
 #, c-format
 msgid "Archiving %d message"
 msgid_plural "Archiving %d messages"
@@ -8205,20 +10092,20 @@ msgstr[0] "Archivace %d zprávy"
 msgstr[1] "Archivace %d zpráv"
 msgstr[2] "Archivace %d zpráv"
 
-#: ui/internal/window/actions.go:435
+#: ui/internal/window/actions.go:438
 msgid "This account has no archive folder"
 msgstr "Tento účet nemá složku Archiv"
 
-#: ui/internal/window/actions.go:468 ui/internal/window/actions.go:482
+#: ui/internal/window/actions.go:471 ui/internal/window/actions.go:485
 msgid "This account has no junk folder"
 msgstr "Tento účet nemá složku pro nevyžádanou poštu"
 
-#: ui/internal/window/actions.go:471
+#: ui/internal/window/actions.go:474
 msgid "Mark as junk?"
 msgstr "Označit jako nevyžádanou poštu?"
 
 #. TRANSLATORS: %d is the number of messages of a conversation.
-#: ui/internal/window/actions.go:474
+#: ui/internal/window/actions.go:477
 #, c-format
 msgid "Mark %d message as junk?"
 msgid_plural "Mark %d messages as junk?"
@@ -8226,15 +10113,15 @@ msgstr[0] "Označit %d zprávu jako nevyžádanou?"
 msgstr[1] "Označit %d zprávy jako nevyžádané?"
 msgstr[2] "Označit %d zpráv jako nevyžádané?"
 
-#: ui/internal/window/actions.go:476
+#: ui/internal/window/actions.go:479
 msgid "Mark as _Junk"
 msgstr "Označit jako _nevyžádanou"
 
-#: ui/internal/window/actions.go:479
+#: ui/internal/window/actions.go:482
 msgid "Marking the message as junk"
 msgstr "Označení zprávy jako nevyžádané"
 
-#: ui/internal/window/actions.go:481
+#: ui/internal/window/actions.go:484
 #, c-format
 msgid "Marking %d message as junk"
 msgid_plural "Marking %d messages as junk"
@@ -8250,7 +10137,7 @@ msgstr "Adresa zkopírována"
 msgid "_Copy Address"
 msgstr "_Kopírovat adresu"
 
-#: ui/internal/window/addresses.go:221 ui/data/ui/window.ui:1258
+#: ui/internal/window/addresses.go:221 ui/data/ui/window.ui:1297
 msgid "_New Message"
 msgstr "_Nová zpráva"
 
@@ -8346,7 +10233,7 @@ msgstr "Uložit přílohy"
 msgid "Saving the attachments"
 msgstr "Ukládání příloh"
 
-#: ui/internal/window/board_quit.go:41 ui/data/ui/window.ui:105
+#: ui/internal/window/board_quit.go:41 ui/data/ui/window.ui:111
 msgid "Main Menu"
 msgstr "Hlavní nabídka"
 
@@ -8380,17 +10267,17 @@ msgstr ""
 "text."
 
 #: ui/internal/window/conversation_card.go:798 ui/data/ui/message_window.ui:453
-#: ui/data/ui/window.ui:684
+#: ui/data/ui/window.ui:690
 msgid "Always From This _Sender"
 msgstr "Vždy od tohoto _odesílatele"
 
 #: ui/internal/window/conversation_card.go:799 ui/data/ui/message_window.ui:456
-#: ui/data/ui/window.ui:686
+#: ui/data/ui/window.ui:692
 msgid "Load remote images now and whenever this sender writes"
 msgstr "Načíst vzdálené obrázky teď a vždy, když tento odesílatel napíše"
 
 #: ui/internal/window/conversation_card.go:819 ui/data/ui/message_window.ui:492
-#: ui/data/ui/window.ui:715
+#: ui/data/ui/window.ui:721
 msgid "_Download Pictures"
 msgstr "_Stáhnout obrázky"
 
@@ -8425,54 +10312,54 @@ msgstr "Přiloženo ke zprávě „%s“"
 msgid "Loading the images"
 msgstr "Načtení obrázků"
 
-#: ui/internal/window/folders.go:104 ui/internal/window/folders.go:468
+#: ui/internal/window/folders.go:104 ui/internal/window/folders.go:469
 msgid "Folders Unavailable"
 msgstr "Složky nejsou dostupné"
 
-#: ui/internal/window/folders.go:105 ui/internal/window/folders.go:469
+#: ui/internal/window/folders.go:105 ui/internal/window/folders.go:470
 msgid "Loading folders"
 msgstr "Načtení složek"
 
-#: ui/internal/window/folders.go:216
+#: ui/internal/window/folders.go:217
 msgid "Favourites"
 msgstr "Oblíbené"
 
-#: ui/internal/window/folders.go:334
+#: ui/internal/window/folders.go:335
 msgctxt "folder"
 msgid "Inbox"
 msgstr "Doručená pošta"
 
-#: ui/internal/window/folders.go:336
+#: ui/internal/window/folders.go:337
 msgctxt "folder"
 msgid "Drafts"
 msgstr "Koncepty"
 
-#: ui/internal/window/folders.go:338
+#: ui/internal/window/folders.go:339
 msgctxt "folder"
 msgid "Sent"
 msgstr "Odeslaná pošta"
 
-#: ui/internal/window/folders.go:340
+#: ui/internal/window/folders.go:341
 msgctxt "folder"
 msgid "Trash"
 msgstr "Koš"
 
-#: ui/internal/window/folders.go:342
+#: ui/internal/window/folders.go:343
 msgctxt "folder"
 msgid "Junk"
 msgstr "Nevyžádaná pošta"
 
-#: ui/internal/window/folders.go:344
+#: ui/internal/window/folders.go:345
 msgctxt "folder"
 msgid "Archive"
 msgstr "Archiv"
 
-#: ui/internal/window/folders.go:346
+#: ui/internal/window/folders.go:347
 msgctxt "folder"
 msgid "All Mail"
 msgstr "Všechna pošta"
 
-#: ui/internal/window/folders.go:348
+#: ui/internal/window/folders.go:349
 msgctxt "folder"
 msgid "Outbox"
 msgstr "Pošta k odeslání"
@@ -8480,7 +10367,7 @@ msgstr "Pošta k odeslání"
 #. TRANSLATORS: subtitle of the message list, e.g. "12 unread of 1234";
 #. the first %d is the number of unread messages (the plural follows
 #. it), the second the number of all messages in the folder.
-#: ui/internal/window/folders.go:372
+#: ui/internal/window/folders.go:373
 #, c-format
 msgid "%d unread of %d"
 msgid_plural "%d unread of %d"
@@ -8488,32 +10375,32 @@ msgstr[0] "%d nepřečtená z %d"
 msgstr[1] "%d nepřečtené z %d"
 msgstr[2] "%d nepřečtených z %d"
 
-#: ui/internal/window/folders.go:460 ui/data/ui/window.ui:748
+#: ui/internal/window/folders.go:461 ui/data/ui/window.ui:754
 msgid "No Accounts"
 msgstr "Žádné účty"
 
-#: ui/internal/window/folders.go:461
+#: ui/internal/window/folders.go:462
 msgid "Add a mail account in Preferences to see its folders here."
 msgstr "Přidejte poštovní účet v Předvolbách a jeho složky se zobrazí zde."
 
-#: ui/internal/window/folders.go:463
+#: ui/internal/window/folders.go:464
 msgid "No Enabled Accounts"
 msgstr "Žádné povolené účty"
 
-#: ui/internal/window/folders.go:464
+#: ui/internal/window/folders.go:465
 msgid "Enable an account in Preferences to see its folders here."
 msgstr "Povolte účet v Předvolbách a jeho složky se zobrazí zde."
 
-#: ui/internal/window/folders.go:473
+#: ui/internal/window/folders.go:474
 msgid "No Folders Yet"
 msgstr "Zatím žádné složky"
 
-#: ui/internal/window/folders.go:474
+#: ui/internal/window/folders.go:475
 msgid "Folders appear after the first synchronisation."
 msgstr "Složky se objeví po první synchronizaci."
 
 #. TRANSLATORS: %s is a one-line reason from the malachi-mcp bridge.
-#: ui/internal/window/integrations_page.go:319
+#: ui/internal/window/integrations_page.go:321
 #: ui/internal/window/claude_integration.go:268
 #, c-format
 msgid "The MCP bridge could not be unregistered: %s"
@@ -8528,63 +10415,63 @@ msgstr "(Prázdná zpráva)"
 msgid "Downloading…"
 msgstr "Stahuje se…"
 
-#: ui/internal/window/messages.go:82 ui/internal/window/messages.go:253
+#: ui/internal/window/messages.go:82 ui/internal/window/messages.go:254
 #: ui/internal/window/threads.go:40
 msgid "Loading messages"
 msgstr "Načtení zpráv"
 
-#: ui/internal/window/messages.go:166 ui/internal/window/threads.go:71
+#: ui/internal/window/messages.go:167 ui/internal/window/threads.go:72
 msgid "Loading more messages"
 msgstr "Načtení dalších zpráv"
 
-#: ui/internal/window/messages.go:245
+#: ui/internal/window/messages.go:246
 msgid "Select a folder"
 msgstr "Vyberte složku"
 
-#: ui/internal/window/messages.go:246
+#: ui/internal/window/messages.go:247
 msgid "Choose a folder in the sidebar to see its messages."
 msgstr "Zvolte složku v postranním panelu a zobrazí se její zprávy."
 
-#: ui/internal/window/messages.go:248
+#: ui/internal/window/messages.go:249
 msgid "Not Synchronised"
 msgstr "Nesynchronizováno"
 
-#: ui/internal/window/messages.go:249
+#: ui/internal/window/messages.go:250
 msgid ""
 "Messages moved here are archived on the server; the folder itself is not "
 "downloaded."
 msgstr ""
 "Zprávy sem přesunuté jsou na serveru archivovány; složka sama se nestahuje."
 
-#: ui/internal/window/messages.go:252
+#: ui/internal/window/messages.go:253
 msgid "Messages Unavailable"
 msgstr "Zprávy nejsou dostupné"
 
-#: ui/internal/window/messages.go:257
+#: ui/internal/window/messages.go:258
 msgid "No Unread Messages"
 msgstr "Žádné nepřečtené zprávy"
 
-#: ui/internal/window/messages.go:258
+#: ui/internal/window/messages.go:259
 msgid "Everything in this folder has been read."
 msgstr "Všechno v této složce je přečtené."
 
-#: ui/internal/window/messages.go:260
+#: ui/internal/window/messages.go:261
 msgid "No Flagged Messages"
 msgstr "Žádné označené zprávy"
 
-#: ui/internal/window/messages.go:261
+#: ui/internal/window/messages.go:262
 msgid "No message in this folder carries a flag."
 msgstr "Žádná zpráva v této složce nemá příznak."
 
-#: ui/internal/window/messages.go:263
+#: ui/internal/window/messages.go:264
 msgid "No Messages"
 msgstr "Žádné zprávy"
 
-#: ui/internal/window/messages.go:264
+#: ui/internal/window/messages.go:265
 msgid "This folder is empty."
 msgstr "Tato složka je prázdná."
 
-#: ui/internal/window/notify.go:155
+#: ui/internal/window/notify.go:161
 msgid "New message"
 msgstr "Nová zpráva"
 
@@ -8605,7 +10492,7 @@ msgstr "Zařazeno k odeslání"
 msgid "Sending the message"
 msgstr "Odesílání zprávy"
 
-#: ui/internal/window/outbox.go:75 ui/data/ui/window.ui:248
+#: ui/internal/window/outbox.go:75 ui/data/ui/window.ui:254
 msgid "Retry"
 msgstr "Zkusit znovu"
 
@@ -8623,55 +10510,55 @@ msgstr "„%s“ bude odstraněna z pošty k odeslání a neodešle se."
 msgid "Cancel sending this message?"
 msgstr "Zrušit odeslání této zprávy?"
 
-#: ui/internal/window/outbox.go:205 ui/internal/window/selection.go:414
+#: ui/internal/window/outbox.go:205 ui/internal/window/selection.go:417
 msgid "Do Not _Send"
 msgstr "_Neodesílat"
 
-#: ui/internal/window/outbox.go:217 ui/internal/window/selection.go:427
+#: ui/internal/window/outbox.go:217 ui/internal/window/selection.go:430
 msgid "Cancelling the send"
 msgstr "Rušení odeslání"
 
-#: ui/internal/window/preferences.go:366
+#: ui/internal/window/preferences.go:367
 msgid "Saving mail settings"
 msgstr "Uložení nastavení pošty"
 
-#: ui/internal/window/preferences.go:395
+#: ui/internal/window/preferences.go:396
 msgid "Loading mail settings"
 msgstr "Načtení nastavení pošty"
 
-#: ui/internal/window/preferences.go:458
+#: ui/internal/window/preferences.go:459
 msgid "Measuring the disk space"
 msgstr "Zjišťování obsazeného místa"
 
-#: ui/internal/window/preferences.go:494
+#: ui/internal/window/preferences.go:495
 msgid "Converting the stored mail in the background"
 msgstr "Uložená pošta se převádí na pozadí"
 
-#: ui/internal/window/preferences.go:496
+#: ui/internal/window/preferences.go:497
 msgid "Converting stopped: the disk is full"
 msgstr "Převod se zastavil: disk je plný"
 
 #. TRANSLATORS: %s is a size such as "1.2 GB".
-#: ui/internal/window/preferences.go:500
+#: ui/internal/window/preferences.go:501
 #, c-format
 msgid "Compression saves %s"
 msgstr "Komprese šetří %s"
 
 #. TRANSLATORS: %s is a size such as "1.2 GB".
-#: ui/internal/window/preferences.go:504
+#: ui/internal/window/preferences.go:505
 #, c-format
 msgid "%s of attachments are on the server only"
 msgstr "%s příloh je jen na serveru"
 
-#: ui/internal/window/preferences.go:642
+#: ui/internal/window/preferences.go:643
 msgid "The desktop portal refused to change autostart"
 msgstr "Portál pracovní plochy odmítl změnit automatické spouštění"
 
-#: ui/internal/window/preferences.go:645
+#: ui/internal/window/preferences.go:646
 msgid "Autostart needs xdg-desktop-portal"
 msgstr "Automatické spouštění vyžaduje xdg-desktop-portal"
 
-#: ui/internal/window/preferences.go:648
+#: ui/internal/window/preferences.go:649
 msgid "Autostart was not granted"
 msgstr "Automatické spouštění nebylo povoleno"
 
@@ -8694,11 +10581,6 @@ msgstr "Most MCP neodpověděl: %s"
 #, c-format
 msgid "The MCP bridge could not be registered: %s"
 msgstr "Most MCP se nepodařilo zaregistrovat: %s"
-
-#: ui/internal/window/chatgpt_integration.go:112
-#: ui/data/ui/account_wizard.ui:142
-msgid "Account"
-msgstr "Účet"
 
 #: ui/internal/window/remote.go:68
 msgid "Loading remote images…"
@@ -8765,7 +10647,7 @@ msgid "Loading more results"
 msgstr "Načtení dalších výsledků"
 
 #: ui/internal/window/search.go:332 ui/internal/window/search_ownwords.go:153
-#: ui/data/ui/window.ui:195
+#: ui/data/ui/window.ui:201
 msgid "Search Mail"
 msgstr "Hledat v poště"
 
@@ -8898,14 +10780,6 @@ msgstr "Chyba synchronizace"
 msgid "Offline, retrying"
 msgstr "Offline, zkusí se to znovu"
 
-#. TRANSLATORS: state of an account; %s is the time of its last
-#. check for new mail, e.g. "15:04", or its date when that was
-#. before today.
-#: ui/internal/window/status.go:153
-#, c-format
-msgid "Last synced %s"
-msgstr "Naposledy synchronizováno %s"
-
 #: ui/internal/window/status.go:155 ui/internal/window/sync.go:278
 msgid "Up to date"
 msgstr "Aktuální"
@@ -8937,8 +10811,8 @@ msgid "Connected to malachid %s (pid %d)"
 msgstr "Připojeno k malachid %s (pid %d)"
 
 #. TRANSLATORS: banner button
-#: ui/internal/window/status.go:334 ui/internal/window/sync.go:593
-#: ui/data/ui/window.ui:260
+#: ui/internal/window/status.go:334 ui/internal/window/sync.go:601
+#: ui/data/ui/window.ui:266
 msgid "_Edit Account…"
 msgstr "_Upravit účet…"
 
@@ -9002,80 +10876,80 @@ msgstr "Certifikát účtu %s se změnil"
 msgid "The certificate of %s is not trusted"
 msgstr "Certifikát účtu %s není důvěryhodný"
 
-#: ui/internal/window/sync.go:405
+#: ui/internal/window/sync.go:408
 msgid "Checking for new mail…"
 msgstr "Kontroluje se nová pošta…"
 
-#: ui/internal/window/sync.go:421
+#: ui/internal/window/sync.go:424
 msgid "Checking for new mail"
 msgstr "Ověření nové pošty"
 
 #
-#: ui/internal/window/sync.go:587 ui/data/ui/account_wizard.ui:308
+#: ui/internal/window/sync.go:595 ui/data/ui/account_wizard.ui:308
 msgid "Open Online Accounts"
 msgstr "Otevřít Účty online"
 
 #. TRANSLATORS: a button that signs in; the plain "Sign In" is a page title
-#: ui/internal/window/sync.go:590
+#: ui/internal/window/sync.go:598
 msgctxt "button"
 msgid "Sign In"
 msgstr "Přihlásit se"
 
 #. TRANSLATORS: %s is an account name.
-#: ui/internal/window/sync.go:615
+#: ui/internal/window/sync.go:623
 #, c-format
 msgid "Sign in to %s again in your browser"
 msgstr "Přihlaste se znovu k účtu %s v prohlížeči"
 
 #. TRANSLATORS: %s is an account name.
-#: ui/internal/window/sync.go:623
+#: ui/internal/window/sync.go:631
 #, c-format
 msgid "GNOME Online Accounts is not available; %s cannot sign in"
 msgstr "Účty online GNOME nejsou dostupné; účet %s se nemůže přihlásit"
 
 #. TRANSLATORS: %s is an account name.
-#: ui/internal/window/sync.go:626
+#: ui/internal/window/sync.go:634
 #, c-format
 msgid "Sign in to %s again in Settings → Online Accounts"
 msgstr "Přihlaste se znovu k účtu %s v Nastavení → Účty online"
 
 #. TRANSLATORS: banner; %s is an account name.
-#: ui/internal/window/sync.go:635
+#: ui/internal/window/sync.go:643
 #, c-format
 msgid "No password is stored for %s"
 msgstr "Pro účet %s není uložené heslo"
 
 #. TRANSLATORS: banner; %s is an account name.
-#: ui/internal/window/sync.go:638
+#: ui/internal/window/sync.go:646
 #, c-format
 msgid "The server rejected the password of %s"
 msgstr "Server odmítl heslo účtu %s"
 
 #. TRANSLATORS: %s is an account name.
-#: ui/internal/window/sync.go:641
+#: ui/internal/window/sync.go:649
 #, c-format
 msgid "The system keyring is unavailable; %s cannot sign in"
 msgstr "Systémová klíčenka není dostupná; účet %s se nemůže přihlásit"
 
 #. TRANSLATORS: %s is an account name.
-#: ui/internal/window/sync.go:644
+#: ui/internal/window/sync.go:652
 #, c-format
 msgid "%s needs attention"
 msgstr "Účet %s vyžaduje pozornost"
 
-#: ui/internal/window/threads.go:173
+#: ui/internal/window/threads.go:174
 msgid "Loading the conversation"
 msgstr "Načtení konverzace"
 
-#: ui/internal/window/window.go:1076
+#: ui/internal/window/window.go:1090
 msgid "New mail"
 msgstr "Nová pošta"
 
-#: ui/internal/window/window.go:1162 ui/data/ui/window.ui:148
+#: ui/internal/window/window.go:1177 ui/data/ui/window.ui:154
 msgid "Messages"
 msgstr "Zprávy"
 
-#: ui/internal/maildate/groups.go:37 ui/data/ui/window.ui:285
+#: ui/internal/maildate/groups.go:37 ui/data/ui/window.ui:291
 msgid "Flagged"
 msgstr "Označené"
 
@@ -9654,10 +11528,6 @@ msgstr "Přeposlat na"
 msgctxt "rule action"
 msgid "Reply automatically"
 msgstr "Automaticky odpovědět"
-
-#: ui/internal/rules/text.go:400
-msgid "Choose a Folder"
-msgstr "Vyberte složku"
 
 #: ui/internal/rules/text.go:405
 msgid "name@example.com"
@@ -10752,10 +12622,6 @@ msgstr "Nastavení serverů"
 msgid "Incoming Mail (IMAP)"
 msgstr "Příchozí pošta (IMAP)"
 
-#: ui/data/ui/account_wizard.ui:155 ui/data/ui/account_wizard.ui:212
-msgid "Server"
-msgstr "Server"
-
 #: ui/data/ui/account_wizard.ui:160 ui/data/ui/account_wizard.ui:217
 msgid "Port"
 msgstr "Port"
@@ -10954,7 +12820,7 @@ msgid "Right"
 msgstr "Vpravo"
 
 #: ui/data/ui/conversation_view.ui:157 ui/data/ui/embedded_window.ui:267
-#: ui/data/ui/message_window.ui:560 ui/data/ui/window.ui:1004
+#: ui/data/ui/message_window.ui:560 ui/data/ui/window.ui:1010
 msgctxt "accessibility"
 msgid "Loading the message"
 msgstr "Načítání zprávy"
@@ -10963,7 +12829,7 @@ msgstr "Načítání zprávy"
 msgid "Attached Message"
 msgstr "Přiložená zpráva"
 
-#: ui/data/ui/message_window.ui:745 ui/data/ui/window.ui:1306
+#: ui/data/ui/message_window.ui:745 ui/data/ui/window.ui:1345
 msgid "Always Load Images From This _Sender"
 msgstr "Vždy načítat obrázky od tohoto _odesílatele"
 
@@ -10983,39 +12849,35 @@ msgstr "Zatím žádné účty"
 msgid "Use the + button to add one"
 msgstr "Přidejte účet tlačítkem +"
 
-#: ui/data/ui/preferences.ui:88
+#: ui/data/ui/preferences.ui:280
 msgid "General"
 msgstr "Obecné"
 
-#: ui/data/ui/preferences.ui:92
+#: ui/data/ui/preferences.ui:284
 msgid "Startup"
 msgstr "Spouštění"
 
-#: ui/data/ui/preferences.ui:95
+#: ui/data/ui/preferences.ui:287
 msgid "Launch at Login"
 msgstr "Spustit při přihlášení"
 
-#: ui/data/ui/preferences.ui:96
+#: ui/data/ui/preferences.ui:288
 msgid "Start hidden in the background when you log in"
 msgstr "Po přihlášení se spustí skrytě na pozadí"
 
-#: ui/data/ui/preferences.ui:101
+#: ui/data/ui/preferences.ui:293
 msgid "Run in Background"
 msgstr "Běžet na pozadí"
 
-#: ui/data/ui/preferences.ui:102
+#: ui/data/ui/preferences.ui:294
 msgid "Closing the window keeps Malachi Mail running for notifications"
 msgstr "Zavření okna ponechá Malachi Mail běžet kvůli oznámením"
 
-#: ui/data/ui/preferences.ui:208
+#: ui/data/ui/preferences.ui:400
 msgid "Reading"
 msgstr "Čtení"
 
-#: ui/data/ui/preferences.ui:211
-msgid "Mark as Read After"
-msgstr "Označit jako přečtené po"
-
-#: ui/data/ui/preferences.ui:212
+#: ui/data/ui/preferences.ui:404
 msgid ""
 "Seconds a message must be shown before it is marked as read; 0 marks it "
 "immediately"
@@ -11023,83 +12885,71 @@ msgstr ""
 "Počet sekund, po které musí být zpráva zobrazena, než se označí jako "
 "přečtená; 0 označí ihned"
 
-#: ui/data/ui/preferences.ui:227
+#: ui/data/ui/preferences.ui:419
 msgid "Deleting"
 msgstr "Mazání"
 
-#: ui/data/ui/preferences.ui:230
-msgid "Confirm Before Deleting"
-msgstr "Potvrdit před smazáním"
-
-#: ui/data/ui/preferences.ui:231 data/io.github.schotek.Malachi.gschema.xml:148
+#: ui/data/ui/preferences.ui:423 data/io.github.schotek.Malachi.gschema.xml:148
 msgid "Ask before moving a message to Trash"
 msgstr "Ptát se před přesunutím zprávy do koše"
 
-#: ui/data/ui/preferences.ui:239
+#: ui/data/ui/preferences.ui:431
 msgid "Notifications"
 msgstr "Oznámení"
 
-#: ui/data/ui/preferences.ui:242
-msgid "Show Desktop Notifications"
-msgstr "Zobrazovat oznámení na ploše"
-
-#: ui/data/ui/preferences.ui:248
-msgid "Play Sound"
-msgstr "Přehrát zvuk"
-
-#: ui/data/ui/preferences.ui:249 data/io.github.schotek.Malachi.gschema.xml:156
+#: ui/data/ui/preferences.ui:441 data/io.github.schotek.Malachi.gschema.xml:156
 msgid "Play the system new-mail sound"
 msgstr "Přehrát systémový zvuk nové pošty"
 
-#: ui/data/ui/preferences.ui:257
+#: ui/data/ui/preferences.ui:449
 msgid "Stored by the mail daemon."
 msgstr "Ukládá poštovní démon."
 
-#: ui/data/ui/preferences.ui:265
+#: ui/data/ui/preferences.ui:457
 msgid "Manually"
 msgstr "Ručně"
 
-#: ui/data/ui/preferences.ui:266
+#: ui/data/ui/preferences.ui:458
 msgid "Every 5 minutes"
 msgstr "Každých 5 minut"
 
-#: ui/data/ui/preferences.ui:267
+#: ui/data/ui/preferences.ui:459
 msgid "Every 15 minutes"
 msgstr "Každých 15 minut"
 
-#: ui/data/ui/preferences.ui:268
+#: ui/data/ui/preferences.ui:460
 msgid "Every 30 minutes"
 msgstr "Každých 30 minut"
 
-#: ui/data/ui/preferences.ui:276
+#: ui/data/ui/preferences.ui:468
 msgid "Load Remote Images"
 msgstr "Načítat vzdálené obrázky"
 
-#: ui/data/ui/preferences.ui:281
+#: ui/data/ui/preferences.ui:473
 msgid "From Known Senders"
 msgstr "Od známých odesílatelů"
 
-#: ui/data/ui/preferences.ui:282
+#: ui/data/ui/preferences.ui:474
 msgid "Always"
 msgstr "Vždy"
 
-#: ui/data/ui/preferences.ui:290
+#: ui/data/ui/preferences.ui:482
 msgid "Keep Mail Offline For"
 msgstr "Uchovávat poštu offline po dobu"
 
-#: ui/data/ui/preferences.ui:291
+#: ui/data/ui/preferences.ui:483
 msgid "Older messages stay on the server and are not shown"
 msgstr "Starší zprávy zůstávají na serveru a nezobrazují se"
 
-#: ui/data/ui/preferences.ui:299 ui/data/ui/preferences.ui:318
+#: ui/data/ui/preferences.ui:491 ui/data/ui/preferences.ui:510
 msgid "Everything"
 msgstr "Vše"
 
-#: ui/data/ui/preferences.ui:307
+#: ui/data/ui/preferences.ui:499
 msgid "Keep Attachments Offline For"
 msgstr "Uchovávat přílohy offline po dobu"
 
-#: ui/data/ui/preferences.ui:308
+#: ui/data/ui/preferences.ui:500
 msgid ""
 "Large attachments of older messages stay on the server and are downloaded "
 "when you open them"
@@ -11107,196 +12957,129 @@ msgstr ""
 "Velké přílohy starších zpráv zůstávají na serveru a stáhnou se, až je "
 "otevřete"
 
-#: ui/data/ui/preferences.ui:314
+#: ui/data/ui/preferences.ui:506
 msgid "Small Attachments Only"
 msgstr "Jen malé přílohy"
 
-#: ui/data/ui/preferences.ui:326
+#: ui/data/ui/preferences.ui:518
 msgid "Never Store Attachments"
 msgstr "Nikdy neukládat přílohy"
 
-#: ui/data/ui/preferences.ui:327
+#: ui/data/ui/preferences.ui:519
 msgid ""
 "Attachments are downloaded whenever you open them and are gone when you quit"
 msgstr ""
 "Přílohy se stáhnou pokaždé, když je otevřete, a po ukončení aplikace zmizí"
 
-#: ui/data/ui/preferences.ui:333
+#: ui/data/ui/preferences.ui:525
 msgid "Compress Stored Mail"
 msgstr "Komprimovat uloženou poštu"
 
-#: ui/data/ui/preferences.ui:334
+#: ui/data/ui/preferences.ui:526
 msgid "Uses less disk space; stored mail is converted in the background"
 msgstr "Šetří místo na disku; uložená pošta se převede na pozadí"
 
-#: ui/data/ui/preferences.ui:340
+#: ui/data/ui/preferences.ui:532
 msgid "Disk Space Used"
 msgstr "Obsazené místo na disku"
 
-#: ui/data/ui/preferences.ui:458
+#: ui/data/ui/preferences.ui:650
 msgid "Appearance"
 msgstr "Vzhled"
 
-#: ui/data/ui/preferences.ui:462
+#: ui/data/ui/preferences.ui:654
 msgid "Theme"
 msgstr "Motiv"
 
-#: ui/data/ui/preferences.ui:465
-msgid "Color Scheme"
-msgstr "Barevné schéma"
-
-#: ui/data/ui/preferences.ui:469
-msgid "Follow System"
-msgstr "Podle systému"
-
-#: ui/data/ui/preferences.ui:470
-msgid "Light"
-msgstr "Světlé"
-
-#: ui/data/ui/preferences.ui:471
-msgid "Dark"
-msgstr "Tmavé"
-
-#: ui/data/ui/preferences.ui:484
-msgid "Density"
-msgstr "Hustota"
-
-#: ui/data/ui/preferences.ui:488
-msgid "Comfortable"
-msgstr "Pohodlná"
-
-#: ui/data/ui/preferences.ui:489
-msgid "Compact"
-msgstr "Kompaktní"
-
-#: ui/data/ui/preferences.ui:497
-msgid "Show Preview Line"
-msgstr "Zobrazit řádek s náhledem"
-
-#: ui/data/ui/preferences.ui:503
-msgid "Show Avatars"
-msgstr "Zobrazit avatary"
-
-#: ui/data/ui/preferences.ui:509
-msgid "Monochrome Avatars"
-msgstr "Jednobarevné avatary"
-
-#: ui/data/ui/preferences.ui:510
+#: ui/data/ui/preferences.ui:702
 msgid "Neutral grey instead of a colour per sender"
 msgstr "Neutrální šedá místo barvy pro každého odesílatele"
 
-#: ui/data/ui/preferences.ui:527
-msgid "Group by Conversation"
-msgstr "Seskupovat podle konverzací"
-
-#: ui/data/ui/preferences.ui:528
+#: ui/data/ui/preferences.ui:720
 msgid "One row per conversation; expand it to see its messages"
 msgstr "Jeden řádek na konverzaci; po rozbalení zobrazí její zprávy"
 
-#: ui/data/ui/preferences.ui:553
+#: ui/data/ui/preferences.ui:745
 msgid "Message View"
 msgstr "Zobrazení zprávy"
 
-#: ui/data/ui/preferences.ui:556
-msgid "Use Monospace Font for Plain Text"
-msgstr "Pro prostý text použít neproporcionální písmo"
-
-#: ui/data/ui/preferences.ui:561
-msgid "Text Zoom"
-msgstr "Přiblížení textu"
-
-#: ui/data/ui/preferences.ui:562
+#: ui/data/ui/preferences.ui:754
 msgid "Percent"
 msgstr "Procenta"
 
-#: ui/data/ui/preferences.ui:580
+#: ui/data/ui/preferences.ui:772
 msgid "AI"
 msgstr "AI"
 
-#: ui/data/ui/window.ui:98
+#: ui/data/ui/window.ui:104
 msgid "New Message (Ctrl+N)"
 msgstr "Nová zpráva (Ctrl+N)"
 
-#: ui/data/ui/window.ui:157 ui/data/ui/window.ui:165
+#: ui/data/ui/window.ui:163 ui/data/ui/window.ui:171
 msgid "Inbox"
 msgstr "Doručená pošta"
 
-#: ui/data/ui/window.ui:217
-msgctxt "search scope"
-msgid "Folder"
-msgstr "Složka"
-
-#: ui/data/ui/window.ui:223
-msgctxt "search scope"
-msgid "Account"
-msgstr "Účet"
-
-#: ui/data/ui/window.ui:229
-msgctxt "search scope"
-msgid "All Accounts"
-msgstr "Všechny účty"
-
-#: ui/data/ui/window.ui:247
+#: ui/data/ui/window.ui:253
 msgid "The mail backend (malachid) is not running."
 msgstr "Poštovní démon (malachid) neběží."
 
-#: ui/data/ui/window.ui:273
+#: ui/data/ui/window.ui:279
 msgid "All"
 msgstr "Vše"
 
-#: ui/data/ui/window.ui:279
+#: ui/data/ui/window.ui:285
 msgid "Unread"
 msgstr "Nepřečtené"
 
-#: ui/data/ui/window.ui:328
+#: ui/data/ui/window.ui:334
 msgid "Load More"
 msgstr "Načíst další"
 
-#: ui/data/ui/window.ui:363 ui/data/ui/window.ui:403
+#: ui/data/ui/window.ui:369 ui/data/ui/window.ui:409
 msgid "Search on the Server Too"
 msgstr "Hledat také na serveru"
 
-#: ui/data/ui/window.ui:555
+#: ui/data/ui/window.ui:561
 msgid "This message is a draft"
 msgstr "Tato zpráva je koncept"
 
-#: ui/data/ui/window.ui:736
+#: ui/data/ui/window.ui:742
 msgid "No Message Selected"
 msgstr "Není vybrána žádná zpráva"
 
-#: ui/data/ui/window.ui:737
+#: ui/data/ui/window.ui:743
 msgid "Select a message to read it here."
 msgstr "Vyberte zprávu a přečtěte si ji zde."
 
-#: ui/data/ui/window.ui:749
+#: ui/data/ui/window.ui:755
 msgid "Add a mail account to start reading and sending mail."
 msgstr "Přidejte poštovní účet a začněte číst a posílat poštu."
 
-#: ui/data/ui/window.ui:757
+#: ui/data/ui/window.ui:763
 msgid "_Add Account…"
 msgstr "_Přidat účet…"
 
-#: ui/data/ui/window.ui:1124
+#: ui/data/ui/window.ui:1130
 msgid "Sync Status"
 msgstr "Stav synchronizace"
 
-#: ui/data/ui/window.ui:1239
+#: ui/data/ui/window.ui:1278
 msgid "Report an Issue"
 msgstr "Nahlásit problém"
 
-#: ui/data/ui/window.ui:1262
+#: ui/data/ui/window.ui:1301
 msgid "_Contacts"
 msgstr "_Kontakty"
 
-#: ui/data/ui/window.ui:1268
+#: ui/data/ui/window.ui:1307
 msgid "_Preferences"
 msgstr "_Předvolby"
 
-#: ui/data/ui/window.ui:1272
+#: ui/data/ui/window.ui:1311
 msgid "_About Malachi Mail"
 msgstr "_O aplikaci Malachi Mail"
 
-#: ui/data/ui/window.ui:1278
+#: ui/data/ui/window.ui:1317
 msgid "_Quit"
 msgstr "Kone_c"
 
@@ -11327,18 +13110,6 @@ msgstr "Šířka postranního panelu složek"
 #: data/io.github.schotek.Malachi.gschema.xml:106
 msgid "Width of the message list pane"
 msgstr "Šířka panelu se seznamem zpráv"
-
-#: data/io.github.schotek.Malachi.gschema.xml:115
-msgid "Folders whose subfolders are hidden in the sidebar"
-msgstr "Složky, jejichž podsložky jsou v bočním panelu skryté"
-
-#: data/io.github.schotek.Malachi.gschema.xml:119
-msgid "Accounts whose folders are hidden in the sidebar"
-msgstr "Účty, jejichž složky jsou v bočním panelu skryté"
-
-#: data/io.github.schotek.Malachi.gschema.xml:123
-msgid "Folders pinned to the Favourites section of the sidebar"
-msgstr "Složky připnuté v sekci Oblíbené v bočním panelu"
 
 #: data/io.github.schotek.Malachi.gschema.xml:127
 msgid "Show All Inboxes in the sidebar"
@@ -11450,10 +13221,6 @@ msgstr ""
 "V rozložení chat konverzace ukázat z každé zprávy protistrany v bublině asi "
 "tři řádky; klepnutí ukáže celou zprávu."
 
-#: data/io.github.schotek.Malachi.gschema.xml:200
-msgid "Where a search looks"
-msgstr "Kde se hledá"
-
 #: data/io.github.schotek.Malachi.gschema.xml:201
 msgid ""
 "The selected folder, every folder of its account, or every account; the last "
@@ -11522,10 +13289,6 @@ msgstr ""
 "Spustitelný soubor claude, který panel asistenta spouští; prázdné hledá na "
 "obvyklých místech."
 
-#: data/io.github.schotek.Malachi.gschema.xml:244
-msgid "The assistant panel may send mail to Claude"
-msgstr "Panel asistenta smí posílat poštu do Claude"
-
 #: data/io.github.schotek.Malachi.gschema.xml:245
 msgid "Set when the user allowed it the first time."
 msgstr "Nastaví se, když to uživatel poprvé povolí."
@@ -11554,30 +13317,14 @@ msgstr "Kde je Codex"
 msgid "The native Codex executable; empty looks in the usual places."
 msgstr "Nativní spustitelný soubor Codexu; prázdné hledá na obvyklých místech."
 
-#: data/io.github.schotek.Malachi.gschema.xml:260
-msgid "The model the ChatGPT provider uses"
-msgstr "Model, který používá poskytovatel ChatGPT"
-
 #: data/io.github.schotek.Malachi.gschema.xml:261
 #: data/io.github.schotek.Malachi.gschema.xml:272
 msgid "Empty uses the provider's model default."
 msgstr "Prázdné používá výchozí model poskytovatele."
 
-#: data/io.github.schotek.Malachi.gschema.xml:266
-msgid "The accepted ChatGPT mail consent version"
-msgstr "Přijatá verze souhlasu s odesíláním pošty do ChatGPT"
-
 #: data/io.github.schotek.Malachi.gschema.xml:267
 msgid "Zero means no permission to send mail to OpenAI."
 msgstr "Nula znamená, že odesílání pošty do OpenAI není povoleno."
-
-#: data/io.github.schotek.Malachi.gschema.xml:271
-msgid "The model ChatGPT uses for the board"
-msgstr "Model, který ChatGPT používá pro nástěnku"
-
-#: data/io.github.schotek.Malachi.gschema.xml:277
-msgid "The accepted OpenAI board consent version"
-msgstr "Přijatá verze souhlasu pro nástěnku v OpenAI"
 
 #: data/io.github.schotek.Malachi.gschema.xml:278
 msgid "Zero means no permission to send board mail to OpenAI."
@@ -11633,10 +13380,6 @@ msgstr ""
 "„mail“, „board“ nebo „calendar“, zapisuje se při každém přepnutí režimu; čte "
 "se, když je board-start-mode Last."
 
-#: data/io.github.schotek.Malachi.gschema.xml:305
-msgid "The account the Board is filtered to"
-msgstr "Účet, na který je Nástěnka filtrovaná"
-
 #: data/io.github.schotek.Malachi.gschema.xml:306
 msgid ""
 "The daemon's account id, written whenever the Board's account filter "
@@ -11647,10 +13390,6 @@ msgstr ""
 "znamená všechny účty. Použije se při zobrazení Nástěnky, pokud účet ještě "
 "existuje."
 
-#: data/io.github.schotek.Malachi.gschema.xml:310
-msgid "The Board's triage may send mail to Claude"
-msgstr "Třídění nástěnky smí posílat poštu do Claude"
-
 #: data/io.github.schotek.Malachi.gschema.xml:311
 msgid ""
 "Set when the user allowed it the first time, apart from the assistant "
@@ -11659,10 +13398,6 @@ msgstr ""
 "Nastaví se, když to uživatel poprvé povolí; nezávisle na souhlasu panelu "
 "asistenta."
 
-#: data/io.github.schotek.Malachi.gschema.xml:315
-msgid "The model the Board's triage uses"
-msgstr "Model, který používá třídění nástěnky"
-
 #: data/io.github.schotek.Malachi.gschema.xml:316
 msgid ""
 "Sonnet, Haiku or Opus, passed to Claude Code; apart from the assistant "
@@ -11670,10 +13405,6 @@ msgid ""
 msgstr ""
 "Sonnet, Haiku nebo Opus, předaný Claude Code; nezávisle na modelu panelu "
 "asistenta."
-
-#: data/io.github.schotek.Malachi.gschema.xml:320
-msgid "The view the Calendar was shown in last"
-msgstr "Zobrazení, ve kterém byl Kalendář zobrazen naposledy"
 
 #: data/io.github.schotek.Malachi.gschema.xml:321
 msgid ""
@@ -11745,6 +13476,42 @@ msgstr ""
 "Id účtu a calendar nebo contacts oddělené dvojtečkou pro každou nabídku "
 "synchronizace odmítnutou volbou Teď ne; Kalendář ani okno Kontakty ji už "
 "neukazují."
+
+#: data/io.github.schotek.Malachi.gschema.xml:364
+msgid "Show tasks in the Week and Month views"
+msgstr "Zobrazovat úkoly v pohledech Týden a Měsíc"
+
+#: data/io.github.schotek.Malachi.gschema.xml:365
+msgid ""
+"Whether the Calendar's Week, Day and Month views show the tasks due on each "
+"day under the all-day events."
+msgstr ""
+"Zda pohledy Týden, Den a Měsíc v Kalendáři ukazují pod celodenními událostmi "
+"úkoly s termínem v daný den."
+
+#: data/io.github.schotek.Malachi.gschema.xml:370
+msgid "Days after which done tasks are hidden"
+msgstr "Počet dní, po kterých se skryjí hotové úkoly"
+
+#: data/io.github.schotek.Malachi.gschema.xml:371
+msgid ""
+"A done task disappears from its list this many days after it was done; 0 "
+"keeps done tasks."
+msgstr ""
+"Hotový úkol zmizí ze seznamu po tolika dnech od dokončení; 0 hotové úkoly "
+"ponechá."
+
+#: data/io.github.schotek.Malachi.gschema.xml:375
+msgid "The Tasks view was shown last"
+msgstr "Naposled byl zobrazen pohled Úkoly"
+
+#: data/io.github.schotek.Malachi.gschema.xml:376
+msgid ""
+"Whether the window showed the Tasks view when the application was last used; "
+"it opens there again."
+msgstr ""
+"Zda okno při posledním použití aplikace ukazovalo pohled Úkoly; otevře se v "
+"něm znovu."
 
 #: data/io.github.schotek.Malachi.desktop.in:3
 msgid "Email Client"

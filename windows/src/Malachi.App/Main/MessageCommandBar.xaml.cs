@@ -77,6 +77,7 @@ public sealed partial class MessageCommandBar : UserControl
         Labels.Register(UndoButton, () => L10n.T("Undo"));
         Labels.Register(LoadPicturesButton, () => loadImages);
         Labels.Register(PrintButton, () => print);
+        MenuCreateTask.Text = Malachi.Core.Tasks.Tsk.CreateTaskFromMessage;
     }
 
     /// <summary>Which items gave way for the lack of room changed (More Actions has them).</summary>
@@ -84,6 +85,15 @@ public sealed partial class MessageCommandBar : UserControl
 
     /// <summary>Save to eWay-CRM… was chosen in More Actions while the bar does not show its button.</summary>
     public event EventHandler? CrmSaveRequested;
+
+    /// <summary>Create Task… was chosen in More Actions (the window opens New Task for the selected message).</summary>
+    public event EventHandler? CreateTaskRequested;
+
+    /// <summary>
+    /// Whether More Actions offers Create Task… for the selection
+    /// (MainWindow.TaskLinks.cs CanCreateTask); null never.
+    /// </summary>
+    public Func<bool>? CreateTaskOffered { get; set; }
 
     /// <summary>The display mode of the bar's icon buttons (the window applies toolbar-display-mode).</summary>
     internal ToolbarLabels Labels { get; } = new();
@@ -230,6 +240,9 @@ public sealed partial class MessageCommandBar : UserControl
     // room, then a separator and the menu's own items.
     private void OnMoreOpening(object? sender, object e)
     {
+        var task = CreateTaskOffered?.Invoke() == true ? Visibility.Visible : Visibility.Collapsed;
+        MenuCreateTask.Visibility = task;
+        MenuCreateTaskSeparator.Visibility = task;
         foreach (var item in added)
         {
             MoreMenu.Items.Remove(item);
@@ -265,6 +278,8 @@ public sealed partial class MessageCommandBar : UserControl
             MoreMenu.Items.Insert(i, added[i]);
         }
     }
+
+    private void OnCreateTaskClick(object sender, RoutedEventArgs e) => CreateTaskRequested?.Invoke(this, EventArgs.Empty);
 
     // An item of More Actions for a toolbar item, with the button's command.
     private MenuFlyoutItemBase? MoreItem(WindowCommands c, string id)

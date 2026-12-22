@@ -47,6 +47,11 @@ type BoardAnnotationInput struct {
 	Source  string
 	Run     BoardRunRef
 	Now     time.Time
+	// Inputs and InputsNewest are what the annotation was made over when
+	// it is another instance's (board_shared.go); nil Inputs are the
+	// members that count here now.
+	Inputs       []string
+	InputsNewest time.Time
 }
 
 // AnnotateBoardCase replaces the case's annotation as a whole and counts
@@ -80,8 +85,22 @@ func (s *Store) AnnotateBoardCase(ctx context.Context, in BoardAnnotationInput) 
 	if err != nil {
 		return BoardCase{}, "", err
 	}
-	runID, err := countBoardRunTx(ctx, tx, in.Run, in.Now, "annotated")
-	if err != nil {
+	inputs, inputsNewest := in.Inputs, in.InputsNewest
+	if inputs == nil {
+		_, members, err := boardInputKeyTx(ctx, tx, c.AccountID, c.ThreadID)
+		if err != nil {
+			return BoardCase{}, "", err
+		}
+		inputs, inputsNewest = boardInputsOf(members)
+	}
+	var runID string
+	if !isFromSync(ctx) {
+		// another instance's annotation counts in its own run there
+		if runID, err = countBoardRunTx(ctx, tx, in.Run, in.Now, "annotated"); err != nil {
+			return BoardCase{}, "", err
+		}
+	}
+	if err := markSyncDirtyTx(ctx, tx, SyncKindBoardAnnotation, c.ID, SyncGroupOf(SyncKindBoardAnnotation)); err != nil {
 		return BoardCase{}, "", err
 	}
 	var dueAt, dueQuote, dueMsg string
@@ -95,14 +114,15 @@ func (s *Store) AnnotateBoardCase(ctx context.Context, in BoardAnnotationInput) 
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO board_annotations (case_id, input_key, state, title, summary, why, tasks_json,
-			due_at, due_quote, due_message_id, due_all_day, due_starts, source, run_id, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			due_at, due_quote, due_message_id, due_all_day, due_starts, source, run_id, created_at, inputs, inputs_newest)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (case_id) DO UPDATE SET input_key = excluded.input_key, state = excluded.state, title = excluded.title,
 			summary = excluded.summary, why = excluded.why, tasks_json = excluded.tasks_json, due_at = excluded.due_at,
 			due_quote = excluded.due_quote, due_message_id = excluded.due_message_id, due_all_day = excluded.due_all_day,
-			due_starts = excluded.due_starts, source = excluded.source, run_id = excluded.run_id, created_at = excluded.created_at`,
+			due_starts = excluded.due_starts, source = excluded.source, run_id = excluded.run_id, created_at = excluded.created_at,
+			inputs = excluded.inputs, inputs_newest = excluded.inputs_newest`,
 		c.ID, in.InputKey, string(in.State), in.Title, in.Summary, in.Why, tasks,
-		dueAt, dueQuote, dueMsg, dueAllDay, dueStarts, in.Source, runID, stamp(in.Now)); err != nil {
+		dueAt, dueQuote, dueMsg, dueAllDay, dueStarts, in.Source, runID, stamp(in.Now), joinInputs(inputs), optStamp(inputsNewest)); err != nil {
 		return BoardCase{}, "", fmt.Errorf("annotate board case: %w", err)
 	}
 	draftID := c.DraftID
@@ -254,6 +274,9 @@ func (s *Store) AddBoardCommitment(ctx context.Context, in BoardCommitmentInput)
 				return BoardCommitment{}, "", fmt.Errorf("add board commitment: %w", err)
 			}
 			prev.Due = parseStamp(stamp(in.Due))
+			if err := markCommitmentSyncTx(ctx, tx, prev); err != nil {
+				return BoardCommitment{}, "", err
+			}
 		}
 		if err := tx.Commit(); err != nil {
 			return BoardCommitment{}, "", fmt.Errorf("add board commitment: %w", err)
@@ -261,9 +284,12 @@ func (s *Store) AddBoardCommitment(ctx context.Context, in BoardCommitmentInput)
 		prev.Existing = true
 		return prev, "", nil
 	}
-	runID, err := countBoardRunTx(ctx, tx, in.Run, in.Now, "commitments")
-	if err != nil {
-		return BoardCommitment{}, "", err
+	var runID string
+	if !isFromSync(ctx) {
+		// another instance's commitment counts in its own run there
+		if runID, err = countBoardRunTx(ctx, tx, in.Run, in.Now, "commitments"); err != nil {
+			return BoardCommitment{}, "", err
+		}
 	}
 	repliedAfter := msg.Date
 	for _, m := range members {
@@ -284,6 +310,9 @@ func (s *Store) AddBoardCommitment(ctx context.Context, in BoardCommitmentInput)
 	}
 	if err := bumpBoardCaseTx(ctx, tx, c.ID); err != nil {
 		return BoardCommitment{}, "", fmt.Errorf("add board commitment: %w", err)
+	}
+	if err := markCommitmentSyncTx(ctx, tx, k); err != nil {
+		return BoardCommitment{}, "", err
 	}
 	if err := tx.Commit(); err != nil {
 		return BoardCommitment{}, "", fmt.Errorf("add board commitment: %w", err)
@@ -479,6 +508,11 @@ func (s *Store) SetBoardCommitment(ctx context.Context, id string, done bool, no
 		return BoardCommitment{}, ErrNotFound
 	case err != nil:
 		return BoardCommitment{}, fmt.Errorf("set board commitment: %w", err)
+	}
+	if caseID != "" {
+		if err := markCommitmentSyncTx(ctx, tx, k); err != nil {
+			return BoardCommitment{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return BoardCommitment{}, fmt.Errorf("set board commitment: %w", err)

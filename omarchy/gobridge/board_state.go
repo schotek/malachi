@@ -8,6 +8,7 @@ import (
 
 	"github.com/schotek/malachi/ui/internal/board"
 	"github.com/schotek/malachi/ui/internal/calendar"
+	"github.com/schotek/malachi/ui/internal/tasks"
 	"github.com/schotek/malachi/ui/internal/toolbar"
 )
 
@@ -204,7 +205,10 @@ type BoardToday struct {
 	Title    string             `json:"title"`
 	Phrase   string             `json:"phrase"`
 	Calendar BoardTodayCalendar `json:"calendar"`
-	Tiles    []BoardTile        `json:"tiles"`
+	// Tasks is the line of today's tasks under the calendar's
+	// (board_tasks.go).
+	Tasks BoardTodayTasks `json:"tasks"`
+	Tiles []BoardTile     `json:"tiles"`
 	// Items are its list as the GTK page lists them (todayItems).
 	Items     []BoardTodayItem `json:"items"`
 	DueGroups []BoardDueGroup  `json:"dueGroups"`
@@ -325,6 +329,10 @@ type BoardSummary struct {
 	Text         string   `json:"text"`
 	TasksHeading string   `json:"tasksHeading"`
 	Tasks        []string `json:"tasks"`
+	// Items are Tasks with Add to Tasks… or the mark of a task made of
+	// each (board_tasks.go); AddTask the button's text.
+	Items   []BoardTaskItem `json:"items"`
+	AddTask string          `json:"addTask"`
 }
 
 // BoardPromises are the case's open commitments under their heading.
@@ -566,6 +574,7 @@ func (b *BoardBridge) State() BoardState {
 	}
 	out.Today = todayOf(vm, tr)
 	out.Today.Calendar = b.todayCalendarOf()
+	out.Today.Tasks = b.todayTasksOf()
 	return out
 }
 
@@ -739,7 +748,7 @@ func (b *BoardBridge) Detail() BoardDetail {
 	if out.Reply.Kind == "none" {
 		out.Suggest = b.suggestOf(*d)
 	}
-	out.Summary = BoardSummary{Tasks: []string{}}
+	out.Summary = BoardSummary{Tasks: []string{}, Items: b.caseTaskItems(*d), AddTask: tasks.AddToTasks(tr)}
 	if d.Summary != "" {
 		out.Summary.Heading, out.Summary.Text = board.SummaryHeading(tr), d.Summary
 	}

@@ -106,8 +106,8 @@ final class CalendarToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
     }
 
     /// The mode switch, once made (the window keeps its selection).
-    var modeItem: NSToolbarItemGroup? {
-        made[MainToolbar.ID.mode] as? NSToolbarItemGroup
+    var modeItem: ModeSwitchItem? {
+        made[MainToolbar.ID.mode] as? ModeSwitchItem
     }
 
     /// The items made so far, by identifier (the development hook).

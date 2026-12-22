@@ -114,13 +114,17 @@ const (
 	// FailLimit: the assistant's usage limit (of the user's plan) was
 	// reached.
 	FailLimit
+	// FailPromptTruncated: the AI server cut the request to the model's
+	// context window (api.FailurePromptTruncated), so the model saw only
+	// part of the instructions and the queue.
+	FailPromptTruncated
 )
 
 // TriageFailures lists every failure.
 var TriageFailures = []TriageFailure{
 	FailNotSignedIn, FailNotFound, FailToolsMissing, FailTimeout, FailCancelled,
 	FailDeclined, FailAssistantOff, FailBackend, FailStopped, FailNothingToDo,
-	FailNotesRefused, FailNoProgress, FailLimit,
+	FailNotesRefused, FailNoProgress, FailLimit, FailPromptTruncated,
 }
 
 // TriageFailed is how a run failed: "Triage failed: Claude Code is not
@@ -163,6 +167,11 @@ func TriageFailureText(f TriageFailure, tr Translator) string {
 		// sentence such as "Triage failed: %s.": the user's plan allows no
 		// more use of the assistant for now.
 		return tr.T("the assistant’s usage limit was reached")
+	case FailPromptTruncated:
+		// TRANSLATORS: why a triage failed, inside a sentence such as
+		// "Triage failed: %s.": the AI server cut the request to the
+		// model's context window.
+		return tr.T("the request did not fit the model’s context window")
 	}
 	return ""
 }

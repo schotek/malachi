@@ -120,6 +120,10 @@ func omcalInit(samples C.int, firstDay C.int) {
 		// The panel's calendar parts follow the new Calendar.
 		assistantBridge.calendarChanged()
 	}
+	if boardBridge != nil {
+		// The Board's Add to Tasks… needs the Calendar's task editor.
+		boardBridge.changed()
+	}
 }
 
 // omcalStop stops the calendar alone (its application object goes while
@@ -134,6 +138,9 @@ func omcalStop() {
 	}
 	if assistantBridge != nil {
 		assistantBridge.calendarChanged()
+	}
+	if boardBridge != nil {
+		boardBridge.changed()
 	}
 }
 
@@ -307,6 +314,26 @@ func omassistantAttach(config *C.char) C.int {
 		}
 	}
 	if assistantBridge == nil || !assistantBridge.AttachAssistant(cfg) {
+		return 0
+	}
+	return 1
+}
+
+// omassistantAttachSamples attaches the sample assistant over the samples
+// (assistant_samples.go AttachSampleAssistant) with config's JSON
+// ({"language"}); 1 when it was attached. Only main.cpp's run over the
+// samples calls it (MailApp::Options::assistantSamples), never a test that
+// did not ask.
+//
+//export omassistantAttachSamples
+func omassistantAttachSamples(config *C.char) C.int {
+	var cfg struct {
+		Language string `json:"language"`
+	}
+	if raw := cBytes(config); len(raw) > 0 && json.Unmarshal(raw, &cfg) != nil {
+		return 0
+	}
+	if assistantBridge == nil || !assistantBridge.AttachSampleAssistant(cfg.Language) {
 		return 0
 	}
 	return 1
@@ -491,6 +518,79 @@ func omrulesOffer(args *C.char) *C.char {
 	}
 	out, _ := json.Marshal(offer)
 	return C.CString(string(out))
+}
+
+// --- the web storage assistant -----------------------------------------------------
+
+// omstorageInit makes the web storage assistant's bridge (storage.go),
+// its calls through the call callback. One made before is stopped first.
+//
+//export omstorageInit
+func omstorageInit() {
+	if storageBridge != nil {
+		storageBridge.Stop()
+	}
+	caller.Open()
+	storageBridge = NewStorageBridge(host, loop, caller)
+}
+
+// omstorageStop stops the web storage assistant alone.
+//
+//export omstorageStop
+func omstorageStop() {
+	if storageBridge != nil {
+		storageBridge.Stop()
+		storageBridge = nil
+	}
+}
+
+// omstorageAction runs an action of the web storage assistant
+// (storage.go Action) with its arguments' JSON; 1 when it was taken.
+//
+//export omstorageAction
+func omstorageAction(name *C.char, args *C.char) C.int {
+	if storageBridge == nil || !storageBridge.Action(C.GoString(name), cBytes(args)) {
+		return 0
+	}
+	return 1
+}
+
+// --- the sync group ----------------------------------------------------------------
+
+// omsyncInit makes the sync group's bridge (syncgroup.go): Preferences →
+// Sync, its sheets and the main window's bar, its calls through the call
+// callback; it asks the daemon's status at once. One made before is
+// stopped first.
+//
+//export omsyncInit
+func omsyncInit() {
+	if syncBridge != nil {
+		syncBridge.Stop()
+	}
+	caller.Open()
+	syncBridge = NewSyncBridge(host, loop, caller)
+}
+
+// omsyncStop stops the sync group alone.
+//
+//export omsyncStop
+func omsyncStop() {
+	if syncBridge != nil {
+		syncBridge.Stop()
+		syncBridge = nil
+	}
+}
+
+// omsyncAction runs an action of the sync group (syncgroup.go Action)
+// with its arguments' JSON; 1 when it was taken. A password among the
+// arguments is passed on to the daemon's call and nowhere else.
+//
+//export omsyncAction
+func omsyncAction(name *C.char, args *C.char) C.int {
+	if syncBridge == nil || !syncBridge.Action(C.GoString(name), cBytes(args)) {
+		return 0
+	}
+	return 1
 }
 
 // --- the Contacts window ------------------------------------------------------------

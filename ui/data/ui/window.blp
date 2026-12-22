@@ -59,6 +59,14 @@ Adw.ApplicationWindow main_window {
 
     Adw.Bin update_bar {}
 
+    // The sync group's bar (window/syncgroup.go, syncctl State.Bar) over
+    // every mode: locked (Enter Password…), conflicts (Resolve…), a group
+    // that ended (Set Up Sync… on Preferences → Sync). Texts from Go.
+    Adw.Banner sync_group_banner {
+      revealed: false;
+      use-markup: false;
+    }
+
     Stack mode_stack {
       vexpand: true;
       transition-type: crossfade;
@@ -1300,6 +1308,41 @@ Adw.ApplicationWindow main_window {
           "caption",
           "dim-label",
         ]
+      }
+
+      // The drafts an assistant wrote that wait for the user
+      // (window/waiting_drafts.go): the text comes from Go, a click opens
+      // the draft or shows the Drafts folder.
+      Button status_drafts {
+        visible: false;
+        valign: center;
+
+        styles [
+          "flat",
+          "status-line",
+        ]
+
+        child: Box {
+          spacing: 8;
+
+          Image {
+            icon-name: "document-edit-symbolic";
+
+            styles [
+              "dim-label",
+            ]
+          }
+
+          Label status_drafts_label {
+            use-markup: false;
+            ellipsize: end;
+            max-width-chars: 60;
+
+            styles [
+              "caption",
+            ]
+          }
+        };
       }
 
       // Report an Issue opens the website's report form, the About

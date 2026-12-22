@@ -179,6 +179,17 @@ public:
     static constexpr char KeyPaneBoardListWidth[] = "pane-board-list-width";
     static constexpr char KeyPaneAssistantWidth[] = "pane-assistant-width";
     static constexpr char KeyPaneBoardDeadlinesWidth[] = "pane-board-deadlines-width";
+    static constexpr char KeyPaneCalendarSidebarWidth[] = "pane-calendar-sidebar-width";
+    // The Calendar's Tasks view (gobridge/tasks.go), keys of the gschema
+    // as in the other clients: whether it shows (calendar-view keeps the
+    // last of the four views: the gschema's enumeration has no fifth),
+    // whether tasks with a due date show in the Week and the Month, and
+    // after how many days a list's done tasks are hidden (0 never). No
+    // property: tasksSettingsChanged.
+    static constexpr char KeyCalendarTasksView[] = "calendar-tasks-view";
+    static constexpr char KeyTasksInCalendar[] = "tasks-in-calendar";
+    static constexpr char KeyTasksHideDoneDays[] = "tasks-hide-done-days";
+    static constexpr int TasksHideDoneMax = 365;
 
     // The nicks of the SearchScope and Density enumerations.
     static constexpr char SearchFolder[] = "folder";
@@ -413,6 +424,7 @@ signals:
     void assistantChanged();
     // One of the dragged widths (KeyPane*).
     void paneWidthsChanged();
+    void tasksSettingsChanged();
 
 private:
     QVariant held(const char *key) const;

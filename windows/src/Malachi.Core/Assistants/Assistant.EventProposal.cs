@@ -21,6 +21,13 @@ public static partial class Assistant
     /// </summary>
     public const string ProposeEventTool = "propose_event";
 
+    /// <summary>
+    /// The tool whose result names a task proposal
+    /// (<c>TaskProposalStore.ParseTaskProposalResult</c>; Go assistantpanel
+    /// controller.go), without the bridge's prefix.
+    /// </summary>
+    public const string ProposeTaskTool = "propose_task";
+
     private const string EventProposalHead = "event proposal ";
     private const string EventProposalTail = " is pending:";
 

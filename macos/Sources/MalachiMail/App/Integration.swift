@@ -18,6 +18,9 @@ final class Integration {
     /// The status line and its popover (window.blp `status_button`, at the
     /// bottom of the window here).
     let statusBar: StatusBarViewController
+    /// The drafts an assistant left: the status bar's hint
+    /// (waiting_drafts.go).
+    let waitingDrafts: WaitingDraftsController
     let notifications: NotificationService
     /// Reading: the message list, the loaded-message cache, the reader
     /// pane and the message windows (window.go's list and pane halves).
@@ -55,6 +58,12 @@ final class Integration {
     /// The invitations answered from a notification (Accept, Remove from
     /// Calendar) until the daemon answers (`Integration+Calendar.swift`).
     var notifiedAnswers: [InvitationController] = []
+    /// The banners across the top of the main window (the update check's,
+    /// the sync group's), made by the first that installs one
+    /// (`bannerStack()`).
+    var banners: MainBannerStack?
+    /// Removes the sync group's bar from the group's observers.
+    var syncBarObserver: (@MainActor () -> Void)?
 
     init(state: AppState, mainWindow: MainWindowController) {
         self.state = state
@@ -75,6 +84,7 @@ final class Integration {
         mailbox = MailboxController(client: state.client, settings: state.settings, sync: sync, toast: mainToast)
         sidebar = FolderSidebarViewController(mailbox: mailbox)
         statusBar = StatusBarViewController(sync: sync, mailbox: mailbox)
+        waitingDrafts = WaitingDraftsController(mailbox: mailbox)
         // The main window showing the board does not count as looking at
         // the folder (`Board.viewsMail`).
         notifications = NotificationService(settings: state.settings) { [weak mainWindow] in
@@ -113,6 +123,7 @@ final class Integration {
         wireConnection()
         wireNotifications()
         wireCalendarNotifications()
+        wireTaskNotifications()
         wireMailbox()
         wireStatusBar()
         wireReading()
@@ -126,6 +137,7 @@ final class Integration {
         wireCRM()
         wireContacts()
         wireUpdates()
+        wireSyncGroup()
         wireSignatures()
     }
 
@@ -245,6 +257,7 @@ final class Integration {
         tokens.append(hub.addConnectionState { [weak self] s in
             guard let self else { return }
             self.mailbox.handleConnection(s)
+            self.waitingDrafts.handleConnection(s)
             if case .connected = s {
                 self.openPendingNotified()
             }
@@ -269,6 +282,9 @@ final class Integration {
         listView.onActivateMessage = { [weak self] summary in
             self?.windows.openMessage(summary)
         }
+        // The rows of drafts without a copy yet are read from the model.
+        cache.pendingDraft = { [weak self] id in self?.mailbox.model.pendingDraft(id) }
+        list.onPendingDraftsListed = { [weak self] in self?.cache.evictPendingDrafts() }
         list.onActivateDraft = { [weak self] summary in
             self?.actions.openDraft(summary.id)
         }
@@ -373,6 +389,14 @@ final class Integration {
             editJiraAccount(account, parent: parent, requestToken: requestPassword)
             return
         }
+        if Integrations.rowFor(account).editor == .storage {
+            // A web storage account signs in again in its own assistant
+            // (sync.go `editAccount`, `signInAgain`).
+            StorageWizardWindowController.present(
+                from: parent, client: state.client, editing: account, confirmTrust: Self.confirmTrust(state.alerts)
+            ) { _, _ in }
+            return
+        }
         AccountWizardController.present(
             from: parent, client: state.client, editing: account, requestPassword: requestPassword,
             confirmTrust: Self.confirmTrust(state.alerts)
@@ -388,18 +412,39 @@ final class Integration {
         }
         statusBar.onShowOutbox = { [weak self] acc in
             guard let self, self.mailbox.model.outboxKey(acc) != nil else { return }
-            // The outbox shows in the list: the board gives way to the mail
-            // first, so the list that then shows the Outbox gets the keyboard.
-            if let mainWindow = self.mainWindow {
-                mainWindow.setMode(Board.mode(for: .showOutbox, current: mainWindow.mode))
+            self.showInList { $0.showOutbox(acc) }
+        }
+        // waiting_drafts.go `openWaitingDrafts`: the one draft opens in the
+        // compose window, several show the Drafts folder of the newest one's
+        // account.
+        statusBar.onWaitingDrafts = { [weak self] in
+            guard let self else { return }
+            switch PendingDraft.waitingOpens(self.waitingDrafts.drafts) {
+            case .draft(let d)?:
+                self.actions.editThreadDraft(d)
+            case .folder(let acc)?:
+                guard self.mailbox.model.folderByRole(acc, .drafts) != nil else { return }
+                self.showInList { $0.showDrafts(acc) }
+            case nil:
+                break
             }
-            _ = self.mailbox.showOutbox(acc)
-            // GTK shows the content pane (outerSplit.SetShowContent); here a
-            // list folded by a narrow window unfolds, or only the title
-            // would change.
-            if let split = self.mainWindow?.split, split.isListCollapsed {
-                split.toggleMessageList(nil)
-            }
+        }
+        statusBar.attachWaiting(waitingDrafts)
+    }
+
+    /// Shows a folder the status bar leads to. It shows in the list: the
+    /// board gives way to the mail first, so the list that then shows the
+    /// folder gets the keyboard.
+    private func showInList(_ select: (MailboxController) -> Bool) {
+        if let mainWindow {
+            mainWindow.setMode(Board.mode(for: .showOutbox, current: mainWindow.mode))
+        }
+        _ = select(mailbox)
+        // GTK shows the content pane (outerSplit.SetShowContent); here a
+        // list folded by a narrow window unfolds, or only the title would
+        // change.
+        if let split = mainWindow?.split, split.isListCollapsed {
+            split.toggleMessageList(nil)
         }
     }
 
@@ -472,6 +517,7 @@ final class Integration {
         })
         tokens.append(hub.addDraftsChanged { [weak self] d in
             self?.mailbox.handleDraftsChanged(d)
+            self?.waitingDrafts.refresh()
         })
     }
 
@@ -488,6 +534,7 @@ final class Integration {
             // (`MailboxController.hasAccounts`, set before the call).
             guard let self else { return }
             self.showNoAccountsPage(!self.mailbox.hasAccounts)
+            self.waitingDrafts.refresh()
         }
     }
 
@@ -561,6 +608,7 @@ final class Integration {
         c.integrationsPane.websiteFeatures = { window in WebsiteFeaturesDialog.show(for: window, state: state) }
         c.contactsPane.configure(state.contacts)
         c.rulesPane.configure(state.rules)
+        c.syncPane.configure(state.syncGroup)
         if state.settings.distribution.offersUpdates {
             c.generalPane.configureUpdates(state.updates)
         }

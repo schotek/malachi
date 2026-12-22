@@ -69,6 +69,15 @@ public enum DevelopmentStepKind
 
     /// <summary><c>shot=&lt;path&gt;</c>: the window as a PNG.</summary>
     Shot,
+
+    /// <summary><c>tasks</c>: the Calendar's Tasks view.</summary>
+    Tasks,
+
+    /// <summary><c>task-detail</c>: the Tasks view with the detail of its selected (else first) task.</summary>
+    TaskDetail,
+
+    /// <summary><c>task-editor</c> (New Task) or <c>task-editor:edit</c> (<see cref="DevelopmentStep.On"/>: Edit Task of the selected, else first, task).</summary>
+    TaskEditor,
 }
 
 /// <summary>One parsed step of <c>MALACHI_START</c>; <see cref="Name"/> is how it was written.</summary>
@@ -258,6 +267,14 @@ public static class DevelopmentStart
                 return new DevelopmentStep { Kind = DevelopmentStepKind.PrefsRules, Name = name };
             case "rules-editor":
                 return new DevelopmentStep { Kind = DevelopmentStepKind.RulesEditor, Name = name };
+            case "tasks":
+                return new DevelopmentStep { Kind = DevelopmentStepKind.Tasks, Name = name };
+            case "task-detail":
+                return new DevelopmentStep { Kind = DevelopmentStepKind.TaskDetail, Name = name };
+            case "task-editor":
+                return new DevelopmentStep { Kind = DevelopmentStepKind.TaskEditor, Name = name };
+            case "task-editor:edit":
+                return new DevelopmentStep { Kind = DevelopmentStepKind.TaskEditor, Name = name, On = true };
         }
         if (name.StartsWith("calendar:", StringComparison.Ordinal))
         {

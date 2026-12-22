@@ -75,7 +75,13 @@ func (s *messageService) List(ctx context.Context, p api.MessageListParams) (*ap
 	if err := s.b.decorateRows(ctx, a, items, out); err != nil {
 		return nil, err
 	}
-	return &api.MessageListResult{Messages: out, Page: api.PageInfo{NextCursor: next, Total: total}}, nil
+	res := &api.MessageListResult{Messages: out, Page: api.PageInfo{NextCursor: next, Total: total}}
+	if p.Page.Cursor == "" && listFilter == api.FilterAll {
+		if res.Drafts, err = s.b.pendingDrafts(ctx, a.ID, string(p.FolderID)); err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
 }
 
 // attachOutboxInfo fills MessageSummary.outbox for a listing of the
@@ -503,6 +509,7 @@ func toAPISummary(m store.Message) api.MessageSummary {
 		Size:           m.Size,
 		Invitation:     m.Invitation,
 		CrmSaved:       m.CrmSaved,
+		HasTask:        m.HasTask,
 		Signature:      listSignature(m.Signature),
 	}
 }

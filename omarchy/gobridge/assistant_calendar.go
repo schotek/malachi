@@ -184,9 +184,17 @@ func (a *AssistantBridge) calendarChanged() {
 
 // Notify takes the daemon's notifications that are the Assistant's:
 // notify.eventProposalChanged reads the proposal again
-// (Assistant.EventProposalChanged).
+// (Assistant.EventProposalChanged), notify.taskProposalChanged the task
+// proposal (assistant_tasks.go).
 func (a *AssistantBridge) Notify(method string, params json.RawMessage) {
-	if a.stopped || method != api.NotifyEventProposalChanged || a.panel == nil || a.panel.events == nil {
+	if a.stopped {
+		return
+	}
+	if method == api.NotifyTaskProposalChanged {
+		a.taskProposalChanged(params)
+		return
+	}
+	if method != api.NotifyEventProposalChanged || a.panel == nil || a.panel.events == nil {
 		return
 	}
 	var n api.EventProposalChangedNotification

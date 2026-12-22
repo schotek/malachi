@@ -8,7 +8,9 @@ import MalachiCore
 /// occurrences as bars spanning their days, in the lanes Core gives
 /// (`Cal.allDayLanes`); at least 36 pt, growing a lane at a time up to
 /// `CalendarMetrics.allDayMaxLanes`. A double click on its empty part asks
-/// for an all-day event that day.
+/// for an all-day event that day. Under the bars, a lane of the days'
+/// lines of tasks (U5, `Tasks.weekCell`; `CalendarTaskLineView`) when any
+/// day has one; never in the time grid.
 @MainActor
 final class CalendarAllDayView: NSView {
     /// The days of the range (midnights), as the grid's columns.
@@ -26,6 +28,14 @@ final class CalendarAllDayView: NSView {
     var onClick: ((AllDayBarView) -> Void)?
     /// A double click on the empty part of day `i`.
     var onDoubleClickDay: ((Int) -> Void)?
+    /// The days' lines of tasks, one per day (nil none); empty without any.
+    private(set) var taskLines: [Tasks.CellLine?] = []
+    private(set) var taskViews: [CalendarTaskLineView?] = []
+    /// A click on a line of tasks, its check box.
+    var onOpenTask: ((CalendarTaskLineView) -> Void)?
+    var onToggleTask: ((TaskID) -> Void)?
+    /// A day has a line of tasks: the row has a lane for them.
+    var hasTaskLines: Bool { taskLines.contains { $0 != nil } }
 
     override var isFlipped: Bool { true }
 
@@ -46,10 +56,41 @@ final class CalendarAllDayView: NSView {
         fatalError("not used")
     }
 
-    /// The row's height for `lanes` lanes.
-    static func height(lanes: Int) -> CGFloat {
-        let shown = CGFloat(min(lanes, CalendarMetrics.allDayMaxLanes))
+    /// The row's height for `lanes` lanes, and a lane for the tasks.
+    static func height(lanes: Int, tasks: Bool = false) -> CGFloat {
+        let shown = CGFloat(min(lanes, CalendarMetrics.allDayMaxLanes) + (tasks ? 1 : 0))
         return max(CalendarMetrics.allDayMinimum, 8 + shown * (CalendarMetrics.laneHeight + CalendarMetrics.laneGap))
+    }
+
+    /// The lines of tasks of the days (`TasksPageController.weekLines`);
+    /// the views are kept while the days' lines only change.
+    func setTaskLines(_ lines: [Tasks.CellLine?]) {
+        guard lines != taskLines else { return }
+        taskLines = lines
+        var views: [CalendarTaskLineView?] = []
+        for (i, l) in lines.enumerated() {
+            let old = i < taskViews.count ? taskViews[i] : nil
+            guard let l else {
+                old?.removeFromSuperview()
+                views.append(nil)
+                continue
+            }
+            if let old {
+                old.set(l)
+                views.append(old)
+                continue
+            }
+            let v = CalendarTaskLineView(line: l)
+            v.onOpen = { [weak self] v in self?.onOpenTask?(v) }
+            v.onToggle = { [weak self] id in self?.onToggleTask?(id) }
+            addSubview(v)
+            views.append(v)
+        }
+        for v in taskViews.dropFirst(lines.count) {
+            v?.removeFromSuperview()
+        }
+        taskViews = views
+        needsLayout = true
     }
 
     func set(days: [Date], bars new: [Cal.Bar], lanes: Int, color: (Occurrence) -> NSColor, label: (Occurrence) -> String,
@@ -99,6 +140,13 @@ final class CalendarAllDayView: NSView {
             let y = 4 + CGFloat(lane) * (CalendarMetrics.laneHeight + CalendarMetrics.laneGap)
             b.frame = NSRect(x: x, y: y, width: max(0, width), height: CalendarMetrics.laneHeight)
             b.isHidden = lane >= CalendarMetrics.allDayMaxLanes
+        }
+        // The tasks' lane under the bars' lanes shown.
+        let taskY = 4 + CGFloat(min(lanes, CalendarMetrics.allDayMaxLanes)) * (CalendarMetrics.laneHeight + CalendarMetrics.laneGap)
+        for (i, v) in taskViews.enumerated() {
+            guard let v else { continue }
+            let x = CalendarMetrics.axisWidth + CGFloat(i) * w + 2
+            v.frame = NSRect(x: x, y: taskY, width: max(4, w - 4), height: CalendarMetrics.laneHeight)
         }
     }
 

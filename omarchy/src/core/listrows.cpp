@@ -162,6 +162,12 @@ QString folderCountsText(const Catalog &tr, const Folder &f) {
                 QVariantList{f.unread, f.total});
 }
 
+QString taskPill(const Catalog &tr) {
+    // TRANSLATORS: the pill in the message list of a message that has an
+    // open task.
+    return tr.c(QStringLiteral("message list"), QStringLiteral("Task"));
+}
+
 RowMessage summaryMessage(const Catalog &tr, const MessageSummary &s) {
     RowMessage m;
     m.from = s.from;
@@ -176,6 +182,8 @@ RowMessage summaryMessage(const Catalog &tr, const MessageSummary &s) {
     m.invitation = s.invitation;
     m.crmSaved = s.crmSaved;
     m.signature = s.signature;
+    if (s.hasTask)
+        m.task = taskPill(tr);
     if (m.issue)
         m.unread = m.issue->unread;
     // model.go summaryMessage: invitationPreview(s, s.Snippet), the pill of
@@ -206,6 +214,8 @@ RowThread summaryThread(const Catalog &tr, const ThreadSummary &t, bool expanded
     r.expanded = expanded;
     r.loading = loading;
     r.draft = threadDraftBadge(tr, t);
+    if (t.taskCount > 0)
+        r.task = taskPill(tr);
     r.invitation = t.latest.invitation;
     r.signature = t.latest.signature;
     // thread_model.go summaryThread: invitationPreview(t.Latest, t.Snippet)

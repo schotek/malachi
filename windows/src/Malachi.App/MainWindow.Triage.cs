@@ -37,6 +37,8 @@
 //   so the window keeps no clock of its own.
 // - Toasts: a manual run's result or failure (not a declined consent: the
 //   user just said no). Automatic runs never toast; the strip says enough.
+//   A request cut to the model's context window is a dialog with Close
+//   instead (GTK showTriageAlert): its advice is too long for a toast.
 //
 // Nothing a run's assistant wrote is shown here: only the Core view's
 // counts and classes.
@@ -173,14 +175,24 @@ public sealed partial class MainWindow
     }
 
     // A run ended: a manual one's result as a toast, unless the user
-    // declined the consent. The state still says the run is active here;
-    // the result is the view's right after.
+    // declined the consent; a request cut to the model's context window as
+    // a dialog. The state still says the run is active here; the result is
+    // the view's right after.
     private void OnTriageEnded()
     {
         if (Triage.LastEnded is not { } e
             || e.Trigger != Board.TriageTrigger.Manual
             || e.Failure == Board.TriageFailure.Declined)
         {
+            return;
+        }
+        if (e.Failure == Board.TriageFailure.PromptTruncated)
+        {
+            DispatcherQueue.TryEnqueue(() => _ = state.Alerts.InformAsync(
+                this,
+                Board.Text.TriageFailed(Board.TriageFailure.PromptTruncated),
+                Assistant.ApiFailureTexts().PromptTruncated,
+                Board.Text.Close));
             return;
         }
         DispatcherQueue.TryEnqueue(() =>

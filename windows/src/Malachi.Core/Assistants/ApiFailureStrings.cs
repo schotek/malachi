@@ -62,4 +62,10 @@ public sealed record ApiFailureStrings
 
     /// <summary>The session ended (stopped, the connection closed).</summary>
     public required string Stopped { get; init; }
+
+    /// <summary>
+    /// The server cut the request to the model's context window (Ollama's
+    /// num_ctx), so the model saw only part of it.
+    /// </summary>
+    public required string PromptTruncated { get; init; }
 }

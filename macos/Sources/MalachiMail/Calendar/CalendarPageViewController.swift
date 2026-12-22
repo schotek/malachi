@@ -5,7 +5,7 @@ import AppKit
 import MalachiCore
 
 /// The Calendar mode's page (docs/calendar.md §5.3): a split view with the
-/// sidebar (240 pt; the mini month, the invitations and the calendars, M5)
+/// sidebar (280 pt, at least `ModeSwitch.sidebarMinimum`; the mini month, the invitations and the calendars, M5)
 /// and the content (the view: Day, Week, Month, Agenda or the search
 /// results, M5), and at its end the assistant panel while it is shown here
 /// (D28: the window's one panel moves in from the mail's split view).
@@ -27,8 +27,8 @@ import MalachiCore
 /// placeholder), `assistantSlot` for the window's panel.
 @MainActor
 final class CalendarPageViewController: NSSplitViewController {
-    static let sidebarDefault: CGFloat = 240
-    static let sidebarMinimum: CGFloat = 200
+    static let sidebarDefault: CGFloat = 280
+    static let sidebarMinimum: CGFloat = ModeSwitch.sidebarMinimum
     static let sidebarMaximum: CGFloat = 320
     static let contentMinimum: CGFloat = 360
 
@@ -64,6 +64,23 @@ final class CalendarPageViewController: NSSplitViewController {
     let sidebar = CalendarSidebarViewController()
     /// The content (M5), installed into `contentContainer`.
     let content = CalendarContentViewController()
+    /// The Tasks view (docs/plans/tasks.md §17), over the content's place
+    /// while it shows (`setTasks(shown:)`); the sidebar then has only the
+    /// tasks' groups and lists.
+    let tasksContent = TasksViewController()
+    /// The window's tasks, set before the page shows.
+    weak var tasks: TasksPageController? {
+        didSet {
+            tasksContent.page = tasks
+            sidebar.tasks = tasks
+            content.tasks = tasks
+            followTaskLines()
+        }
+    }
+    /// The two display settings of the tasks (any window or Preferences).
+    private var taskSettingsTokens: [Settings.ChangeToken] = []
+    /// The Tasks view shows instead of the calendar's view.
+    private(set) var tasksShown = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -94,6 +111,7 @@ final class CalendarPageViewController: NSSplitViewController {
         addSplitViewItem(assistant)
         sidebarContainer.install(self.sidebar)
         contentContainer.install(self.content)
+        self.content.installTasks(tasksContent)
         self.content.onOpen = { [weak self] o, anchor in
             self?.open(o, anchoredTo: anchor)
         }
@@ -102,7 +120,7 @@ final class CalendarPageViewController: NSSplitViewController {
     override func viewDidLayout() {
         super.viewDidLayout()
         fold(width: view.bounds.width)
-        // The sidebar's 240 pt once, at the first layout with a width.
+        // The sidebar's default width once, at the first layout with a width.
         guard !appliedDefaultWidth, splitView.bounds.width > 0, !sidebarItem.isCollapsed else { return }
         appliedDefaultWidth = true
         splitView.setPosition(Self.sidebarDefault, ofDividerAt: 0)
@@ -161,6 +179,53 @@ final class CalendarPageViewController: NSSplitViewController {
         shownView = controller.view
         sidebar.update()
         content.update(controller: controller, view: controller.view)
+    }
+
+    // MARK: The tasks' lines (U5)
+
+    /// The days' lines of tasks in Week, Day and Month follow the window's
+    /// tasks (`onCalendarLinesChange`) and the two display settings.
+    private func followTaskLines() {
+        taskSettingsTokens.forEach { $0.cancel() }
+        taskSettingsTokens = []
+        guard let tasks else { return }
+        tasks.onCalendarLinesChange = { [weak self] in self?.taskLinesChanged() }
+        if let settings = AppState.current?.settings {
+            taskSettingsTokens = [Settings.Key.tasksInCalendar, .tasksHideDoneDays].map { key in
+                settings.onChange(key) { [weak tasks] in tasks?.displaySettingsChanged() }
+            }
+        }
+        content.onOpenTask = { [weak self] v in self?.openTaskLine(v) }
+        content.onToggleTask = { [weak self] id in self?.tasks?.toggle(id) }
+    }
+
+    private func taskLinesChanged() {
+        guard isViewLoaded, !tasksShown else { return }
+        content.updateTaskLines()
+    }
+
+    /// A line's click: its task's detail beside it; the month's count line
+    /// shows the Tasks view.
+    private func openTaskLine(_ v: CalendarTaskLineView) {
+        guard let wc = view.window?.windowController as? MainWindowController else { return }
+        if let id = v.line.row?.id {
+            wc.openTaskDetail(id, anchor: v)
+        } else {
+            wc.showTasks()
+        }
+    }
+
+    /// Shows the Tasks view in the content's place (or the calendar's view
+    /// again); the sidebar follows.
+    func setTasks(shown: Bool) {
+        _ = view
+        tasksShown = shown
+        content.showTasks(shown)
+        sidebar.tasksShown = shown
+        sidebar.update()
+        if shown {
+            tasksContent.update()
+        }
     }
 
     /// A click on an occurrence (a block, a bar, a pill, a row): it becomes
@@ -235,7 +300,7 @@ final class CalendarPageViewController: NSSplitViewController {
             "  calendar sidebar \(r(sidebarContainer.view)) collapsed \(sidebarItem.isCollapsed)",
             "  calendar content \(r(contentContainer.view))",
             "  calendar assistant collapsed \(assistantItem.isCollapsed) panel \(assistantSlot.content != nil)",
-        ] + sidebar.developmentFrames + content.developmentFrames
+        ] + sidebar.developmentFrames + (tasksShown ? tasksContent.developmentFrames : content.developmentFrames)
     }
 }
 
@@ -247,12 +312,25 @@ final class CalendarPageViewController: NSSplitViewController {
 final class CalendarContentViewController: NSViewController {
     weak var controller: CalendarController?
     var onOpen: ((Occurrence, NSView) -> Void)?
+    /// A click on a day's line of tasks, its check box.
+    var onOpenTask: ((CalendarTaskLineView) -> Void)?
+    var onToggleTask: ((TaskID) -> Void)?
+    /// The window's tasks, for the lines of Week, Day and Month.
+    weak var tasks: TasksPageController? {
+        didSet {
+            week.tasks = tasks
+            month.tasks = tasks
+        }
+    }
 
     let week = CalendarWeekView()
     let month = CalendarMonthView()
     let agenda = CalendarAgendaViewController()
     private let emptyView = CalendarEmptyView()
     private var current: NSView?
+    /// The Tasks view, over the views while `tasksShown`.
+    private var tasksView: NSView?
+    private(set) var tasksShown = false
 
     override func loadView() {
         let root = NSView()
@@ -278,6 +356,10 @@ final class CalendarContentViewController: NSViewController {
         agenda.onOpen = open
         week.onNewEvent = { [weak self] t, origin in self?.controller?.newEvent(at: t, origin: origin) }
         month.onNewEvent = { [weak self] d in self?.controller?.newEvent(at: d, origin: .monthCell) }
+        week.allDay.onOpenTask = { [weak self] v in self?.onOpenTask?(v) }
+        week.allDay.onToggleTask = { [weak self] id in self?.onToggleTask?(id) }
+        month.onOpenTask = { [weak self] v in self?.onOpenTask?(v) }
+        month.onToggleTask = { [weak self] id in self?.onToggleTask?(id) }
         view = root
     }
 
@@ -307,10 +389,46 @@ final class CalendarContentViewController: NSViewController {
                 shown = agenda.view
             }
         }
-        guard shown !== current else { return }
-        current?.isHidden = true
-        shown.isHidden = false
-        current = shown
+        if shown !== current {
+            current?.isHidden = true
+            current = shown
+        }
+        shown.isHidden = tasksShown
+    }
+
+    /// The tasks' answer arrived: the lines of the view on show.
+    func updateTaskLines() {
+        guard isViewLoaded else { return }
+        switch current {
+        case week?: week.updateTaskLines()
+        case month?: month.updateTaskLines()
+        default: break
+        }
+    }
+
+    /// Takes the Tasks view in, hidden (the page's `setTasks(shown:)`).
+    func installTasks(_ vc: NSViewController) {
+        _ = view
+        addChild(vc)
+        let v = vc.view
+        v.translatesAutoresizingMaskIntoConstraints = false
+        v.isHidden = true
+        view.addSubview(v)
+        NSLayoutConstraint.activate([
+            v.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            v.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            v.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            v.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+        tasksView = v
+    }
+
+    /// The Tasks view in place of the view on show, or back.
+    func showTasks(_ on: Bool) {
+        _ = view
+        tasksShown = on
+        current?.isHidden = on
+        tasksView?.isHidden = !on
     }
 
     /// The view of occurrence `key` in what shows.

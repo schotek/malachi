@@ -50,7 +50,14 @@
   const richHTML = /<(h[1-6]|ul|ol|li|b|strong|i|em|a|table|blockquote)[\s>]/i;
   document.addEventListener('paste', e => {
     const d = e.clipboardData;
-    if (!d || Array.from(d.types || []).includes('Files')) return;
+    if (d && Array.from(d.types || []).includes('Files')) {
+      if (Array.from(d.items || []).some(i => i.kind === 'file' && /^image\//i.test(i.type))) {
+        e.preventDefault();
+        post({type: 'pasteImage'});
+      }
+      return;
+    }
+    if (!d) return;
     const text = d.getData('text/plain');
     if (!text || !markdownHint.test(text) || richHTML.test(d.getData('text/html') || '')) return;
     e.preventDefault();

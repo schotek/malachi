@@ -401,7 +401,13 @@ func (b *Bridge) CalDAVState() any {
 // trustState writes the confirmation (confirmCalDAVTrust, the account
 // assistant's msgids).
 func (b *Bridge) trustState(req calendarctl.TrustRequest) *TrustState {
-	h := b.host
+	return trustStateOf(b.host, req, b.now(), b.loc)
+}
+
+// trustStateOf writes the confirmation of req with the host's catalogs,
+// the certificate's dates in loc relative to now: the CalDAV sheet's and
+// the web storage assistant's (storage.go).
+func trustStateOf(h Host, req calendarctl.TrustRequest, now time.Time, loc *time.Location) *TrustState {
 	c := *req.Problem.Cert
 	list := slices.DeleteFunc(slices.Clone(req.Servers), func(s string) bool { return s == "" })
 	servers := strings.Join(list, ", ")
@@ -432,8 +438,7 @@ func (b *Bridge) trustState(req calendarctl.TrustRequest) *TrustState {
 	add(h.C("certificate", "Issued to"), certtrust.IssuedTo(c), false)
 	add(h.C("certificate", "Issued by"), c.Issuer, false)
 	if !c.NotBefore.IsZero() && !c.NotAfter.IsZero() {
-		now := b.now()
-		period := fmt.Sprintf(h.C("certificate", "%s to %s"), b.shortDate(c.NotBefore, now), b.shortDate(c.NotAfter, now))
+		period := fmt.Sprintf(h.C("certificate", "%s to %s"), shortDateIn(h, loc, c.NotBefore, now), shortDateIn(h, loc, c.NotAfter, now))
 		add(h.C("certificate", "Valid"), period, false)
 		out.NotBefore, out.NotAfter = c.NotBefore.UTC().Format(time.RFC3339), c.NotAfter.UTC().Format(time.RFC3339)
 	}
@@ -443,20 +448,20 @@ func (b *Bridge) trustState(req calendarctl.TrustRequest) *TrustState {
 	return out
 }
 
-// shortDate is widget.FormatDate: the time for today, "2 Sep" within the
-// year, "2025-09-02" otherwise, in the local zone and the user's language.
-func (b *Bridge) shortDate(t, now time.Time) string {
+// shortDateIn is widget.FormatDate: the time for today, "2 Sep" within the
+// year, "2025-09-02" otherwise, in loc and the user's language.
+func shortDateIn(h Host, loc *time.Location, t, now time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	t, now = t.In(b.loc), now.In(b.loc)
+	t, now = t.In(loc), now.In(loc)
 	ty, tm, td := t.Date()
 	ny, nm, nd := now.Date()
 	switch {
 	case ty == ny && tm == nm && td == nd:
-		return b.host.Strftime(t, b.host.T("%H:%M"))
+		return h.Strftime(t, h.T("%H:%M"))
 	case ty == ny:
-		return b.host.Strftime(t, b.host.T("%-d %b"))
+		return h.Strftime(t, h.T("%-d %b"))
 	}
-	return b.host.Strftime(t, b.host.T("%Y-%m-%d"))
+	return h.Strftime(t, h.T("%Y-%m-%d"))
 }

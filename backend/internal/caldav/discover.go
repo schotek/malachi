@@ -525,8 +525,14 @@ type AccountInfo struct {
 	// DefaultCalendar is the href of schedule-default-calendar-URL, "".
 	DefaultCalendar string
 	Calendars       []Calendar // ≤ api.MaxCalendarsPerAccount, VEVENT collections only
-	// Skipped counts collections left out: not VEVENT, over the limit.
+	// Skipped counts collections left out of Calendars: not VEVENT, over
+	// the limit.
 	Skipped int
+	// TaskLists are the collections whose component set holds VTODO (or
+	// that name none: every component), ≤ api.MaxTaskListsPerAccount in
+	// the server's order; a collection of VEVENT and VTODO is in Calendars
+	// as well. IsDefault is always false.
+	TaskLists []Calendar
 }
 
 // Result is the answer of account.listCalDAVCalendars.
@@ -641,22 +647,14 @@ func (c *Client) ListCalendars(ctx context.Context) (*AccountInfo, error) {
 		if samePath(r.Href, hu.EscapedPath()) || !r.Props.Is(TypeCalendar) {
 			continue
 		}
+		if r.Props.HasComponent("VTODO") && len(info.TaskLists) < api.MaxTaskListsPerAccount {
+			info.TaskLists = append(info.TaskLists, collectionOf(r))
+		}
 		if !r.Props.HasComponent("VEVENT") || len(info.Calendars) >= api.MaxCalendarsPerAccount {
 			info.Skipped++
 			continue
 		}
-		cal := Calendar{
-			Href: r.Href, Name: r.Props.DisplayName, Color: r.Props.Color,
-			Access: api.CalendarAccessRead, CTag: r.Props.CTag, SyncToken: r.Props.SyncToken,
-			Timezone: r.Props.Timezone, Components: r.Props.Components,
-			SupportsSync: r.Props.SupportsReport(ReportSyncCollection),
-		}
-		if r.Props.CanWrite() {
-			cal.Access = api.CalendarAccessWrite
-		}
-		if cal.Name == "" {
-			cal.Name = hrefName(r.Href)
-		}
+		cal := collectionOf(r)
 		cal.IsDefault = info.DefaultCalendar != "" && samePath(info.DefaultCalendar, r.Href)
 		info.Calendars = append(info.Calendars, cal)
 	}
@@ -667,6 +665,25 @@ func (c *Client) ListCalendars(ctx context.Context) (*AccountInfo, error) {
 		return nil, errNotCalDAV
 	}
 	return info, nil
+}
+
+// collectionOf is a calendar collection of the home set as a Calendar
+// (IsDefault false): read only unless its privileges allow writing, named
+// by its href's last segment when it has no displayname.
+func collectionOf(r Response) Calendar {
+	c := Calendar{
+		Href: r.Href, Name: r.Props.DisplayName, Color: r.Props.Color,
+		Access: api.CalendarAccessRead, CTag: r.Props.CTag, SyncToken: r.Props.SyncToken,
+		Timezone: r.Props.Timezone, Components: r.Props.Components,
+		SupportsSync: r.Props.SupportsReport(ReportSyncCollection),
+	}
+	if r.Props.CanWrite() {
+		c.Access = api.CalendarAccessWrite
+	}
+	if c.Name == "" {
+		c.Name = hrefName(r.Href)
+	}
+	return c
 }
 
 // trustedURL resolves a URL the server named and refuses one on an

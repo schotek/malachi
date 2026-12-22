@@ -55,16 +55,22 @@ public struct AccountsChangedNotification: Codable, Sendable, Equatable {
 }
 
 /// api.DraftsChangedNotification (`notify.draftsChanged`): drafts of the
-/// account that reply to a stored message were saved, deleted, sent or
-/// linked to a board case, from any client (the MCP bridge too).
-/// `threadIds` empty = any thread of the account.
+/// account were saved, deleted, sent or linked to a board case, from any
+/// client (the MCP bridge too). `threadIds` empty = any thread of the
+/// account. A client showing the account's Drafts folder lists it again
+/// after every one (`MessageListResult.drafts`).
 public struct DraftsChangedNotification: Codable, Sendable, Equatable {
     public var accountId: AccountID
     @NullAsEmpty public var threadIds: [ThreadID]
+    /// true: no thread's drafts changed (a new message or a forward was
+    /// saved, deleted or sent), only what the Drafts folder lists;
+    /// `threadIds` is empty and no conversation need be asked for again.
+    public var listOnly: Bool?
 
-    public init(accountId: AccountID, threadIds: [ThreadID] = []) {
+    public init(accountId: AccountID, threadIds: [ThreadID] = [], listOnly: Bool? = nil) {
         self.accountId = accountId
         self.threadIds = threadIds
+        self.listOnly = listOnly
     }
 }
 

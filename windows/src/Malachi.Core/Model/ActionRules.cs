@@ -19,6 +19,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Malachi.Core.Api;
 using Malachi.Core.IssueTrackers;
+using Malachi.Core.Selections;
 
 namespace Malachi.Core.Model;
 
@@ -57,6 +58,10 @@ public static class ActionRules
         if (!on || row is null)
         {
             return IdleActionState(model);
+        }
+        if (PendingDraft.Is(row.Message.Id))
+        {
+            return PendingActionState(model);
         }
         var s = row.Message;
         var outbox = model.InOutbox(s);
@@ -121,6 +126,37 @@ public static class ActionRules
         };
         var supported = Capabilities.Supported(situation);
         return new ActionFlags { Comment = supported.Comment, Unsupported = UnsupportedActions(supported) };
+    }
+
+    /// <summary>
+    /// The actions several selected rows allow (selection.go
+    /// <c>selectionState</c>): <see cref="Selection.CombineAccounts"/>, but
+    /// nothing with a pending draft among them (pending_drafts.go
+    /// <c>severalWithPending</c>).
+    /// </summary>
+    public static ActionFlags SelectionState(IReadOnlyList<ListRow> rows, MailModel model)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(model);
+        if (rows.Count < 2)
+        {
+            return MessageActionState(rows.Count == 1 ? rows[0] : null, model);
+        }
+        if (rows.Any(r => PendingDraft.Is(r.Message.Id)))
+        {
+            return IdleActionState(model) with { Count = rows.Count, On = true, Pending = true };
+        }
+        return Selection.CombineAccounts(
+            [.. rows.Select(r => MessageActionState(r, model))],
+            [.. rows.Select(r => r.Message.AccountId)]);
+    }
+
+    // pending_drafts.go pendingActionState: a pending draft's row opens (in
+    // the compose window) and can be discarded, nothing else.
+    private static ActionFlags PendingActionState(MailModel model)
+    {
+        var idle = IdleActionState(model);
+        return idle with { Count = 1, On = true, Open = true, Pending = true, Trash = !idle.Unsupported.HasFlag(MessageActionKind.Trash) };
     }
 
     // unsupportedActions: the actions supported leaves out.

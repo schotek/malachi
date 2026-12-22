@@ -56,7 +56,8 @@ final class AssistantActions {
     /// A message action on the list's selection: a conversation row's
     /// folder members, newest first (`ListController.selectedIDs` hands
     /// them oldest first, fetched first when not known yet), or the one
-    /// message. Never an Outbox message: it is not on the server yet.
+    /// message. Never an Outbox message or a pending draft: it is not on the
+    /// server yet (`MailModel.isMail`).
     func ask(_ action: Assistant.Action, from window: NSWindow?) {
         let (target, ok) = state.assistant.pick(needsBridge: true)
         if target == .app {
@@ -66,7 +67,7 @@ final class AssistantActions {
             return
         }
         list.selectedIDs { [weak self] rows, ids in
-            guard let self, let first = rows.first, !rows.contains(where: { self.model.inOutbox($0.message) }) else { return }
+            guard let self, let first = rows.first, rows.allSatisfy({ self.model.isMail($0.message) }) else { return }
             if rows.count > 1 {
                 // Several rows (one account): newest first; Draft a Reply…
                 // answers one message (Assistant.messageActionsFor).
@@ -81,7 +82,7 @@ final class AssistantActions {
 
     /// A message action on one message (a message window).
     func ask(_ action: Assistant.Action, about s: MessageSummary, from window: NSWindow?) {
-        guard !model.inOutbox(s) else { return }
+        guard model.isMail(s) else { return }
         let (target, ok) = state.assistant.pick(needsBridge: true)
         if target == .app {
             if ok {

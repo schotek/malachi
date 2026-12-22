@@ -185,6 +185,13 @@ const QList<Spec> &specs() {
          false, true},
         {Settings::KeyPaneBoardDeadlinesWidth, Kind::Int, 0, 0, Settings::WindowSizeMax, {}, &Settings::paneWidthsChanged,
          false, true},
+        {Settings::KeyPaneCalendarSidebarWidth, Kind::Int, 0, 0, Settings::WindowSizeMax, {},
+         &Settings::paneWidthsChanged, false, true},
+        // The three below are keys of the gschema (the other clients' too).
+        {Settings::KeyCalendarTasksView, Kind::Bool, false, 0, 0, {}, &Settings::tasksSettingsChanged},
+        {Settings::KeyTasksInCalendar, Kind::Bool, true, 0, 0, {}, &Settings::tasksSettingsChanged},
+        {Settings::KeyTasksHideDoneDays, Kind::Int, 7, 0, Settings::TasksHideDoneMax, {},
+         &Settings::tasksSettingsChanged, true},
     };
     return all;
 }

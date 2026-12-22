@@ -104,6 +104,7 @@ public sealed partial class MainWindow : Window
         InitializeMode();
         // The update check's banner and question (MainWindow.Updates.cs).
         InitializeUpdates();
+        InitializeSyncGroup();
         // The bars as the user arranged them (MainWindow.Toolbars.cs).
         InitializeToolbars();
     }

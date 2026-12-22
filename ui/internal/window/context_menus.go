@@ -46,6 +46,7 @@ var messageMenuActions = map[contextmenu.ItemID]string{
 	contextmenu.CrmEditLinks: "win." + crmActionEditLinks,
 	contextmenu.CrmRemove:    "win." + crmActionRemove,
 	contextmenu.CreateRule:   "win.create-rule",
+	contextmenu.CreateTask:   "win." + createTaskAction,
 }
 
 // menuTriggers are the keys that open a row's menu.
@@ -172,6 +173,8 @@ func (w *Window) showMessageMenu(r *gtk.ListBoxRow, x, y float64) {
 	if a := w.actions["create-rule"]; a != nil {
 		a.SetEnabled(s.OfferRule)
 	}
+	// Create Task… for one message (tasks_links.go).
+	s.OfferTask = w.refreshCreateTask(true)
 	labels := contextmenu.Labels{Comment: st.comment, Flagged: st.flagged, Outbox: st.outbox, Count: st.count}
 	m := gio.NewMenu()
 	for _, g := range contextmenu.MessageItems(s) {

@@ -376,6 +376,9 @@ func (w *Window) editAccount(id api.AccountID) {
 	case editorAI:
 		w.editAIAccount(a, false)
 		return
+	case editorStorage:
+		accountwizard.NewStorageEdit(w.client, w.log, a).Present(w)
+		return
 	}
 	accountwizard.NewEdit(w.client, w.log, a).Present(w)
 }
@@ -491,6 +494,11 @@ func (w *Window) signInAgain(kind signin.Kind, reason api.ErrorCode, id api.Acco
 		accountwizard.NewEwayEdit(w.client, w.log, a).Present(w)
 		return
 	}
+	// A web storage account signs in again in its own assistant.
+	if a, ok := w.model.account(id); ok && accountEditor(a) == editorStorage {
+		accountwizard.NewStorageEdit(w.client, w.log, a).Present(w)
+		return
+	}
 	// An AI provider account's key is replaced in its own dialog.
 	if a, ok := w.model.account(id); ok && accountEditor(a) == editorAI {
 		w.editAIAccount(a, true)
@@ -519,18 +527,18 @@ func (w *Window) signInAgain(kind signin.Kind, reason api.ErrorCode, id api.Acco
 	}
 }
 
-// startBrowserSignIn (calendarScopes: with the calendar scopes) opens the sign-in page of an account of the backend's
+// startBrowserSignIn (scopes: also the calendar's or the tasks') opens the sign-in page of an account of the backend's
 // own sign-in: a fresh one from account.oauthStart (the daemon hands back
 // the session it is already waiting on), or fallback, the notification's
 // authUrl, when the daemon cannot answer. The daemon completes the sign-in
 // by itself; the banner goes away with the next notify.syncState.
-func (w *Window) startBrowserSignIn(id api.AccountID, fallback string, calendarScopes bool) {
+func (w *Window) startBrowserSignIn(id api.AccountID, fallback string, scopes signInScopes) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), signInStartTimeout)
 		defer cancel()
 		var res api.AccountOAuthStartResult
 		err := w.client.Call(ctx, api.MethodAccountOAuthStart,
-			api.AccountOAuthStartParams{AccountID: id, BrowserPage: accountwizard.BrowserPage(), Calendar: calendarScopes}, &res)
+			api.AccountOAuthStartParams{AccountID: id, BrowserPage: accountwizard.BrowserPage(), Calendar: scopes.Calendar, Tasks: scopes.Tasks}, &res)
 		glib.IdleAdd(func() {
 			uri := res.AuthURL
 			if err != nil {

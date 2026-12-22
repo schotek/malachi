@@ -272,8 +272,8 @@ final class MainToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate, NSM
 
     /// The Mail/Board switch, once the toolbar made it; the window keeps
     /// its selected segment in step with the mode.
-    var modeItem: NSToolbarItemGroup? {
-        items[ID.mode] as? NSToolbarItemGroup
+    var modeItem: ModeSwitchItem? {
+        items[ID.mode] as? ModeSwitchItem
     }
 
     /// Shows whether the list is filtered: the filter icon filled in the
@@ -1001,6 +1001,12 @@ final class MainToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate, NSM
         m.addItem(withTitle: mn(L10n.T("Mark as _Unread")), action: Action.markAsUnread, keyEquivalent: "")
         m.addItem(withTitle: mn(L10n.T("Mark as _Read")), action: Action.markAsRead, keyEquivalent: "")
         m.addItem(.separator())
+        // The tasks (docs/plans/tasks.md U15; GTK's More Actions has it):
+        // the main window's only, not a message window's (as Omarchy).
+        if splitView != nil {
+            m.addItem(withTitle: Tasks.createTaskFromMessage, action: Action.createTask, keyEquivalent: "")
+            m.addItem(.separator())
+        }
         m.addItem(withTitle: mn(L10n.T("Load _Images")), action: Action.loadImages, keyEquivalent: "")
         m.addItem(withTitle: mn(L10n.T("Always Load Images From This _Sender")), action: Action.trustSender, keyEquivalent: "")
         return m

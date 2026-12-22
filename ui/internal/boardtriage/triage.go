@@ -52,6 +52,11 @@ func Wire(t Trigger) api.BoardTrigger {
 	return api.TriggerAuto
 }
 
+// PromptTruncatedReason is the reason of a provider's session whose
+// server cut the request to the model's context window
+// (ui/internal/apiassistant: "api_" and api.FailurePromptTruncated).
+const PromptTruncatedReason = "api_" + string(api.FailurePromptTruncated)
+
 // RunError is the class board.runEnd records for a run that failed with f
 // (api.BoardRunError).
 func RunError(f board.TriageFailure) api.BoardRunError {

@@ -69,8 +69,9 @@ enum BoardCaseMenu {
     }
 
     /// The deadline's items after a separator: Add Deadline to Calendar…
-    /// while it offers that, Show in Calendar once its event exists;
-    /// nothing for a case without a deadline.
+    /// while it offers that, Show in Calendar once its event exists, and
+    /// Add Deadline to Tasks… while that is offered; nothing for a case
+    /// without a deadline.
     static func addDeadlineItems(to menu: NSMenu, for id: Board.CaseID, actions: BoardActions) {
         if actions.canAddToCalendar(id) {
             menu.addItem(.separator())
@@ -81,6 +82,16 @@ enum BoardCaseMenu {
             menu.addItem(.separator())
             menu.addItem(BoardMenuAction.item(Board.Text.showInCalendar) {
                 actions.showDeadlineEvent(id)
+            })
+        }
+        // Add Deadline to Tasks… beside the calendar's
+        // (Tasks/BoardTaskLinks.swift).
+        if actions.canAddDueTask(id) {
+            if !actions.canAddToCalendar(id), !actions.canShowDeadlineEvent(id) {
+                menu.addItem(.separator())
+            }
+            menu.addItem(BoardMenuAction.item(Tasks.deadlineToTasksMenu) {
+                actions.addTaskFromDue(id)
             })
         }
     }

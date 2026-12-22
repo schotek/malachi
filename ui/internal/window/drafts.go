@@ -27,7 +27,7 @@ import (
 // message instead.
 func (w *Window) openDraft(id api.MessageID) {
 	s, ok := w.summary(id)
-	if !ok || w.composing[id] {
+	if !ok || w.composing[id] || w.editPending(id) {
 		return
 	}
 	w.composing[id] = true

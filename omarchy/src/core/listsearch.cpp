@@ -131,6 +131,7 @@ void ListState::setSearchResults(const SearchQueryResult &result) {
     search.hits.clear();
     search.hits.reserve(result.results.size());
     setMessages(takeHits(result.results), result.page);
+    pendingDrafts.clear();
 }
 
 int ListState::appendSearchResults(const SearchQueryResult &result) {

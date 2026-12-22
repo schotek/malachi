@@ -317,8 +317,17 @@ public static partial class Board
         /// <summary>The calendar event the user made of the deadline (<c>board.linkEvent</c>); null when none.</summary>
         public CalendarEventId? DueEvent { get; init; }
 
+        /// <summary>The task the user made of the deadline (<c>board.linkTask</c>); null when none (Go <c>DueTask</c>).</summary>
+        public TaskId? DueTask { get; init; }
+
+        /// <summary>That task is done (or cancelled) (Go <c>DueTaskDone</c>).</summary>
+        public bool DueTaskDone { get; init; }
+
         /// <summary>The tasks and questions.</summary>
         public IReadOnlyList<string> Tasks { get; init => field = value ?? []; } = [];
+
+        /// <summary>The tasks the user made of items of <see cref="Tasks"/> (Item is the index into Tasks; Go <c>TaskLinks</c>).</summary>
+        public IReadOnlyList<BoardTaskLink> TaskLinks { get; init => field = value ?? []; } = [];
 
         /// <summary>Names the assistant (a model name); "" when unknown.</summary>
         public string Source { get; init; } = "";
@@ -337,6 +346,7 @@ public static partial class Board
             other is not null && State == other.State && Title == other.Title && Summary == other.Summary
             && Why == other.Why && Due == other.Due && DueQuote == other.DueQuote && DueMessage == other.DueMessage
             && DueAllDay == other.DueAllDay && DueStarts == other.DueStarts && DueEvent == other.DueEvent
+            && DueTask == other.DueTask && DueTaskDone == other.DueTaskDone && SameList(TaskLinks, other.TaskLinks)
             && SameList(Tasks, other.Tasks) && Source == other.Source && At == other.At && Stale == other.Stale;
 
         /// <inheritdoc/>
@@ -531,6 +541,15 @@ public static partial class Board
         /// summed them when it listed; null when no run reported any.
         /// </summary>
         public BoardUsageTotal? Usage24h { get; init; }
+
+        /// <summary>
+        /// Until when another computer of the sync group triages the board
+        /// (docs/api.md §4.25); null: none.
+        /// </summary>
+        public DateTimeOffset? ElsewhereUntil { get; init; }
+
+        /// <summary>The name of that computer, untrusted display text; null: none.</summary>
+        public string? ElsewhereName { get; init; }
     }
 
     /// <summary>Everything a source knows at one moment.</summary>

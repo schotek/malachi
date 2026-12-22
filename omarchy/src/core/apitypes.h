@@ -101,7 +101,7 @@ struct SyncStatusResult {
 // --- accounts --------------------------------------------------------------
 
 // api.AccountKind. An empty kind on the wire is Imap.
-enum class AccountKind { Unknown, Imap, Graph, Jira, CalDav, Eway, Ai };
+enum class AccountKind { Unknown, Imap, Graph, Jira, CalDav, Eway, Ai, Storage };
 
 AccountKind accountKindFromName(const QString &name);
 

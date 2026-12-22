@@ -1,0 +1,359 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Vladislav Janeček
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Port of omarchy/src/app/qml/StorageWizardWindow.qml and GTK's
+ui/data/ui/storage_wizard.blp; the flow, the calls and the texts are Core's
+StorageWizardController (ui/internal/storagectl). The Add Web Storage
+assistant (docs/plans/web-storage.md §2.2) as an owned modal window of
+560×560 like the other assistants (CalDAVWizardWindow.xaml): the title bar
+with the assistant's title and Back while there is a page to go back to;
+one scrolling column clamped to 512 px with the page's heading, the error
+as a warning InfoBar with Trust Certificate… after an untrusted
+certificate, and one of three pages: the server address; the sign-in (Sign
+In with Browser with Cancel while the browser runs, or the user name and
+the (app) password, and the account name); the folder browser (the path as
+a breadcrumb, Up One Level, New Folder…, the folders, the suggested folder,
+Sign In Again when editing). At the bottom the call under way, the page's
+button (the default, accented) and Cancel, in the order of a Windows
+dialog. Everything from the server is plain text.
+-->
+<Window
+    x:Class="Malachi.App.Wizard.StorageWizardWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Malachi.App.Controls"
+    xmlns:l="using:Malachi.App.Localization"
+    xmlns:res="using:Malachi.App.Resources"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+    <Grid x:Name="Root" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.Resources>
+            <ResourceDictionary>
+                <ResourceDictionary.MergedDictionaries>
+                    <ResourceDictionary Source="ms-appx:///Preferences/SettingsStyles.xaml" />
+                </ResourceDictionary.MergedDictionaries>
+            </ResourceDictionary>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TitleBar
+            x:Name="Header"
+            Grid.Row="0"
+            AutomationProperties.AutomationId="StorageWizardHeader"
+            BackRequested="OnBackRequested"
+            IsBackButtonVisible="False"
+            IsPaneToggleButtonVisible="False" />
+
+        <ScrollViewer
+            Grid.Row="1"
+            AutomationProperties.AutomationId="StorageWizard"
+            HorizontalScrollBarVisibility="Disabled"
+            HorizontalScrollMode="Disabled"
+            IsTabStop="False"
+            VerticalScrollBarVisibility="Auto">
+            <!-- A Grid between the ScrollViewer and the clamped column: a ScrollViewer centres a child with a MaxWidth of its own off to the side. -->
+            <Grid>
+                <StackPanel
+                    MaxWidth="512"
+                    Padding="24,12,24,16"
+                    Spacing="14">
+                    <!-- The header: the storage's symbol, the page's heading, the server found. -->
+                    <Grid Margin="0,0,0,6" ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw"
+                            FontSize="34"
+                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                            Glyph="{x:Bind res:Icons.Glyph('folder-remote')}" />
+                        <StackPanel
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Spacing="2">
+                            <TextBlock
+                                x:Name="PageTitleText"
+                                AutomationProperties.AutomationId="StoragePageTitle"
+                                AutomationProperties.HeadingLevel="Level1"
+                                Style="{StaticResource Title1LabelStyle}"
+                                TextWrapping="WrapWholeWords" />
+                            <TextBlock
+                                x:Name="SubtitleText"
+                                AutomationProperties.AutomationId="StorageServerFound"
+                                Style="{StaticResource DimCaptionLabelStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- The error, with Trust Certificate… after an untrusted certificate. -->
+                    <InfoBar
+                        x:Name="ErrorBar"
+                        AutomationProperties.AutomationId="StorageError"
+                        IsClosable="False"
+                        IsOpen="False"
+                        Severity="Warning">
+                        <InfoBar.ActionButton>
+                            <Button
+                                x:Name="TrustButton"
+                                AutomationProperties.AutomationId="StorageTrust"
+                                Click="OnTrustClick"
+                                Visibility="Collapsed" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
+
+                    <!-- The server page. -->
+                    <StackPanel
+                        x:Name="ServerPanel"
+                        Spacing="{StaticResource SettingsCardSpacing}"
+                        Visibility="Collapsed">
+                        <tk:SettingsCard x:Name="ServerRow">
+                            <TextBox
+                                x:Name="ServerBox"
+                                MinWidth="{StaticResource SettingsEntryWidth}"
+                                AutomationProperties.AutomationId="StorageServer"
+                                InputScope="Url"
+                                IsSpellCheckEnabled="False"
+                                IsTextPredictionEnabled="False"
+                                KeyDown="OnFieldKeyDown"
+                                TextChanged="OnServerChanged" />
+                        </tk:SettingsCard>
+                        <TextBlock
+                            x:Name="ServerProblemText"
+                            AutomationProperties.AutomationId="StorageServerProblem"
+                            AutomationProperties.LiveSetting="Polite"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                            Style="{StaticResource DimCaptionLabelStyle}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
+                    </StackPanel>
+
+                    <!-- The sign-in page. -->
+                    <StackPanel
+                        x:Name="SignInPanel"
+                        Spacing="10"
+                        Visibility="Collapsed">
+                        <!-- The browser sign-in (a Nextcloud). -->
+                        <StackPanel x:Name="BrowserPanel" Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button
+                                    x:Name="BrowserButton"
+                                    AutomationProperties.AutomationId="StorageSignInWithBrowser"
+                                    Click="OnBrowserClick"
+                                    Style="{StaticResource AccentButtonStyle}" />
+                                <Button
+                                    x:Name="CancelSignInButton"
+                                    AutomationProperties.AutomationId="StorageCancelSignIn"
+                                    Click="OnCancelSignInClick"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                            <TextBlock
+                                x:Name="BrowserHintText"
+                                Style="{StaticResource DimCaptionLabelStyle}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                x:Name="SignedInAsText"
+                                AutomationProperties.AutomationId="StorageSignedInAs"
+                                AutomationProperties.LiveSetting="Polite"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                            <HyperlinkButton
+                                x:Name="UseAppPasswordLink"
+                                Padding="0"
+                                AutomationProperties.AutomationId="StorageUseAppPassword"
+                                Click="OnUseAppPasswordClick" />
+                        </StackPanel>
+
+                        <!-- The user name and the (app) password. -->
+                        <StackPanel
+                            x:Name="ManualPanel"
+                            Spacing="{StaticResource SettingsCardSpacing}"
+                            Visibility="Collapsed">
+                            <TextBlock
+                                x:Name="AppPasswordHintText"
+                                Margin="0,0,0,6"
+                                Style="{StaticResource DimCaptionLabelStyle}"
+                                TextWrapping="Wrap" />
+                            <tk:SettingsCard x:Name="UsernameRow">
+                                <TextBox
+                                    x:Name="UsernameBox"
+                                    MinWidth="{StaticResource SettingsEntryWidth}"
+                                    AutomationProperties.AutomationId="StorageUsername"
+                                    IsSpellCheckEnabled="False"
+                                    IsTextPredictionEnabled="False"
+                                    KeyDown="OnFieldKeyDown"
+                                    TextChanged="OnCredentialsChanged" />
+                            </tk:SettingsCard>
+                            <tk:SettingsCard x:Name="PasswordRow">
+                                <PasswordBox
+                                    x:Name="PasswordField"
+                                    MinWidth="{StaticResource SettingsEntryWidth}"
+                                    AutomationProperties.AutomationId="StoragePassword"
+                                    KeyDown="OnFieldKeyDown"
+                                    PasswordChanged="OnPasswordChanged" />
+                            </tk:SettingsCard>
+                            <HyperlinkButton
+                                x:Name="UseBrowserLink"
+                                Padding="0"
+                                AutomationProperties.AutomationId="StorageUseBrowser"
+                                Click="OnUseBrowserClick" />
+                        </StackPanel>
+
+                        <tk:SettingsCard x:Name="NameRow">
+                            <TextBox
+                                x:Name="NameBox"
+                                MinWidth="{StaticResource SettingsEntryWidth}"
+                                AutomationProperties.AutomationId="StorageName"
+                                IsSpellCheckEnabled="False"
+                                KeyDown="OnFieldKeyDown"
+                                TextChanged="OnNameChanged" />
+                        </tk:SettingsCard>
+                    </StackPanel>
+
+                    <!-- The folder page. -->
+                    <StackPanel
+                        x:Name="FolderPanel"
+                        Spacing="10"
+                        Visibility="Collapsed">
+                        <BreadcrumbBar
+                            x:Name="Crumbs"
+                            AutomationProperties.AutomationId="StorageCrumbs"
+                            ItemClicked="OnCrumbClicked" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                x:Name="UpButton"
+                                AutomationProperties.AutomationId="StorageUp"
+                                Click="OnUpClick">
+                                <FontIcon FontSize="14" Glyph="{x:Bind res:Icons.Glyph('go-up')}" />
+                            </Button>
+                            <Button x:Name="NewFolderButton" AutomationProperties.AutomationId="StorageNewFolder">
+                                <Button.Flyout>
+                                    <Flyout x:Name="NewFolderFlyout" Opened="OnNewFolderOpened">
+                                        <StackPanel Width="280" Spacing="8">
+                                            <TextBlock
+                                                x:Name="NewFolderTitleText"
+                                                AutomationProperties.HeadingLevel="Level2"
+                                                Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                            <TextBox
+                                                x:Name="NewFolderBox"
+                                                AutomationProperties.AutomationId="StorageNewFolderName"
+                                                IsSpellCheckEnabled="False"
+                                                KeyDown="OnNewFolderKeyDown"
+                                                TextChanged="OnNewFolderChanged" />
+                                            <TextBlock
+                                                x:Name="NewFolderProblemText"
+                                                AutomationProperties.LiveSetting="Polite"
+                                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                                Style="{StaticResource DimCaptionLabelStyle}"
+                                                TextWrapping="Wrap"
+                                                Visibility="Collapsed" />
+                                            <Button
+                                                x:Name="CreateButton"
+                                                HorizontalAlignment="Right"
+                                                AutomationProperties.AutomationId="StorageCreateFolder"
+                                                Click="OnCreateClick"
+                                                Style="{StaticResource AccentButtonStyle}" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                        <ListView
+                            x:Name="FolderList"
+                            MinHeight="120"
+                            MaxHeight="260"
+                            AutomationProperties.AutomationId="StorageFolders"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{ThemeResource ControlCornerRadius}"
+                            IsItemClickEnabled="True"
+                            ItemClick="OnFolderClick"
+                            SelectionMode="None" />
+                        <TextBlock
+                            x:Name="EmptyText"
+                            AutomationProperties.AutomationId="StorageEmpty"
+                            Style="{StaticResource DimLabelStyle}"
+                            Visibility="Collapsed" />
+                        <TextBlock
+                            x:Name="TruncatedText"
+                            AutomationProperties.AutomationId="StorageTruncated"
+                            Style="{StaticResource DimCaptionLabelStyle}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
+                        <Button
+                            x:Name="SuggestButton"
+                            AutomationProperties.AutomationId="StorageCreateSuggested"
+                            Click="OnSuggestClick"
+                            Visibility="Collapsed" />
+                        <TextBlock
+                            x:Name="FolderNoteText"
+                            Style="{StaticResource DimCaptionLabelStyle}"
+                            TextWrapping="Wrap" />
+                        <HyperlinkButton
+                            x:Name="SignInAgainLink"
+                            Padding="0"
+                            AutomationProperties.AutomationId="StorageSignInAgain"
+                            Click="OnSignInAgainClick"
+                            Visibility="Collapsed" />
+                    </StackPanel>
+
+                    <TextBlock
+                        x:Name="PinnedText"
+                        AutomationProperties.AutomationId="StoragePinned"
+                        Style="{StaticResource DimCaptionLabelStyle}"
+                        TextWrapping="Wrap"
+                        Visibility="Collapsed" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- The call under way, the page's button (the default) and Cancel, in the order of a Windows dialog. -->
+        <Grid
+            Grid.Row="2"
+            Margin="12"
+            ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ProgressRing
+                x:Name="ProgressSpinner"
+                Width="16"
+                Height="16"
+                VerticalAlignment="Center"
+                IsActive="False"
+                Visibility="Collapsed" />
+            <TextBlock
+                x:Name="ProgressText"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="StorageProgress"
+                AutomationProperties.LiveSetting="Polite"
+                Style="{StaticResource DimLabelStyle}"
+                TextTrimming="CharacterEllipsis" />
+            <Button
+                x:Name="PrimaryButton"
+                Grid.Column="2"
+                AutomationProperties.AutomationId="StoragePrimary"
+                Click="OnPrimaryClick"
+                IsEnabled="False"
+                Style="{StaticResource AccentButtonStyle}" />
+            <Button
+                x:Name="CancelButton"
+                Grid.Column="3"
+                l:MnemonicLabel.Text="{l:T Msgid='_Cancel'}"
+                AutomationProperties.AutomationId="StorageCancel"
+                Click="OnCancelClick" />
+        </Grid>
+
+        <controls:ToastHost x:Name="ToastsHost" Grid.Row="1" />
+    </Grid>
+</Window>

@@ -259,18 +259,29 @@ public final class RulesController {
         let ids = Rules.moved(rules.map(\.id), from: from, to: to)
         guard ids != rules.map(\.id) else { return nil }
         let before = rules
+        gen += 1 // an older list must not undo it
+        let my = gen
         rules = ids.compactMap { id in before.first { $0.id == id } }
         observers.notify()
         pending += 1
         defer { pending -= 1 }
         do {
             let res = try await caller.call(API.RulesReorder.self, RulesReorderParams(ids: ids), timeout: nil)
+            guard my == gen else {
+                // The list changed while the order was saved (a delete,
+                // another move, a reload): the answer's list is older than
+                // what is shown, so it is read again rather than put back.
+                refresh()
+                return nil
+            }
             rules = res.rules
             observers.notify()
             return nil
         } catch {
-            rules = before
-            observers.notify()
+            if my == gen {
+                rules = before
+                observers.notify()
+            }
             refresh()
             return Rules.errorText(error, failed: Rules.saveFailedText)
         }
@@ -283,6 +294,7 @@ public final class RulesController {
         return await write(id) {
             _ = try await $0.call(API.RulesDelete.self, RulesDeleteParams(id: id), timeout: nil)
             self.rules.removeAll { $0.id == id }
+            self.gen += 1 // an older list (a reorder's answer) must not bring it back
         } failed: { Rules.errorText($0, failed: Rules.saveFailedText) }
     }
 

@@ -120,9 +120,16 @@ extension MainWindowController {
         page.willResize(toWidth: window.contentLayoutRect.width)
         content.setMode(.calendar, page: page)
         page.contentContainer.setOverlay(toasts)
+        // The Tasks view (its sidebar group shows in every view): shown as
+        // the user left it (`calendar-tasks-view`).
+        enterTasks()
         installCalendarToolbar()
         calendarToolbar.update()
-        restoreCalendarFocus(in: window)
+        if tasksPageShown {
+            focusTasks()
+        } else {
+            restoreCalendarFocus(in: window)
+        }
     }
 
     /// Puts the Calendar's toolbar into the window and makes its sidebar
@@ -130,7 +137,8 @@ extension MainWindowController {
     /// split view has just come (back) into the window.
     func installCalendarToolbar() {
         guard let window else { return }
-        let tb = calendarToolbar.toolbar
+        // The Tasks view has a toolbar of its own (no Today, ‹ › or views).
+        let tb = tasksPageShown ? tasksToolbar.toolbar : calendarToolbar.toolbar
         if window.toolbar !== tb {
             window.toolbar = tb
         }
@@ -262,6 +270,7 @@ extension MainWindowController {
     /// chosen): ✦ follows, and a panel no longer allowed folds.
     func calendarAssistantAllowed(_ allowed: Bool) {
         calendarExtras.toolbar?.setAssistant(visible: allowed)
+        tasksExtras.toolbar?.setAssistant(visible: allowed)
         if !allowed {
             calendarExtras.page?.hideAssistant()
         }

@@ -242,6 +242,9 @@ func (w *Window) discardThreadDraft(d api.Draft) {
 // flat mode (no row shows a conversation).
 func (w *Window) onDraftsChanged(n api.DraftsChangedNotification) {
 	m := &w.model
+	if w.pendingDraftsChanged(n) || n.ListOnly {
+		return
+	}
 	if !m.grouped || m.loading || (m.listFolder.Account != n.AccountID && !m.listIsUnified()) {
 		return
 	}

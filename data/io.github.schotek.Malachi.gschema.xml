@@ -359,5 +359,21 @@
       <summary>Calendar and contacts offers the user turned down</summary>
       <description>An account id and calendar or contacts, joined by a colon, for each offer to sync answered with Not Now; the Calendar and the Contacts window no longer show it.</description>
     </key>
+    <key name="tasks-in-calendar" type="b">
+      <default>true</default>
+      <summary>Show tasks in the Week and Month views</summary>
+      <description>Whether the Calendar's Week, Day and Month views show the tasks due on each day under the all-day events.</description>
+    </key>
+    <key name="tasks-hide-done-days" type="i">
+      <default>7</default>
+      <range min="0" max="365"/>
+      <summary>Days after which done tasks are hidden</summary>
+      <description>A done task disappears from its list this many days after it was done; 0 keeps done tasks.</description>
+    </key>
+    <key name="calendar-tasks-view" type="b">
+      <default>false</default>
+      <summary>The Tasks view was shown last</summary>
+      <description>Whether the window showed the Tasks view when the application was last used; it opens there again.</description>
+    </key>
   </schema>
 </schemalist>

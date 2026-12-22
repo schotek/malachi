@@ -471,3 +471,18 @@ msgstr "Адреси повідомлення"
 #: omarchy/src/app/printbridge.cpp
 msgid "The document could not be printed."
 msgstr "Не вдалося надрукувати документ."
+
+#. TRANSLATORS: Preferences, Integrations: heading of the group whose switches let the Claude apps read the user's mail through the Model Context Protocol (MCP).
+#: omarchy/src/core/preferencesmodel.cpp
+msgid "Mail Access for AI (MCP)"
+msgstr "Доступ ШІ до пошти (MCP)"
+
+#. TRANSLATORS: Preferences, Integrations: heading of the list of services that can be connected (Jira, a CalDAV calendar, web storage, AI providers).
+#: omarchy/src/core/preferencesmodel.cpp
+msgid "Add a Service"
+msgstr "Додати службу"
+
+#. TRANSLATORS: Preferences, Integrations: under a web storage's name, after its server; %s is the one folder Malachi Mail uses there.
+#: omarchy/src/core/integrations.cpp
+msgid "Folder %s"
+msgstr "Тека %s"

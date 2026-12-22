@@ -50,21 +50,37 @@ func (c *Client) Put(ctx context.Context, href string, data []byte, etag string)
 	return c.put(ctx, href, data, etag, "text/calendar; charset=utf-8", api.MaxICSBytes, (*Client).Get)
 }
 
+// PutRead is Put that also returns the server's copy when it read one:
+// stored is the object of the following GET when the answer named no
+// strong ETag (the server may have rewritten what it stored, RFC 4791
+// §5.3.4), nil when the answer's ETag is that of data as sent.
+func (c *Client) PutRead(ctx context.Context, href string, data []byte, etag string) (newETag string, stored *Object, err error) {
+	return c.putRead(ctx, href, data, etag, "text/calendar; charset=utf-8", api.MaxICSBytes, (*Client).Get)
+}
+
 // put is Put of one object of contentType, at most maxBytes; get reads it
 // back when the answer has no strong ETag.
 func (c *Client) put(ctx context.Context, href string, data []byte, etag, contentType string, maxBytes int,
 	get func(*Client, context.Context, string) (Object, error)) (string, error) {
+	tag, _, err := c.putRead(ctx, href, data, etag, contentType, maxBytes, get)
+	return tag, err
+}
+
+// putRead is put returning the object get read back (nil when the
+// answer had a strong ETag).
+func (c *Client) putRead(ctx context.Context, href string, data []byte, etag, contentType string, maxBytes int,
+	get func(*Client, context.Context, string) (Object, error)) (string, *Object, error) {
 	if len(data) == 0 || len(data) > maxBytes {
-		return "", api.NewError(api.CodeInvalidArgument, "caldav: object empty or over %d bytes", maxBytes)
+		return "", nil, api.NewError(api.CodeInvalidArgument, "caldav: object empty or over %d bytes", maxBytes)
 	}
 	u, err := c.URL(href)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	h := map[string]string{"If-None-Match": "*"}
 	if etag != "" {
 		if cleanToken(etag, maxETagBytes) != etag {
-			return "", api.NewError(api.CodeInvalidArgument, "caldav: unusable etag")
+			return "", nil, api.NewError(api.CodeInvalidArgument, "caldav: unusable etag")
 		}
 		h = map[string]string{"If-Match": etag}
 	}
@@ -73,16 +89,16 @@ func (c *Client) put(ctx context.Context, href string, data []byte, etag, conten
 		contentType: contentType,
 	})
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if e := strongETag(a.header.Get("ETag")); e != "" {
-		return e, nil
+		return e, nil, nil
 	}
 	o, err := get(c, ctx, u.String())
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	return o.ETag, nil
+	return o.ETag, &o, nil
 }
 
 // Delete removes the object at href; with etag only that version

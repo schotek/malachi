@@ -90,8 +90,8 @@ type Grant struct {
 	IDToken      string
 	Email        string
 	// Scope is the "scope" of the token response, cleaned (the requested
-	// set when the response named none); HasCalendarScope and
-	// HasContactsScope read it.
+	// set when the response named none); HasCalendarScope,
+	// HasContactsScope and HasTasksScope read it.
 	Scope string
 }
 
@@ -131,6 +131,14 @@ type StartRequest struct {
 	// is invalidArgument. A pending session of the same Key is reused
 	// only with the same Contacts.
 	Contacts bool
+	// Tasks also asks for the provider's tasks scopes
+	// (docs/plans/tasks.md §4.3; Microsoft Tasks.ReadWrite). It combines
+	// with Calendar and Contacts as they combine with each other: a
+	// sign-in that turns the tasks on asks for every scope the account
+	// already has, so the new grant keeps them. A provider without them
+	// (Google, for now) is invalidArgument. A pending session of the same
+	// Key is reused only with the same Tasks.
+	Tasks bool
 	// OnComplete, when set, runs once on success from the session's
 	// goroutine, before waiters are released. An error fails the session
 	// with it (an *api.Error keeps its code, anything else is
@@ -273,6 +281,16 @@ func (t *TokenSource) ContactsConsent(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	return HasContactsScope(s), nil
+}
+
+// TasksConsent reports whether the stored sign-in allows tasks access
+// (HasTasksScope of GrantedScope).
+func (t *TokenSource) TasksConsent(ctx context.Context) (bool, error) {
+	s, err := t.impl.grantedScope(ctx)
+	if err != nil {
+		return false, err
+	}
+	return HasTasksScope(s), nil
 }
 
 // Invalidate drops the cached access token (a server refused it).

@@ -173,6 +173,19 @@ void CalendarBridge::handle(const QString &kind, const QByteArray &json) {
             m_sink->withdraw(o.value("key").toString());
     } else if (kind == QLatin1String("present")) {
         emit presentRequested();
+    } else if (kind == QLatin1String("tasksState")) {
+        m_tasks = o.toVariantMap();
+        emit tasksChanged();
+    } else if (kind == QLatin1String("taskDetailState")) {
+        m_taskDetail = o.toVariantMap();
+        emit taskDetailChanged();
+    } else if (kind == QLatin1String("taskEditorState")) {
+        m_taskEditor = o.toVariantMap();
+        emit taskEditorChanged();
+    } else if (kind == QLatin1String("taskEditorRaise")) {
+        emit taskEditorRaised();
+    } else if (kind == QLatin1String("taskShowMessage")) {
+        emit showTaskMessage(o.value("account").toString(), o.value("message").toString());
     }
 }
 
@@ -187,6 +200,12 @@ void CalendarBridge::setNotifications(NotificationSink *sink) {
     // (calendar_alerts.go): it stays due for the other clients.
 }
 
+// An event's alert (alert-…) or a task's reminder (task-alert-…): the
+// calendar's notifications; the sink's others are the mail's.
+static bool isAlertKey(const QString &key) {
+    return key.startsWith(QLatin1String("alert-")) || key.startsWith(QLatin1String("task-alert-"));
+}
+
 void CalendarBridge::showAlert(const QJsonObject &alert) {
     // presentAlert: the archive already left it out with notifications
     // off (Enabled); the sound goes with it under its own key, as the
@@ -195,7 +214,7 @@ void CalendarBridge::showAlert(const QJsonObject &alert) {
         return;
     Note note;
     note.key = alert.value("key").toString();
-    if (!note.key.startsWith(QLatin1String("alert-")))
+    if (!isAlertKey(note.key))
         return;
     note.title = notiftext::capped(alert.value("title").toString().trimmed());
     note.body = notiftext::capped(alert.value("body").toString().trimmed());
@@ -213,9 +232,11 @@ void CalendarBridge::showAlert(const QJsonObject &alert) {
 
 void CalendarBridge::alertActivated(const QString &key, const QString &which, const QStringList &target) {
     // The sink's other notifications are the mail Notifier's.
-    if (!key.startsWith(QLatin1String("alert-")))
+    if (!isAlertKey(key))
         return;
-    action(QStringLiteral("alertActivated"),
+    // A task's reminder (task-alert-…) or an event's alert (alert-…).
+    action(key.startsWith(QLatin1String("task-alert-")) ? QStringLiteral("taskAlertActivated")
+                                                        : QStringLiteral("alertActivated"),
            {{QStringLiteral("key"), key}, {QStringLiteral("action"), which}, {QStringLiteral("target"), target}});
 }
 

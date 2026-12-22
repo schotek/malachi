@@ -35,6 +35,7 @@ check's banner (MainWindow.Updates.cs), shown in every mode.
     xmlns:main="using:Malachi.App.Main"
     xmlns:reader="using:Malachi.App.Reader"
     xmlns:res="using:Malachi.App.Resources"
+    xmlns:tasks="using:Malachi.App.Tasks"
     xmlns:tk="using:CommunityToolkit.WinUI.Controls">
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -115,6 +116,16 @@ check's banner (MainWindow.Updates.cs), shown in every mode.
                         AutomationProperties.AutomationId="ModeCalendar">
                         <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('x-office-calendar')}" />
                     </ToggleButton>
+                    <!-- The Tasks view after Calendar (MainWindow.Tasks.cs): a page
+                         of the Calendar mode, not a mode of its own. -->
+                    <ToggleButton
+                        x:Name="ModeTasksButton"
+                        Width="40"
+                        Height="32"
+                        Padding="0"
+                        AutomationProperties.AutomationId="ModeTasks">
+                        <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('checkbox-checked')}" />
+                    </ToggleButton>
                 </StackPanel>
                 <Grid
                     x:Name="SearchArea"
@@ -165,20 +176,38 @@ check's banner (MainWindow.Updates.cs), shown in every mode.
              newer version or a notice as information, a security release
              as a warning; its buttons in the reference's order, the first
              the accent one. The title is plain text and wraps. -->
-        <InfoBar
-            x:Name="UpdateBar"
-            Grid.Row="1"
-            AutomationProperties.AutomationId="UpdateBanner"
-            IsClosable="False"
-            IsOpen="False">
-            <InfoBar.Content>
-                <reader:WrapBox
-                    x:Name="UpdateBarButtons"
-                    Margin="0,0,0,8"
-                    ChildSpacing="8"
-                    LineSpacing="8" />
-            </InfoBar.Content>
-        </InfoBar>
+        <!-- The sync group's bar (ui/internal/syncctl State.Bar;
+             MainWindow.SyncGroup.cs) stands under it in the same row: a
+             locked group with Enter Password…, conflicts with Resolve…, a
+             group that ended with Set Up Sync… (Preferences → Sync). -->
+        <StackPanel Grid.Row="1">
+            <InfoBar
+                x:Name="UpdateBar"
+                AutomationProperties.AutomationId="UpdateBanner"
+                IsClosable="False"
+                IsOpen="False">
+                <InfoBar.Content>
+                    <reader:WrapBox
+                        x:Name="UpdateBarButtons"
+                        Margin="0,0,0,8"
+                        ChildSpacing="8"
+                        LineSpacing="8" />
+                </InfoBar.Content>
+            </InfoBar>
+            <InfoBar
+                x:Name="SyncGroupBar"
+                AutomationProperties.AutomationId="SyncGroupBanner"
+                IsClosable="False"
+                IsOpen="False"
+                Severity="Warning">
+                <InfoBar.ActionButton>
+                    <Button
+                        x:Name="SyncGroupBarButton"
+                        AutomationProperties.AutomationId="SyncGroupBannerAction"
+                        Click="OnSyncGroupBarClick" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+        </StackPanel>
 
         <Grid x:Name="ModeHost" Grid.Row="2">
             <!-- assistant_split: the assistant panel on the right of the panes
@@ -313,6 +342,10 @@ check's banner (MainWindow.Updates.cs), shown in every mode.
             <calendars:CalendarPage
                 x:Name="CalendarView"
                 AutomationProperties.AutomationId="CalendarPage"
+                Visibility="Collapsed" />
+            <tasks:TasksPage
+                x:Name="TasksView"
+                AutomationProperties.AutomationId="TasksPage"
                 Visibility="Collapsed" />
         </Grid>
 

@@ -107,10 +107,11 @@ func (b *bridge) listAccounts(ctx context.Context, _ *mcp.CallToolRequest, _ noA
 	}{Accounts: make([]accountOut, 0, len(res.Accounts))}
 	notes := b.accountNotes(ctx)
 	for _, a := range res.Accounts {
-		if a.Config.Protocol() == api.AccountAI {
+		if k := a.Config.Protocol(); k == api.AccountAI || k == api.AccountStorage {
 			// An AI provider account is the daemon's own assistant's
-			// (docs/api.md §4.18): not mail, nothing a model reads or acts
-			// on, so it is not listed.
+			// (docs/api.md §4.18), a storage account the daemon's own
+			// files (§4.24): not mail, nothing a model reads or acts on,
+			// so they are not listed.
 			continue
 		}
 		out.Accounts = append(out.Accounts, accountOut{

@@ -4,7 +4,7 @@
 import AppKit
 import MalachiCore
 
-/// The Calendar's sidebar (docs/calendar.md §5.3), 240 pt: the mini month,
+/// The Calendar's sidebar (docs/calendar.md §5.3), 280 pt: the mini month,
 /// the section Invitations with the row Unanswered and its count badge
 /// (the controller's Unanswered filter), then per account a heading with
 /// the kind capsule (`accountHeaderBadge`: M365, GOOGLE, CALDAV) and its
@@ -25,6 +25,14 @@ final class CalendarSidebarViewController: NSViewController {
     /// "Sync a Microsoft 365 account's calendars…": unset, Settings opens
     /// (its first page is Accounts).
     var onSyncMicrosoft: (() -> Void)?
+    /// The window's tasks: their group (smart groups and task lists) ends
+    /// the sidebar in every view (Omarchy CalendarSidebar.qml).
+    weak var tasks: TasksPageController?
+    /// The Tasks view shows: the sidebar has only the tasks' group (the
+    /// mini month, the invitations, the calendars and Add Calendar… hide).
+    var tasksShown = false
+    /// A click on a group or a list of the tasks: the Tasks view with it.
+    var onTasksScope: ((Tasks.Scope) -> Void)?
 
     private let miniMonth = MiniMonthView()
     private let stack = FillStackView()
@@ -33,6 +41,8 @@ final class CalendarSidebarViewController: NSViewController {
     private var shownFilter: CalendarController.Filter?
     private var unansweredRow: SidebarRowButton?
     private var syncOfferRows: [SidebarSyncOfferRow] = []
+    private var shownTasks: Tasks.Sidebar?
+    private var shownTasksMode = false
 
     override func loadView() {
         let root = NSView()
@@ -78,9 +88,12 @@ final class CalendarSidebarViewController: NSViewController {
         // The mini month redraws by itself; the rows only when they change
         // (not on every step through the weeks).
         s.miniMonth = shown?.miniMonth ?? s.miniMonth
-        if shown != s || shownFilter != c.filter {
+        let t = tasks?.view.sidebar
+        if shown != s || shownFilter != c.filter || shownTasks != t || shownTasksMode != tasksShown {
             shown = s
             shownFilter = c.filter
+            shownTasks = t
+            shownTasksMode = tasksShown
             rebuild(s, filter: c.filter)
         }
     }
@@ -91,6 +104,10 @@ final class CalendarSidebarViewController: NSViewController {
             v.removeFromSuperview()
         }
         syncOfferRows = []
+        if tasksShown {
+            addTasks()
+            return
+        }
         stack.addArrangedSubview(miniMonth)
         stack.setCustomSpacing(10, after: miniMonth)
 
@@ -149,6 +166,18 @@ final class CalendarSidebarViewController: NSViewController {
         let holder = NSStackView(views: [add, NSView()])
         holder.orientation = .horizontal
         stack.addArrangedSubview(holder)
+        stack.setCustomSpacing(10, after: holder)
+        addTasks()
+    }
+
+    /// The tasks' group (`TaskSidebarRows`), selected rows marked only
+    /// while the Tasks view shows.
+    private func addTasks() {
+        guard let tasks, let t = shownTasks else { return }
+        TaskSidebarRows.add(
+            t, to: stack, viewShown: tasksShown,
+            onScope: { [weak self] scope in self?.onTasksScope?(scope) },
+            onVisible: { [weak tasks] id, on in tasks?.view.setVisible(id, on) })
     }
 
     @objc private func showAddMenu(_ sender: NSButton) {

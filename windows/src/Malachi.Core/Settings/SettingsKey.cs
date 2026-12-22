@@ -167,6 +167,15 @@ public enum SettingsKey
     /// <summary><c>account-services-dismissed</c>: <see cref="SettingsStore.AccountServicesDismissed"/>.</summary>
     AccountServicesDismissed,
 
+    /// <summary><c>tasks-in-calendar</c>: <see cref="SettingsStore.TasksInCalendar"/>.</summary>
+    TasksInCalendar,
+
+    /// <summary><c>tasks-hide-done-days</c>: <see cref="SettingsStore.TasksHideDoneDays"/>.</summary>
+    TasksHideDoneDays,
+
+    /// <summary><c>calendar-tasks-view</c>: <see cref="SettingsStore.CalendarTasksView"/>.</summary>
+    CalendarTasksView,
+
     /// <summary><c>toolbar-mail</c>: the user's arrangement of the Mail toolbar (<see cref="SettingsStore.ToolbarLayout"/>).</summary>
     ToolbarMail,
 

@@ -5,7 +5,9 @@
 
 #include "core/apimethods.h"
 #include "core/connection.h"
+#include "core/conversationdrafts.h"
 #include "core/listjira.h"
+#include "core/pendingdraft.h"
 #include "core/readerformat.h"
 #include "core/selection.h"
 #include "core/settings.h"
@@ -234,7 +236,10 @@ void ListController::loadMessages() {
             updatePage();
             return;
         }
-        m_state.setMessages(res.messages, res.page);
+        // A Drafts folder's drafts whose copy is no row yet: rows of their
+        // own (pendingdraft).
+        const QList<MessageSummary> pending = takePending(m_state.listFolder, res.drafts);
+        m_state.setMessages(pendingdraft::mergeMessages(res.messages, pending), res.page);
         sync();
         takeReselect();
     });
@@ -253,6 +258,52 @@ void ListController::reloadFailed() {
         mem.waiters.clear(); // a failed reading never runs them
     }
     fetchExpandedMembers();
+}
+
+// The rows of the pending drafts a first page of folder k returned
+// (message.list and thread.list "drafts", docs/api.md §4.3), remembered by
+// their row ids in place of those of the page before. Only a Drafts
+// folder's listing has them; a draft of another account, or one without
+// an id, is no row.
+QList<MessageSummary> ListController::takePending(const FolderKey &k, const QJsonArray &drafts) {
+    m_state.pendingDrafts.clear();
+    if (drafts.isEmpty() || k.isNull() || m_state.folderRole(k) != FolderRole::Drafts)
+        return {};
+    Address self;
+    if (const std::optional<Account> a = m_state.account(k.account)) {
+        self.name = a->config.displayName;
+        self.address = a->config.email;
+    }
+    QList<MessageSummary> out;
+    for (Draft d : conversation::draftsOf(drafts)) {
+        if (d.id.isEmpty() || (!d.accountId.isEmpty() && d.accountId != k.account))
+            continue;
+        if (d.accountId.isEmpty())
+            d.accountId = k.account;
+        const MessageSummary s = pendingdraft::summary(d, k.folder, self);
+        if (m_state.pendingDrafts.contains(s.id))
+            continue;
+        m_state.pendingDrafts.insert(s.id, d);
+        out.append(s);
+    }
+    return out;
+}
+
+std::optional<Draft> ListController::pendingDraft(const QString &messageId) const {
+    if (!pendingdraft::is(messageId))
+        return std::nullopt;
+    const auto it = m_state.pendingDrafts.constFind(messageId);
+    if (it == m_state.pendingDrafts.constEnd())
+        return std::nullopt;
+    return *it;
+}
+
+bool ListController::pendingSelected() const {
+    for (const ListKey &k : m_selected) {
+        if (pendingdraft::is(k.message) || pendingdraft::is(k.thread))
+            return true;
+    }
+    return false;
 }
 
 void ListController::loadThreadPage(const FolderKey &k, quint64 gen) {
@@ -276,7 +327,8 @@ void ListController::loadThreadPage(const FolderKey &k, quint64 gen) {
             updatePage();
             return;
         }
-        m_state.setThreads(res.threads, res.page);
+        const QList<MessageSummary> pending = takePending(m_state.listFolder, res.drafts);
+        m_state.setThreads(pendingdraft::mergeThreads(res.threads, pending), res.page);
         sync();
         fetchExpandedMembers();
         takeReselect();
@@ -829,10 +881,29 @@ ActionState ListController::selectionState(bool on) const {
     QList<ActionState> states;
     QList<selection::Flags> flags;
     QStringList accounts;
+    bool pending = false;
     for (const ListRow &r : rows) {
         states.append(messageActionState(m_state, r, true));
         flags.append(states.last().flags());
         accounts.append(r.message.accountId);
+        pending = pending || pendingdraft::is(r.message.id);
+    }
+    if (pending) {
+        // A pending draft's row is the draft, not a message: one alone
+        // opens (draft.get) and goes to Trash (draft.delete), nothing else;
+        // among other rows nothing at all.
+        const ActionState first = states.first();
+        ActionState st;
+        st.on = true;
+        st.count = int(rows.size());
+        st.mixed = first.mixed;
+        st.supported = first.supported;
+        st.comment = first.comment;
+        if (rows.size() == 1) {
+            st.open = true;
+            st.trash = first.supported.trash;
+        }
+        return st;
     }
     return states.first().with(selection::combineAccounts(flags, accounts));
 }
@@ -1268,6 +1339,13 @@ void ListController::onNewMessage(const NewMessage &n) {
         // While the page is (re)loading the reply will include the message.
         if (m_state.loading || m_state.listErr)
             return;
+        // A copy arriving in a Drafts folder that shows pending drafts
+        // takes the place of one of them: the folder is listed again (the
+        // daemon no longer returns that draft).
+        if (!m_state.pendingDrafts.isEmpty() && m_state.folderRole(k) == FolderRole::Drafts) {
+            loadMessages();
+            return;
+        }
         if (m_state.grouped) {
             const ListKey sel = m_selected.size() == 1 ? m_selected.first() : ListKey{};
             if (m_state.applyNewMessage(s, m_state.listFilter, sel)) {
@@ -1344,6 +1422,17 @@ void ListController::onSyncState(const SyncState &cur) {
 
 // conversation_draft.go onDraftsChanged.
 void ListController::onDraftsChanged(const DraftsChangedNotification &n) {
+    // The account's Drafts folder on show lists its pending drafts again
+    // (whatever the threads and listOnly). The reload replaces the
+    // conversations' rows, and a thread.get in flight is dropped with it.
+    if (!m_state.search.active && m_state.listFolder.account == n.accountId && m_state.listFolder == m_state.selected
+        && m_state.folderRole(m_state.listFolder) == FolderRole::Drafts) {
+        if (!m_state.loading)
+            loadMessages();
+        return;
+    }
+    if (n.listOnly)
+        return;
     if (!m_state.grouped || m_state.loading || (m_state.listFolder.account != n.accountId && !m_state.listIsUnified()))
         return;
     QString shown;

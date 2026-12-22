@@ -54,12 +54,19 @@ public sealed partial class CalendarMonthView : UserControl, ICalendarView
     private Cal.Snapshot? snapshot;
     private string? selection;
 
+    // What the cells' task lines were made from; the rows with a line.
+    private string? taskKey;
+    private readonly HashSet<int> taskRows = [];
+
     /// <summary>An empty view; <see cref="Update"/> fills it.</summary>
     public CalendarMonthView()
     {
         InitializeComponent();
         afterRelease = new AfterRelease(this);
     }
+
+    /// <summary>The tasks' lines (the main window's); none without them.</summary>
+    internal CalendarTaskLines? TaskLines { get; set; }
 
     /// <inheritdoc/>
     public void Update(CalendarController controller)
@@ -83,13 +90,43 @@ public sealed partial class CalendarMonthView : UserControl, ICalendarView
             {
                 v.Selected = v.Key == selection;
             }
+            ApplyTaskLines();
             return;
         }
         input = next;
         snapshot = s;
         occurrences = controller.Occurrences;
         showDeclined = controller.ShowDeclined;
+        taskKey = null;
         Rebuild(g, heads, controller.WeekStart);
+        ApplyTaskLines();
+    }
+
+    // The days' task lines under the pills (calendar_tasks.go
+    // monthTaskLines): the task when it is the only one, else "N tasks";
+    // a row with a line has one pill less.
+    private void ApplyTaskLines()
+    {
+        var days = cells.Select(c => c.Cell.Day).ToList();
+        var lines = TaskLines?.MonthLines(days);
+        var key = lines is null ? "" : string.Join("\n", lines.Select(CalendarTaskLineView.KeyOf));
+        if (key == taskKey)
+        {
+            return;
+        }
+        taskKey = key;
+        taskRows.Clear();
+        for (var i = 0; i < cells.Count; i++)
+        {
+            var line = lines is not null && i < lines.Count ? lines[i] : null;
+            cells[i].SetTaskLine(line is not null && TaskLines is { } owner ? new CalendarTaskLineView(line, owner) { Height = CalendarMetrics.PillLine - 1 } : null);
+            if (line is not null)
+            {
+                taskRows.Add(i / 7);
+            }
+        }
+        capacities = [];
+        Layout();
     }
 
     /// <inheritdoc/>
@@ -267,8 +304,9 @@ public sealed partial class CalendarMonthView : UserControl, ICalendarView
             // A lane the row has no room for is not drawn.
             v.Visibility = y + CalendarMetrics.PillLine > rowTop + ch ? Visibility.Collapsed : Visibility.Visible;
         }
-        var caps = rowLanes.Select(lanes => Cal.CellCapacity(
-            ch - CalendarMetrics.CellNumberLine, CalendarMetrics.PillLine, lanes, CalendarMetrics.PillLine)).ToList();
+        var caps = rowLanes.Select((lanes, row) => Cal.CellCapacity(
+            ch - CalendarMetrics.CellNumberLine - (taskRows.Contains(row) ? CalendarMetrics.PillLine : 0),
+            CalendarMetrics.PillLine, lanes, CalendarMetrics.PillLine)).ToList();
         if (!caps.SequenceEqual(capacities))
         {
             capacities = caps;

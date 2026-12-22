@@ -211,6 +211,7 @@ void ReaderController::show(const MessageSummary &summary, bool markRead) {
     m_hasShown = true;
     m_embedded = false;
     m_embeddedLoaded.reset();
+    m_localLoaded.reset();
     scheduleMarkRead(summary, markRead);
     showAgain();
 }
@@ -229,6 +230,7 @@ void ReaderController::clear() {
     m_hasShown = false;
     m_embedded = false;
     m_embeddedLoaded.reset();
+    m_localLoaded.reset();
     m_embeddedPart = Attachment();
     m_shown = MessageSummary();
     m_rendered.reset();
@@ -257,6 +259,12 @@ void ReaderController::refresh() {
 }
 
 void ReaderController::showAgain() {
+    if (m_localLoaded) {
+        // Nothing of a pending draft is fetched.
+        ++m_generation;
+        render(m_localLoaded);
+        return;
+    }
     if (m_embedded) {
         // Nothing of an attached message is fetched again.
         ++m_generation;
@@ -462,7 +470,9 @@ void ReaderController::setHtml(const LoadedPtr &lm) {
     // The sanitiser's output and nothing else, with the fold as the user
     // left it.
     m_htmlDocument = htmlview::document(htmlview::folded(lm->body->html, foldOpen(), foldLabels()), m_pageStyle);
+    ++m_htmlRevision;
     emit htmlDocumentChanged();
+    emit htmlRevisionChanged();
 }
 
 void ReaderController::setPageStyle(bool dark, const QString &back, const QString &text, const QString &link,
@@ -607,7 +617,7 @@ void ReaderController::setQuoted(bool on) {
 }
 
 void ReaderController::toggleQuoted() {
-    if (m_embedded)
+    if (m_embedded || m_localLoaded)
         return;
     switch (m_view.quoted) {
     case QuotedOffer::Show:
@@ -624,7 +634,7 @@ void ReaderController::toggleQuoted() {
 // --- remote images ------------------------------------------------------------
 
 void ReaderController::loadImages() {
-    if (!m_hasShown)
+    if (!m_hasShown || m_localLoaded)
         return;
     if (m_embedded) {
         loadEmbeddedImages();
@@ -666,7 +676,7 @@ void ReaderController::imagesDone(const QString &id, const LoadedPtr &lm) {
 void ReaderController::trustSender() {
     // The window of an attached message offers only "load now": trusting
     // is about the containing message's sender (embedded_window.blp).
-    if (!m_hasShown || m_embedded || m_shown.from.isEmpty())
+    if (!m_hasShown || m_embedded || m_localLoaded || m_shown.from.isEmpty())
         return;
     const QString address = m_shown.from.first().address.trimmed();
     if (address.isEmpty())
@@ -720,7 +730,7 @@ void ReaderController::ensureKnownSendersPolicy(std::function<void()> done) {
 // --- pictures on the server only ----------------------------------------------
 
 void ReaderController::downloadPictures() {
-    if (!m_hasShown || m_embedded)
+    if (!m_hasShown || m_embedded || m_localLoaded)
         return;
     const QString acc = m_shown.accountId;
     const QString id = m_shown.id;
@@ -898,6 +908,9 @@ void ReaderController::reloadPictures(const QString &acc, const QString &id, con
         if (!m_cache.contains(id))
             m_cache.store(id, lm);
         showLoaded(id, lm);
+        // The entry is shared: a conversation card of the message (whose
+        // chip downloaded it) shows the pictures too.
+        emit messageRefreshed(id);
     });
 }
 
@@ -953,7 +966,10 @@ void ReaderController::endDownload(const QString &acc, const QString &id, const 
         if (lm->body && lm->body->bodyState != BodyState::Fetched && !lm->fetching) {
             lm->body.reset();
             lm->err.reset();
-            fetchMessage(acc, id, [this, id](const LoadedPtr &now) { showLoaded(id, now); });
+            fetchMessage(acc, id, [this, id](const LoadedPtr &now) {
+                showLoaded(id, now);
+                emit messageRefreshed(id); // a conversation card of it too
+            });
         } else if (reloadAfterDownload(lm.get())) {
             reloadPictures(acc, id, lm);
         }
@@ -1400,6 +1416,7 @@ void ReaderController::showEmbedded(const MessageSummary &containing, const Atta
     m_shown = containing;
     m_hasShown = true;
     m_embedded = true;
+    m_localLoaded.reset();
     m_embeddedPart = part;
     // The part the daemon rendered: after a download its number may have
     // changed (partAfterDownload).
@@ -1412,6 +1429,32 @@ void ReaderController::showEmbedded(const MessageSummary &containing, const Atta
     lm->msg = std::make_shared<const Message>(res.message);
     lm->body = std::make_shared<const MessageBody>(res.body);
     m_embeddedLoaded = lm;
+    render(lm);
+}
+
+void ReaderController::showLocal(const Message &message, const MessageBody &body) {
+    if (message.id.isEmpty()) {
+        clear();
+        return;
+    }
+    const MessageSummary &summary = message;
+    if (!m_hasShown || summary.id != m_shown.id || summary.accountId != m_shown.accountId) {
+        m_expanded.clear();
+        resetPictures();
+    }
+    ++m_generation;
+    m_markReadTimer.stop();
+    m_markReadIds.clear();
+    m_shown = summary;
+    m_hasShown = true;
+    m_embedded = false;
+    m_embeddedLoaded.reset();
+    // An entry of its own, never the cache's: no message has the id.
+    const LoadedPtr lm = std::make_shared<LoadedMessage>();
+    lm->account = summary.accountId;
+    lm->msg = std::make_shared<const Message>(message);
+    lm->body = std::make_shared<const MessageBody>(body);
+    m_localLoaded = lm;
     render(lm);
 }
 

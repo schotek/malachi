@@ -13,9 +13,11 @@
 // cases, the day's cap of cases for automatic runs is not used up, and at
 // least `autoTriageMinutes` passed since the last automatic attempt (after
 // `failures` failed automatic runs in a row that interval doubles each time,
-// at most a day). A success or a manual run resets the failures. A manual
-// run ignores the switch, the interval, the cap, the back-off and the queue
-// (its consent is asked when it starts).
+// at most a day), and no other computer of the sync group triages the
+// board now (board.list's `elsewhereUntil`: waited for, no failure). A
+// success or a manual run resets the failures. A manual run ignores the
+// switch, the interval, the cap, the back-off, the other computer and the
+// queue (its consent is asked when it starts).
 //
 // Swift-first: the Go reference (ui/internal/board) follows with the GTK
 // board.
@@ -73,6 +75,10 @@ extension Board {
             /// Automatic runs that failed in a row since the last success
             /// or manual run.
             public var failures: Int
+            /// Another computer of the sync group triages the board until
+            /// then (board.list's `elsewhereUntil`); no automatic run
+            /// starts before it, and the wait is no failure. nil: none.
+            public var elsewhereUntil: Date?
             public var now: Date
 
             public init(
@@ -81,7 +87,7 @@ extension Board {
                 annotatedToday: Int = 0, countedAt: Date? = nil,
                 dailyCap: Int = API.Limits.defaultBoardAutoTriageDailyCases,
                 minutes: Int = API.Limits.defaultBoardAutoTriageMinutes, lastAttempt: Date? = nil, failures: Int = 0,
-                now: Date
+                elsewhereUntil: Date? = nil, now: Date
             ) {
                 self.trigger = trigger
                 self.enabled = enabled
@@ -96,6 +102,7 @@ extension Board {
                 self.minutes = minutes
                 self.lastAttempt = lastAttempt
                 self.failures = failures
+                self.elsewhereUntil = elsewhereUntil
                 self.now = now
             }
         }
@@ -160,6 +167,10 @@ extension Board {
             if i.running { return .off(.running) }
             if i.queue <= 0 { return .off(.emptyQueue) }
             if i.dailyCap <= 0 { return .off(.noDailyCases) }
+            if let elsewhere = i.elsewhereUntil, i.now < elsewhere {
+                // The daemon refuses an automatic run meanwhile (a conflict).
+                return .wait(until: elsewhere)
+            }
             let counted = i.countedAt.map { calendar.isDate($0, inSameDayAs: i.now) } ?? true
             let remaining = i.dailyCap - (counted ? max(0, i.annotatedToday) : 0)
             if remaining <= 0 {

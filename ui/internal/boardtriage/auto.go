@@ -15,9 +15,11 @@ package boardtriage
 // cases, the day's cap of cases for automatic runs is not used up, and at
 // least autoTriageMinutes passed since the last automatic attempt (after
 // Failures failed automatic runs in a row that interval doubles each time,
-// at most a day). A success or a manual run resets the failures. A manual
-// run ignores the switch, the interval, the cap, the back-off and the queue
-// (its consent is asked when it starts).
+// at most a day), and no other computer of the sync group triages the
+// board now (board.list's elsewhereUntil: waited for, no failure). A
+// success or a manual run resets the failures. A manual run ignores the
+// switch, the interval, the cap, the back-off, the other computer and the
+// queue (its consent is asked when it starts).
 
 import (
 	"time"
@@ -65,7 +67,11 @@ type AutoInputs struct {
 	// Failures is the automatic runs that failed in a row since the last
 	// success or manual run.
 	Failures int
-	Now      time.Time
+	// ElsewhereUntil: another computer of the sync group triages the
+	// board until then (board.list's elsewhereUntil); no automatic run
+	// starts before it, and the wait is no failure. Zero: none.
+	ElsewhereUntil time.Time
+	Now            time.Time
 }
 
 // OffReason is why no run starts and nothing is waited for: the next
@@ -179,6 +185,9 @@ func Decide(i AutoInputs, loc *time.Location) Decision {
 		return off(OffEmptyQueue)
 	case i.DailyCap <= 0:
 		return off(OffNoDailyCases)
+	case i.Now.Before(i.ElsewhereUntil):
+		// The daemon refuses an automatic run meanwhile (a conflict).
+		return wait(i.ElsewhereUntil)
 	}
 	remaining := i.DailyCap
 	if i.CountedAt.IsZero() || sameDay(i.CountedAt, i.Now, loc) {

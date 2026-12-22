@@ -436,6 +436,14 @@ public sealed record BoardAnnotation
     [JsonConverter(typeof(NullAsEmptyListConverter<string>))]
     public IReadOnlyList<string> Tasks { get; init => field = value ?? []; } = [];
 
+    /// <summary>
+    /// The tasks the user made of items of <see cref="Tasks"/>
+    /// (<c>board.linkTask</c>), while the task exists and an item with the
+    /// text it was made of is there; ignored by <c>board.annotate</c>.
+    /// </summary>
+    [JsonPropertyName("taskLinks")]
+    public IReadOnlyList<BoardTaskLink>? TaskLinks { get; init; }
+
     /// <summary>A deadline the daemon verified against a verbatim quote of a member; null when there is none.</summary>
     [JsonPropertyName("due")]
     public BoardDue? Due { get; init; }
@@ -492,6 +500,17 @@ public sealed record BoardDue
     /// </summary>
     [JsonPropertyName("eventId")]
     public CalendarEventId? EventId { get; init; }
+
+    /// <summary>
+    /// The task the user made of this deadline (<c>board.linkTask</c>), on the
+    /// same terms as <see cref="EventId"/>; ignored by <c>board.annotate</c>.
+    /// </summary>
+    [JsonPropertyName("taskId")]
+    public TaskId? TaskId { get; init; }
+
+    /// <summary>That task is done (or cancelled); left out when false.</summary>
+    [JsonPropertyName("taskDone")]
+    public bool? TaskDone { get; init; }
 }
 
 /// <summary>
@@ -627,6 +646,18 @@ public sealed record BoardTriage
     /// <summary>The live cases <c>board.queue</c> would offer; 0 while the assistant is off.</summary>
     [JsonPropertyName("queue")]
     public required int Queue { get; init; }
+
+    /// <summary>
+    /// Until when another instance of the sync group (docs/api.md §4.25)
+    /// triages the board; null when none does. Meanwhile board.runStart with
+    /// trigger auto is a conflict: automatic triage waits, which is no failure.
+    /// </summary>
+    [JsonPropertyName("elsewhereUntil")]
+    public DateTimeOffset? ElsewhereUntil { get; init; }
+
+    /// <summary>The name of the instance <see cref="ElsewhereUntil"/> is about, untrusted; null for none.</summary>
+    [JsonPropertyName("elsewhereName")]
+    public string? ElsewhereName { get; init => field = string.IsNullOrEmpty(value) ? null : value; }
 
     /// <summary>
     /// The token usage of the runs that ended within the 24 hours before

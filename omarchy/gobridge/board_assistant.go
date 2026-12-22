@@ -82,7 +82,18 @@ const (
 	// the assistant runs on (Set Up in Integrations…: editAIAccount),
 	// ReplaceKey on its key field when the provider refused it.
 	eventBoardEditAccount = "board.editAccount"
+	// eventBoardAlert is a failure the window shows as a sheet with one
+	// answer (BoardAlert): a manual triage whose request did not fit the
+	// model's context window, which a toast would not explain.
+	eventBoardAlert = "board.alert"
 )
+
+// BoardAlert is a failure's sheet: a heading and the body that says
+// what to do.
+type BoardAlert struct {
+	Heading string `json:"heading"`
+	Body    string `json:"body"`
+}
 
 // editAccountEvent is an account's dialog to open.
 type editAccountEvent struct {
@@ -455,13 +466,27 @@ func (b *BoardBridge) triageChanged() {
 }
 
 // triageEnded is a run that ended: a manual run's result is a toast, unless
-// the user declined the consent; an automatic run's is the status line's
-// (manualRunToasts). The state still says the run is active here: the
+// the user declined the consent, or a sheet (eventBoardAlert) when its
+// request did not fit the model's context window; an automatic run's is
+// the status line's (manualRunToasts). The state still says the run is active here: the
 // result is read once it changed, right after.
 func (b *BoardBridge) triageEnded() {
 	a := b.assistant
 	e, ok := a.triage.LastEnded()
 	if !ok || e.Trigger != boardtriage.Manual || (e.Failed && e.Failure == board.FailDeclined) {
+		return
+	}
+	if e.Failed && e.Failure == board.FailPromptTruncated {
+		b.loop.Post(func() {
+			if b.stopped {
+				return
+			}
+			tr := b.tr()
+			b.emit(eventBoardAlert, BoardAlert{
+				Heading: board.TriageFailed(board.FailPromptTruncated, tr),
+				Body:    assistant.APIFailureTexts(tr).PromptTruncated,
+			})
+		})
 		return
 	}
 	b.loop.Post(func() {

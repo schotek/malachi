@@ -8,10 +8,12 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -58,6 +60,8 @@ var (
 	PropDisplayName           = xml.Name{Space: NSDAV, Local: "displayname"}
 	PropGetETag               = xml.Name{Space: NSDAV, Local: "getetag"}
 	PropGetContentType        = xml.Name{Space: NSDAV, Local: "getcontenttype"}
+	PropGetContentLength      = xml.Name{Space: NSDAV, Local: "getcontentlength"}
+	PropGetLastModified       = xml.Name{Space: NSDAV, Local: "getlastmodified"}
 	PropSyncToken             = xml.Name{Space: NSDAV, Local: "sync-token"}
 	PropCurrentUserPrincipal  = xml.Name{Space: NSDAV, Local: "current-user-principal"}
 	PropCurrentUserPrivileges = xml.Name{Space: NSDAV, Local: "current-user-privilege-set"}
@@ -226,6 +230,12 @@ type Props struct {
 	Color       string
 	Timezone    string // calendar-timezone: a VCALENDAR with one VTIMEZONE, unparsed
 	ContentType string
+	// ContentLength (getcontentlength, ContentLengthSet when present and
+	// readable) and LastModified (getlastmodified; zero when absent) of a
+	// file (files.go).
+	ContentLength    int64
+	ContentLengthSet bool
+	LastModified     time.Time
 	// Components of supported-calendar-component-set; ComponentsSet tells
 	// an absent property (all components, RFC 4791 §5.2.3) from an empty
 	// one.
@@ -416,6 +426,12 @@ func readProps(p *node, base *url.URL, props *Props) {
 			}
 		case PropGetContentType:
 			props.ContentType = cleanToken(k.str(), maxNameBytes)
+		case PropGetContentLength:
+			props.ContentLength, props.ContentLengthSet = parseContentLength(k.str())
+		case PropGetLastModified:
+			if t, err := http.ParseTime(cleanToken(k.str(), maxNameBytes)); err == nil {
+				props.LastModified = t.UTC()
+			}
 		case PropSupportedComponents:
 			props.ComponentsSet = true
 			props.Components = nil
@@ -816,4 +832,20 @@ func addressbookMultigetBody(hrefs []string) []byte {
 	}
 	b.WriteString("</card:addressbook-multiget>")
 	return []byte(b.String())
+}
+
+// parseContentLength reads getcontentlength: decimal digits, at most 18
+// (no overflow); ok false otherwise.
+func parseContentLength(s string) (int64, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" || len(s) > 18 {
+		return 0, false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	return n, err == nil
 }

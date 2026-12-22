@@ -89,10 +89,13 @@ public sealed partial class AppState : IDisposable
         InitializeBoard();
         InitializeProfile();
         InitializeEventProposals();
+        InitializeTaskProposals();
         InitializeCalendar();
+        InitializeTasks();
         InitializeContacts();
         InitializeRules();
         InitializeUpdates();
+        InitializeSyncGroup();
         alerts.UpdateLine = () => UpdateLine;
     }
 
@@ -309,11 +312,14 @@ public sealed partial class AppState : IDisposable
         Integration?.Dispose();
         CloseProfile();
         CloseEventProposals();
+        CloseTaskProposals();
         CloseBoard();
         CloseCalendar();
+        CloseTasks();
         CloseContacts();
         CloseRules();
         CloseUpdates();
+        CloseSyncGroup();
         Windows.Dispose();
         Notifications.Dispose();
         Connection.Dispose();

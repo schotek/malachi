@@ -4,6 +4,7 @@
 package window
 
 import (
+	"github.com/diamondburned/gotk4-adwaita/pkg/adw"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -71,8 +72,9 @@ func (p *boardPage) wireTriage() {
 		p.w.refreshBoardStatusLabel()
 	})
 	// A manual run's own result (OnManualRunEnded skips a declined consent
-	// and every automatic run, whose status strip note says enough).
-	p.triageRemoveEnded = bt.OnManualRunEnded(p.w.Toast)
+	// and every automatic run, whose status strip note says enough); a
+	// request cut to the model's context window is a sheet.
+	p.triageRemoveEnded = bt.OnManualRunEnded(p.w.Toast, p.w.showTriageAlert)
 }
 
 // boardTriageClick is onTriageClicked's decision for one boardtriage.View
@@ -206,4 +208,16 @@ func (p *boardPage) renderTriageButton() {
 	p.triageProgress.SetText(v.Progress)
 	p.triageActivity.SetTooltipText(v.Progress)
 	p.triageActivity.SetVisible(v.Running)
+}
+
+// showTriageAlert is a manual run's failure as a sheet with one answer,
+// Close: the heading says what failed, the body what to change.
+func (w *Window) showTriageAlert(heading, body string) {
+	d := adw.NewAlertDialog(heading, body)
+	d.SetHeadingUseMarkup(false)
+	d.SetBodyUseMarkup(false)
+	d.AddResponse("close", board.Close(i18n.Tr))
+	d.SetDefaultResponse("close")
+	d.SetCloseResponse("close")
+	d.Present(w)
 }

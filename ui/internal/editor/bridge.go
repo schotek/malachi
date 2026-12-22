@@ -32,8 +32,13 @@ import (
 // rich HTML on the clipboard (richHTML), is held back and posted to Go
 // ("paste": id, text), which asks the daemon (draft.markdown) and answers
 // with pasted(id, html) to insert the rendered HTML where the paste went,
-// or pasted(id, null) to paste the text as it is. Every other paste is
-// WebKit's own. The regexes write the backtick as \x60.
+// or pasted(id, null) to paste the text as it is. A picture on the
+// clipboard (a screenshot; a file item of an image type) is held back and
+// posted as "pasteImage": the engine would put it in under an address the
+// daemon takes out of the draft (data:, blob:), so the message would go
+// without it; the window reads the clipboard itself and inserts the
+// picture as its Insert Picture does (an inline cid: part). Every other
+// paste is WebKit's own. The regexes write the backtick as \x60.
 //
 // A ResizeObserver on the document element, debounced like flush, posts
 // the document's height ("height": h) on every input, paste and resize:
@@ -84,7 +89,14 @@ const bridgeJS = `(() => {
   const richHTML = /<(h[1-6]|ul|ol|li|b|strong|i|em|a|table|blockquote)[\s>]/i;
   document.addEventListener('paste', e => {
     const d = e.clipboardData;
-    if (!d || Array.from(d.types || []).includes('Files')) return;
+    if (d && Array.from(d.types || []).includes('Files')) {
+      if (Array.from(d.items || []).some(i => i.kind === 'file' && /^image\//i.test(i.type))) {
+        e.preventDefault();
+        post({type: 'pasteImage'});
+      }
+      return;
+    }
+    if (!d) return;
     const text = d.getData('text/plain');
     if (!text || !markdownHint.test(text) || richHTML.test(d.getData('text/html') || '')) return;
     e.preventDefault();

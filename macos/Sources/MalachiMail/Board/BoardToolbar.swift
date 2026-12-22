@@ -169,8 +169,8 @@ final class BoardToolbar: NSObject, NSToolbarDelegate, NSMenuDelegate {
 
     /// The switches made so far (MainWindowController+Mode keeps their
     /// selection in step).
-    var modeItems: [NSToolbarItemGroup] {
-        made.values.compactMap { $0[MainToolbar.ID.mode] as? NSToolbarItemGroup }
+    var modeItems: [ModeSwitchItem] {
+        made.values.compactMap { $0[MainToolbar.ID.mode] as? ModeSwitchItem }
     }
 
     /// Brings the items in step with the controller: the selected style,

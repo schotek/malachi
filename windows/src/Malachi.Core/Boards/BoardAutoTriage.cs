@@ -17,9 +17,11 @@
 // cases, the day's cap of cases for automatic runs is not used up, and at
 // least autoTriageMinutes passed since the last automatic attempt (after
 // Failures failed automatic runs in a row that interval doubles each time,
-// at most a day). A success or a manual run resets the failures. A manual
-// run ignores the switch, the interval, the cap, the back-off and the queue
-// (its consent is asked when it starts).
+// at most a day), and no other computer of the sync group triages the
+// board now (board.list's elsewhereUntil: waited for, no failure). A
+// success or a manual run resets the failures. A manual run ignores the
+// switch, the interval, the cap, the back-off, the other computer and the
+// queue (its consent is asked when it starts).
 //
 // Swift's Calendar is a TimeZoneInfo (Go's *time.Location): the daemon
 // counts the day's cases by its local day. CountsAsFailure is here as in
@@ -116,6 +118,13 @@ public static partial class Board
             /// <summary>Automatic runs that failed in a row since the last success or manual run.</summary>
             public int Failures { get; init; }
 
+            /// <summary>
+            /// Until when another computer of the sync group triages the board
+            /// (board.list's elsewhereUntil); no automatic run starts before it,
+            /// and the wait is no failure. Null: none.
+            /// </summary>
+            public DateTimeOffset? ElsewhereUntil { get; init; }
+
             /// <summary>Now.</summary>
             public required DateTimeOffset Now { get; init; }
         }
@@ -209,6 +218,11 @@ public static partial class Board
             if (i.DailyCap <= 0)
             {
                 return new Decision.Off(OffReason.NoDailyCases);
+            }
+            if (i.ElsewhereUntil is { } until && i.Now < until)
+            {
+                // The daemon refuses an automatic run meanwhile (a conflict).
+                return new Decision.Wait(until);
             }
             var counted = i.CountedAt is not { } at || SameDay(at, i.Now, zone);
             var remaining = i.DailyCap - (counted ? Math.Max(0, i.AnnotatedToday) : 0);

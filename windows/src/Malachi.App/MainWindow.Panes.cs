@@ -105,6 +105,7 @@ public sealed partial class MainWindow
         ListPane.Attach(integration.List, integration.Sync, integration.Actions, Commands);
         MessageCommands.Attach(Commands);
         AttachRules();
+        AttachTaskLinks();
         StatusLine.Attach(integration.Sync, integration.Mailbox);
 
         var repair = new AccountRepair(state, integration.Mailbox, integration.Sync, text => Toasts.Show(text));
@@ -122,6 +123,28 @@ public sealed partial class MainWindow
             {
                 Navigate(layout.FolderChosen);
             }
+        };
+        // waiting_drafts.go openWaitingDrafts: the one draft opens in the
+        // compose window, several show the Drafts folder of the newest one's
+        // account, Mail coming back from another mode as for the outbox.
+        StatusLine.AttachWaiting(integration.Waiting);
+        StatusLine.WaitingRequested += (_, _) =>
+        {
+            if (Core.Model.PendingDraft.WaitingOpens(integration.Waiting.Drafts) is not { } opens)
+            {
+                return;
+            }
+            if (opens.Open is { } draft)
+            {
+                integration.Actions.EditThreadDraft(draft);
+                return;
+            }
+            if (!integration.Mailbox.ShowDrafts(opens.Account))
+            {
+                return;
+            }
+            ApplyModeRequest(Core.Boards.Board.Request.ShowOutbox);
+            Navigate(layout.FolderChosen);
         };
         // After the mailbox's own handler: the backend banner. (A draft's
         // activation, window.go row-activated, is the reader's: ReaderHub.)
@@ -178,6 +201,12 @@ public sealed partial class MainWindow
         {
             return;
         }
+        // While the Tasks view shows the box is its search (MainWindow.Tasks.cs).
+        if (SearchIsTasks)
+        {
+            TasksSearchChanged(sender.Text);
+            return;
+        }
         // While the calendar shows the box is its search (MainWindow.Calendar.cs).
         if (SearchIsCalendars)
         {
@@ -190,6 +219,11 @@ public sealed partial class MainWindow
     // Return: the first result, without waiting for the pause.
     private void OnSearchSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
+        if (SearchIsTasks)
+        {
+            TasksSearchChanged(args.QueryText ?? "");
+            return;
+        }
         if (SearchIsCalendars)
         {
             CalendarSearchSubmitted(args.QueryText ?? "");
@@ -205,6 +239,12 @@ public sealed partial class MainWindow
     // keyboard (search.go onSearchModeChanged).
     private void OnSearchKeyDown(object sender, KeyRoutedEventArgs e)
     {
+        if (e.Key == WinKey.Escape && SearchIsTasks)
+        {
+            e.Handled = true;
+            TasksSearchEnded();
+            return;
+        }
         if (e.Key == WinKey.Escape && SearchIsCalendars)
         {
             e.Handled = true;

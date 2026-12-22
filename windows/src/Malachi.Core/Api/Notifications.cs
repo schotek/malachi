@@ -83,7 +83,8 @@ public sealed record AccountsChangedNotification;
 /// too): what <see cref="ThreadSummary.DraftCount"/> and thread.get's drafts
 /// return for <see cref="ThreadIds"/> may differ now. <see cref="ThreadIds"/>
 /// empty = any thread of the account. Clients showing one of those threads
-/// ask thread.get again.
+/// ask thread.get again, and one showing the account's Drafts folder lists
+/// it again (<see cref="MessageListResult.Drafts"/>).
 /// </summary>
 public sealed record DraftsChangedNotification
 {
@@ -95,6 +96,15 @@ public sealed record DraftsChangedNotification
     [JsonPropertyName("threadIds")]
     [JsonConverter(typeof(NullAsEmptyListConverter<ThreadId>))]
     public IReadOnlyList<ThreadId> ThreadIds { get; init => field = value ?? []; } = [];
+
+    /// <summary>
+    /// True: no thread's drafts changed (a new message or a forward was
+    /// saved, deleted or sent), only what the Drafts folder lists;
+    /// <see cref="ThreadIds"/> is empty and no conversation need be asked for
+    /// again.
+    /// </summary>
+    [JsonPropertyName("listOnly")]
+    public bool? ListOnly { get; init; }
 }
 
 /// <summary>
@@ -238,6 +248,41 @@ public abstract record DaemonNotification
     /// </summary>
     public sealed record SignaturesChanged : DaemonNotification;
 
+    /// <summary>
+    /// <c>notify.tasksChanged</c>: the lists or tasks of an account changed
+    /// (<see cref="TasksChangedNotification"/>, Tasks.cs, docs/api.md §4.23);
+    /// absent params read as any account.
+    /// </summary>
+    /// <param name="Payload">The account (null: the local list) and its lists (empty: any).</param>
+    public sealed record TasksChanged(TasksChangedNotification Payload) : DaemonNotification;
+
+    /// <summary><c>notify.taskAlert</c>: a task's reminder fired or was dismissed (<see cref="TaskAlertNotification"/>).</summary>
+    /// <param name="Payload">The reminder.</param>
+    public sealed record TaskAlert(TaskAlertNotification Payload) : DaemonNotification;
+
+    /// <summary>
+    /// <c>notify.taskProposalChanged</c>: a task proposal's items changed state
+    /// (<see cref="TaskProposalChangedNotification"/>); the application's
+    /// <c>TaskProposalStore</c> reads it again.
+    /// </summary>
+    /// <param name="Payload">The proposal.</param>
+    public sealed record TaskProposalChanged(TaskProposalChangedNotification Payload) : DaemonNotification;
+
+    /// <summary>
+    /// <c>notify.syncGroupState</c>: the sync group's status changed
+    /// (<see cref="SyncGroupStateNotification"/>, SyncGroup.cs, docs/api.md §4.25).
+    /// </summary>
+    /// <param name="Status">The status.</param>
+    public sealed record SyncGroupState(SyncGroupStatus Status) : DaemonNotification;
+
+    /// <summary>
+    /// <c>notify.syncSettingsChanged</c>: another instance changed shared
+    /// settings here (<see cref="SyncSettingsChangedNotification"/>); the
+    /// client reads them with syncGroup.settingsGet and stores them.
+    /// </summary>
+    /// <param name="Keys">The keys.</param>
+    public sealed record SyncSettingsChanged(IReadOnlyList<string> Keys) : DaemonNotification;
+
     /// <summary>A notification of a newer daemon.</summary>
     /// <param name="Method">Its method.</param>
     public sealed record Unknown(string Method) : DaemonNotification;
@@ -293,6 +338,11 @@ public abstract record DaemonNotification
             API.Notify.UpdateChanged => new UpdateChanged(),
             API.Notify.RulesChanged => new RulesChanged(),
             API.Notify.SignaturesChanged => new SignaturesChanged(),
+            API.Notify.TasksChanged => new TasksChanged(OptionalParams(method, parameters, ApiJsonContext.Wire.TasksChangedNotification)),
+            API.Notify.TaskAlert => new TaskAlert(Params(method, parameters, ApiJsonContext.Wire.TaskAlertNotification)),
+            API.Notify.TaskProposalChanged => new TaskProposalChanged(Params(method, parameters, ApiJsonContext.Wire.TaskProposalChangedNotification)),
+            API.Notify.SyncGroupState => new SyncGroupState(Params(method, parameters, ApiJsonContext.Wire.SyncGroupStateNotification).Status),
+            API.Notify.SyncSettingsChanged => new SyncSettingsChanged(Params(method, parameters, ApiJsonContext.Wire.SyncSettingsChangedNotification).Keys),
             _ => new Unknown(method),
         };
     }
@@ -301,7 +351,9 @@ public abstract record DaemonNotification
         method is API.Notify.NewMessage or API.Notify.SyncState or API.Notify.AuthRequired or API.Notify.MessagesChanged
             or API.Notify.BoardChanged or API.Notify.DraftsChanged or API.Notify.CalendarChanged or API.Notify.CalendarState
             or API.Notify.EventAlert or API.Notify.InvitationsChanged or API.Notify.ContactsChanged
-            or API.Notify.AssistantEvent or API.Notify.AssistantUsageChanged or API.Notify.EventProposalChanged;
+            or API.Notify.AssistantEvent or API.Notify.AssistantUsageChanged or API.Notify.EventProposalChanged
+            or API.Notify.TasksChanged or API.Notify.TaskAlert or API.Notify.TaskProposalChanged
+            or API.Notify.SyncGroupState or API.Notify.SyncSettingsChanged;
 
     // notify.boardChanged's params are all optional: absent or null = any account.
     private static BoardChangedNotification BoardChangedParams(string method, JsonElement? parameters) =>
@@ -310,7 +362,7 @@ public abstract record DaemonNotification
             : Params(method, parameters, ApiJsonContext.Wire.BoardChangedNotification);
 
     // Params that are all optional (notify.calendarChanged,
-    // notify.invitationsChanged, notify.contactsChanged): absent or null =
+    // notify.invitationsChanged, notify.contactsChanged, notify.tasksChanged): absent or null =
     // every member left out.
     private static T OptionalParams<T>(string method, JsonElement? parameters, JsonTypeInfo<T> info)
         where T : class, new() =>

@@ -17,13 +17,15 @@ import (
 // one (a short technical word, logged with the class), RetryAfter in
 // seconds when it said so (429, 529), and a technical message that
 // never carries the key, the request or the answer's text beyond the
-// provider's own error message, cleaned and cut.
+// provider's own error message, cleaned and cut. ContextWindow is the
+// model's context window in tokens (FailurePromptTruncated).
 type Error struct {
-	Class      api.AssistantFailureClass
-	Status     int
-	Code       string
-	RetryAfter int
-	Message    string
+	Class         api.AssistantFailureClass
+	Status        int
+	Code          string
+	RetryAfter    int
+	ContextWindow int
+	Message       string
 }
 
 func (e *Error) Error() string {

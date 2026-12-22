@@ -52,6 +52,8 @@ public static class IconGlyphs
         ["system-users"] = G(0xE716),
         ["application-x-addon"] = G(0xEA86),
         ["folder"] = G(0xE8B7),
+        // New Folder… of the web storage assistant (storage_wizard.blp).
+        ["folder-new"] = G(0xE8F4),
         ["document-edit"] = G(0xE70F),
         ["mail-send"] = G(0xE724),
         ["mail-attachment"] = G(0xE723),

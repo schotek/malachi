@@ -20,7 +20,8 @@ import MalachiCore
 /// only while it is connected and then gone from the catalogue; Settings
 /// opens its sheet, Remove unregisters the bridge from that app only or
 /// disconnects ChatGPT after the row's confirmation), and the catalogue of what can be
-/// added in one group (Available Services, `Integrations.catalog`), the
+/// added in one group (Available Services, `Integrations.catalogWithStorage`:
+/// a web storage row opens its assistant, `StorageWizardWindowController`), the
 /// services and then the AI told apart by their capsules, each with Add…
 /// opening its assistant, dialog or, in the App Store build, the dialog
 /// that says where the rest of the assistant is (`WebsiteFeaturesDialog`).
@@ -124,7 +125,7 @@ final class IntegrationsPaneViewController: AccountsPaneViewController {
         addGroup(localGroup)
 
         var rows: [NSView] = []
-        for s in Integrations.catalog() {
+        for s in Integrations.catalogWithStorage() {
             let button = NSButton(title: tx.add, target: self, action: #selector(addService(_:)))
             button.bezelStyle = .rounded
             let kind = s.kind ?? AccountKind(rawValue: Self.localName(s.local))
@@ -254,7 +255,7 @@ final class IntegrationsPaneViewController: AccountsPaneViewController {
 
     @objc private func addService(_ sender: NSButton) {
         let raw = sender.identifier?.rawValue ?? ""
-        guard let s = Integrations.catalog().first(where: { $0.key == raw }) else { return }
+        guard let s = Integrations.catalogWithStorage().first(where: { $0.key == raw }) else { return }
         openService(s)
     }
 
@@ -276,6 +277,7 @@ final class IntegrationsPaneViewController: AccountsPaneViewController {
         case (_, .jira?): addJira()
         case (_, .caldav?): addCalDAV()
         case (_, .eway?): addEway()
+        case (_, .storage?): addStorage()
         case (_, .ai?): addAIAccount(s.provider ?? .openaiCompatible)
         default: break
         }
@@ -309,6 +311,18 @@ final class IntegrationsPaneViewController: AccountsPaneViewController {
             if named.email.isEmpty {
                 named.email = named.name.isEmpty ? CRM.brand : named.name
             }
+            self?.added(id, named)
+        }
+    }
+
+    /// The web storage assistant (docs/plans/web-storage.md §2.2): only
+    /// here, like eWay-CRM.
+    func addStorage() {
+        guard let window = view.window, window.attachedSheet == nil else { return }
+        StorageWizardWindowController.present(from: window, client: client, confirmTrust: confirmTrust) { [weak self] id, cfg in
+            // The account has no address; the toast names it.
+            var named = cfg
+            named.email = cfg.name
             self?.added(id, named)
         }
     }

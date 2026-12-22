@@ -464,8 +464,12 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
                 ShowListState();
                 return;
             }
-            Model.SetMessages(res.Messages, res.Page);
+            // A Drafts folder's drafts whose copy is no row yet: rows of
+            // their own (pending_drafts.go mergePending).
+            var shown = PendingShown();
+            Model.SetMessages(PendingDraft.MergeMessages(res.Messages, Model.SetPending(key, res.Drafts ?? [])), res.Page);
             Reconcile(SelectionHint.Keep);
+            PendingListed(shown);
             TakeUndoReselect();
         });
     }
@@ -556,12 +560,31 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
             }
             // Thread ids are unique within an account only: the All Inboxes
             // list keys its conversations by (account, thread).
-            Model.SetThreads(k.IsUnified ? [.. res.Threads.Select(ThreadScope.ScopeThread)] : res.Threads, res.Page);
+            var shown = PendingShown();
+            var pending = Model.SetPending(k, res.Drafts ?? []);
+            Model.SetThreads(k.IsUnified ? [.. res.Threads.Select(ThreadScope.ScopeThread)] : PendingDraft.MergeThreads(res.Threads, pending), res.Page);
             SyncRows();
+            PendingListed(shown);
             FetchExpandedMembers();
             AnnounceSelectedMembers();
             TakeUndoReselect();
         });
+    }
+
+    // The pending draft the selected row shows, before a first page replaces
+    // it; null for any other selection.
+    private Draft? PendingShown() => SelectedRow is { } row ? Model.PendingDraft(row.Message.Id) : null;
+
+    // pending_drafts.go pendingListed: the first page with its pending drafts
+    // is in the list; the pane shows the selected one as it is now, when the
+    // page brought another version of it.
+    private void PendingListed(Draft? before)
+    {
+        if (before is not null && SelectedRow is { } row && Model.PendingDraft(row.Message.Id) is { } now
+            && now.Id == before.Id && (now.Version != before.Version || now.UpdatedAt != before.UpdatedAt))
+        {
+            SelectedMessageChanged?.Invoke(this, row.Message);
+        }
     }
 
     // message.list of the listed folder, or of the All Inboxes item
@@ -1456,17 +1479,12 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
     /// <summary>
     /// Re-evaluates the per-message actions for the selected row (actions.go
     /// <c>refreshMessageActions</c>); several rows combine theirs
-    /// (selection.go <c>selectionState</c>, <see cref="Selection.CombineAccounts"/>).
+    /// (selection.go <c>selectionState</c>, <see cref="ActionRules.SelectionState"/>).
     /// </summary>
     public void RefreshActionFlags()
     {
         Scope.VerifyAccess();
-        var rows = SelectedRows;
-        var f = rows.Count > 1
-            ? Selection.CombineAccounts(
-                [.. rows.Select(r => ActionRules.MessageActionState(r, Model))],
-                [.. rows.Select(r => r.Message.AccountId)])
-            : ActionRules.MessageActionState(rows.Count == 1 ? rows[0] : null, Model);
+        var f = ActionRules.SelectionState(SelectedRows, Model);
         if (f == ActionFlags)
         {
             return;
@@ -1658,6 +1676,14 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
         {
             return;
         }
+        if (Model.HasPending && Model.ListsDraftsOf(n.AccountId))
+        {
+            // The copy of one of the drafts shown takes its place: the
+            // folder is listed again (the daemon no longer returns that
+            // draft).
+            LoadMessages();
+            return;
+        }
         if (Model.Grouped)
         {
             // Into its conversation row, or a new one at the top; without a
@@ -1745,13 +1771,25 @@ public sealed partial class ListController : ObservableObject, IDisposable, IAct
     /// reply becomes a conversation row) and their drafts (the conversation
     /// view's draft cards); without names, the one on show and every listed
     /// one that has drafts. Nothing in flat mode (no row shows a
-    /// conversation), while the list loads, or for another account.
+    /// conversation), while the list loads, or for another account. The
+    /// account's Drafts folder on show is listed again instead, whatever the
+    /// notification names: its drafts without a row yet changed
+    /// (<see cref="MessageListResult.Drafts"/>); a notification for the
+    /// folder only (<see cref="DraftsChangedNotification.ListOnly"/>) asks
+    /// for no conversation.
     /// </summary>
     public void RefreshDrafts(DraftsChangedNotification n)
     {
         ArgumentNullException.ThrowIfNull(n);
         Scope.VerifyAccess();
-        if (!Model.Grouped || Model.Loading || Model.ListFolder is not { } k || !ListIsOfAccount(k, n.AccountId))
+        if (Model.ListsDraftsOf(n.AccountId) && Model.ListFolder == Model.Selected)
+        {
+            // pending_drafts.go pendingDraftsChanged: the folder is listed
+            // again, which brings the drafts that have no row yet.
+            LoadMessages();
+            return;
+        }
+        if (n.ListOnly == true || !Model.Grouped || Model.Loading || Model.ListFolder is not { } k || !ListIsOfAccount(k, n.AccountId))
         {
             return;
         }

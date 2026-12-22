@@ -64,6 +64,9 @@ func (m *mailModel) messageActionState(row listRow, on bool) actionState {
 	if !on {
 		return m.idleActionState()
 	}
+	if _, ok := m.pendingDraft(row.Message.ID); ok {
+		return m.pendingActionState()
+	}
 	s := row.Message
 	outbox := m.inOutbox(s)
 	flagged := hasFlag(s.Flags, api.FlagFlagged)

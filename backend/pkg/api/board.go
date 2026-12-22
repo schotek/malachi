@@ -232,6 +232,11 @@ type BoardAnnotation struct {
 	Summary string      `json:"summary"`         // a block (line breaks kept), ≤ MaxBoardSummaryBytes
 	Why     string      `json:"why"`             // one line, ≤ MaxBoardWhyBytes: why the case is in its state
 	Tasks   []string    `json:"tasks"`           // never null; ≤ MaxBoardTasks lines of ≤ MaxBoardTaskBytes
+	// TaskLinks are the tasks the user made of items of Tasks
+	// (board.linkTask), while the task exists and an item with the text
+	// it was made of is there; Item is that item's index now. Ignored in
+	// board.annotate.
+	TaskLinks []BoardTaskLink `json:"taskLinks,omitempty"`
 	// Due is a deadline the daemon verified against a verbatim quote of a
 	// member (§4.13 "Quotes"); absent when there is none.
 	Due *BoardDue `json:"due,omitempty"`
@@ -268,6 +273,11 @@ type BoardDue struct {
 	// cache and the deadline is the one it was made of. Ignored in
 	// board.annotate.
 	EventID EventID `json:"eventId,omitempty"`
+	// TaskID is the task the user made of this deadline (board.linkTask),
+	// on the same terms as EventID; TaskDone says it is done (or
+	// cancelled). Ignored in board.annotate.
+	TaskID   TaskID `json:"taskId,omitempty"`
+	TaskDone bool   `json:"taskDone,omitempty"`
 }
 
 // BoardCommitmentState is where a commitment stands.
@@ -370,8 +380,15 @@ type BoardTriage struct {
 	// latest call), of any trigger; absent before the first.
 	LastRun *BoardRun `json:"lastRun,omitempty"`
 	// AnnotatedTodayAuto counts cases annotated by runs with trigger auto
-	// that started today (the daemon's local day).
+	// that started today (the daemon's local day); in a sync group
+	// (§4.25) the other instances' runs count too.
 	AnnotatedTodayAuto int `json:"annotatedTodayAuto"`
+	// ElsewhereUntil: another instance of the sync group (§4.25) triages
+	// the board until then; this one starts no automatic run before it
+	// (board.runStart with trigger auto is a conflict). ElsewhereName is
+	// that instance's name, display text.
+	ElsewhereUntil *time.Time `json:"elsewhereUntil,omitempty"`
+	ElsewhereName  string     `json:"elsewhereName,omitempty"`
 	// Queue counts the live cases board.queue would offer: in triage
 	// accounts, without an annotation or with a stale one. 0 while the
 	// assistant is off.

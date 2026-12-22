@@ -241,8 +241,13 @@ class AssistantBridge : public QObject {
 
 public:
     struct Options {
-        // The samples (MALACHI_OMARCHY_SAMPLES=1): never attached.
+        // The samples (MALACHI_OMARCHY_SAMPLES=1): never attached to the
+        // bridge and the desktop.
         bool samples = false;
+        // Over the samples: attachSamples() may attach the sample assistant
+        // (assistant_samples.go), which answers inside this process.
+        // main.cpp's run over the samples alone, or a test that asks.
+        bool sampleAssistant = false;
     };
 
     // connection may be null (only the archive's host takes it);
@@ -280,6 +285,11 @@ public:
     // ChatGPT's connection (the keyring, the browser, Codex): MailApp's
     // real run alone.
     bool attach(const QString &bridge, const QString &socket = {}, bool withChatGPT = false);
+    // Attaches the sample assistant over the samples (Options::samples and
+    // sampleAssistant): the panel of In App with canned answers and
+    // proposal cards, nothing looked up, run or sent. False otherwise or a
+    // second time.
+    bool attachSamples();
     // The application quits (MailApp::requestClose; GTK main.go's
     // shutdown): the panel, the one-shot requests and the board's triage
     // and replies end while the connection still stands, and the
@@ -334,6 +344,7 @@ private:
     void retranslate();
 
     bool m_samples = false;
+    bool m_sampleAssistant = false;
     Translator *m_translator = nullptr;
     QVariantMap m_state;
     QVariantMap m_prefs;

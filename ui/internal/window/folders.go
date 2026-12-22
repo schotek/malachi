@@ -112,6 +112,7 @@ func (w *Window) loadAccounts() {
 			w.model.folderErr = make(map[api.AccountID]error)
 			w.hasAccounts = hasMailAccount(res.Accounts)
 			w.withdrawAccountNotifications()
+			w.refreshWaitingDrafts()
 			// sync.status may have answered before the accounts were known,
 			// and the status line and its popover follow the account set
 			// (added, removed, paused, renamed).
@@ -610,6 +611,10 @@ func (w *Window) onNewMessage(n api.NewMessageNotification) {
 		// active filter would have listed it anyway.
 		switch {
 		case w.model.loading || w.model.listErr != nil:
+		case w.model.hasPending():
+			// The copy of a pending draft may be what arrived: the folder
+			// is listed again, without the draft the row stands for now.
+			w.loadMessages()
 		case w.model.grouped:
 			// Into its conversation row, or a new one at the top; without
 			// a thread id (a daemon still linking) the list is asked again.

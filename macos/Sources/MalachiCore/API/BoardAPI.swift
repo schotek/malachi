@@ -280,10 +280,15 @@ public struct BoardDue: Codable, Sendable, Equatable {
     /// The calendar event the user made of this deadline
     /// (`board.linkEvent`), while it exists; ignored by `board.annotate`.
     public var eventId: EventID?
+    /// The task the user made of this deadline (`board.linkTask`), on the
+    /// same terms as `eventId`; `taskDone` says it is done (or cancelled).
+    /// Ignored by `board.annotate`.
+    public var taskId: TaskID?
+    @DefaultFalse public var taskDone: Bool
 
     public init(
         at: Date, allDay: Bool = false, date: CalendarDay? = nil, starts: Bool = false, quote: String,
-        messageId: MessageID, eventId: EventID? = nil
+        messageId: MessageID, eventId: EventID? = nil, taskId: TaskID? = nil, taskDone: Bool = false
     ) {
         self.at = at
         self.allDay = allDay
@@ -292,6 +297,8 @@ public struct BoardDue: Codable, Sendable, Equatable {
         self.quote = quote
         self.messageId = messageId
         self.eventId = eventId
+        self.taskId = taskId
+        self.taskDone = taskDone
     }
 }
 
@@ -309,6 +316,10 @@ public struct BoardAnnotation: Codable, Sendable, Equatable {
     /// One line: why the case is in its state.
     public var why: String
     @NullAsEmpty public var tasks: [String]
+    /// The tasks the user made of items of `tasks` (`board.linkTask`),
+    /// while the task exists and the item it was made of is there; `item`
+    /// is that item's index now. Ignored by `board.annotate`.
+    public var taskLinks: [BoardTaskLink]?
     public var due: BoardDue?
     /// Names the assistant (e.g. a model name).
     public var source: String
@@ -319,13 +330,14 @@ public struct BoardAnnotation: Codable, Sendable, Equatable {
 
     public init(
         state: BoardState? = nil, title: String = "", summary: String = "", why: String = "", tasks: [String] = [],
-        due: BoardDue? = nil, source: String, at: Date, stale: Bool? = nil
+        taskLinks: [BoardTaskLink]? = nil, due: BoardDue? = nil, source: String, at: Date, stale: Bool? = nil
     ) {
         self.state = state
         self.title = title
         self.summary = summary
         self.why = why
         self.tasks = tasks
+        self.taskLinks = taskLinks
         self.due = due
         self.source = source
         self.at = at
@@ -534,14 +546,22 @@ public struct BoardTriage: Codable, Sendable, Equatable {
     /// board.list answered (the daemon's clock) and carry usage; nil when
     /// none does. It shrinks as runs age out, without a notification.
     public var usage24h: BoardUsageTotal?
+    /// Another instance of the sync group runs a triage until then
+    /// (docs/api.md §4.25): an automatic run here waits; nil none.
+    public var elsewhereUntil: Date?
+    /// The name of that instance (foreign text); nil none.
+    public var elsewhereName: String?
 
     public init(
-        lastRun: BoardRun? = nil, annotatedTodayAuto: Int = 0, queue: Int = 0, usage24h: BoardUsageTotal? = nil
+        lastRun: BoardRun? = nil, annotatedTodayAuto: Int = 0, queue: Int = 0, usage24h: BoardUsageTotal? = nil,
+        elsewhereUntil: Date? = nil, elsewhereName: String? = nil
     ) {
         self.lastRun = lastRun
         self.annotatedTodayAuto = annotatedTodayAuto
         self.queue = queue
         self.usage24h = usage24h
+        self.elsewhereUntil = elsewhereUntil
+        self.elsewhereName = elsewhereName
     }
 }
 

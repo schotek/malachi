@@ -244,7 +244,7 @@ func newAssistantPanel(w *Window, b *gtk.Builder) *assistantPanel {
 	p.updateState()
 	w.watchCalendarForAssistant(p)
 	p.bindProfile(pb.GetObject("assistant_profile").Cast().(*gtk.Button))
-	p.bindEventProposals()
+	p.bindProposals()
 	return p
 }
 
@@ -626,8 +626,8 @@ func (p *assistantPanel) makeRow(it assistantpanel.Item) *transcriptRow {
 		r = calendarCardRow(func() { p.ctl.OpenCalendarItem(id) })
 	case assistantpanel.ContentProposal:
 		r = p.proposalRow(it.Content.Proposal)
-	case assistantpanel.ContentEventProposal:
-		r = p.eventProposalRow(it.Content.Proposal)
+	case assistantpanel.ContentEventProposal, assistantpanel.ContentTaskProposal:
+		r = p.proposalCardRow(it.Content)
 	default: // ContentError, ContentNote
 		r = lineRow(func() { p.ctl.Retry(id) }, func(o assistantpanel.Offer) { p.offered(id, o) })
 	}

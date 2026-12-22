@@ -172,6 +172,12 @@ func (b *Backend) stateFor(a store.Account) api.SyncState {
 		if s := b.assist.aiStatus(id); s != "" {
 			st.Status = s
 		}
+	case isStorageAccount(a):
+		// What the last test said about the password
+		// (storage_service.go).
+		if s := b.storage.statusOf(id); s != "" {
+			st.Status = s
+		}
 	}
 	st.PendingOutbox, st.FailedOutbox = b.outboxCounts(a.ID)
 	return st

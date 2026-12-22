@@ -236,6 +236,8 @@ public static partial class Assistant
         Limit = L10n.T("The model made too many tool calls in one turn."),
         // TRANSLATORS: An error line of the assistant: the session ended.
         Stopped = L10n.T("The assistant's session ended."),
+        // TRANSLATORS: An error line of the assistant and the body of the board's triage failure: a local AI server (Ollama) cut the request to the model's context window without saying so, so the model saw only part of the instructions and the mail. OLLAMA_CONTEXT_LENGTH is the name of a setting, do not translate it.
+        PromptTruncated = L10n.T("The AI server cut the request to fit the model’s context window, so the model saw only part of the instructions and the mail. Raise the model’s context size on the server (in Ollama, OLLAMA_CONTEXT_LENGTH, at least 32768), or choose a model with a larger context under Integrations in the preferences."),
     };
 
     /// <summary>
@@ -274,6 +276,7 @@ public static partial class Assistant
             AssistantFailureClass.Timeout => t.Timeout,
             AssistantFailureClass.Limit => t.Limit,
             AssistantFailureClass.Stopped => t.Stopped,
+            AssistantFailureClass.PromptTruncated => t.PromptTruncated,
             _ => null,
         };
     }

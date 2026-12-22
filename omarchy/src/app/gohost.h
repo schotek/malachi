@@ -17,8 +17,10 @@
 //   Board's, or, prefixed "assistant.", to the Assistant menu's, or,
 //   prefixed "signature.", to signed mail's (signaturebridge.h), or,
 //   prefixed "rules.", to the mail rules' (rulesbridge.h), or, prefixed
-//   "contacts.", to the Contacts window's (contactsbridge.h) (each without
-//   the prefix);
+//   "contacts.", to the Contacts window's (contactsbridge.h), or, prefixed
+//   "storage.", to the web storage assistant's (storagebridge.h), or,
+//   prefixed "sync.", to the sync group's (syncbridge.h) (each
+//   without the prefix);
 // - translate, strftime, rpcText, setting: answered at once on the main
 //   thread from the shared catalogs (the GTK msgids, po/), listformat::
 //   strftime in the user's language, reading::rpcErrorText and Settings.
@@ -52,6 +54,8 @@ class ContactsBridge;
 class PrintBridge;
 class RulesBridge;
 class SignatureBridge;
+class StorageBridge;
+class SyncBridge;
 class Translator;
 
 namespace malachi {
@@ -88,6 +92,8 @@ public:
     void setRules(RulesBridge *rules);
     void setContacts(ContactsBridge *contacts);
     void setPrint(PrintBridge *print);
+    void setStorage(StorageBridge *storage);
+    void setSync(SyncBridge *sync);
     CalendarBridge *calendar() const { return m_calendar; }
     BoardBridge *board() const { return m_board; }
     AssistantBridge *assistant() const { return m_assistant; }
@@ -95,6 +101,8 @@ public:
     RulesBridge *rules() const { return m_rules; }
     ContactsBridge *contacts() const { return m_contacts; }
     PrintBridge *print() const { return m_print; }
+    StorageBridge *storage() const { return m_storage; }
+    SyncBridge *sync() const { return m_sync; }
 
     // Takes the translator's catalog and locale again, at once.
     void updateCatalog();
@@ -130,4 +138,6 @@ private:
     RulesBridge *m_rules = nullptr;
     ContactsBridge *m_contacts = nullptr;
     PrintBridge *m_print = nullptr;
+    StorageBridge *m_storage = nullptr;
+    SyncBridge *m_sync = nullptr;
 };

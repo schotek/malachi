@@ -70,6 +70,7 @@ extension ContextMenu {
         case .fold: l.collapsed ? L10n.T("Expand") : L10n.T("Collapse")
         case .createRule: Rules.createFromMessageLabel
         case .applyRules: Rules.applyLabel
+        case .createTask: Tasks.createTaskFromMessage
         }
     }
 

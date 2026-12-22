@@ -48,6 +48,10 @@ extension Board {
         case noProgress
         /// The assistant's usage limit (of the user's plan) was reached.
         case limit
+        /// The AI server cut the request to the model's context window
+        /// (`AssistantFailureClass.promptTruncated`), so the model saw only
+        /// part of the instructions and the queue.
+        case promptTruncated
 
         /// The class `board.runEnd` records (`BoardRunError`).
         public var runError: BoardRunError {

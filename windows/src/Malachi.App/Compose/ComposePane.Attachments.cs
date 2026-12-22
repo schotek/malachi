@@ -4,7 +4,11 @@
 // Port of macos/Sources/MalachiMail/Compose/ComposeAttachments.swift
 // (attachFiles, insertImage); GTK: ui/internal/compose/pane.go
 // (attachFiles, insertImage, the chips' remove) and AttachmentActions.swift
-// (DraftAttachmentPreview: a click on a tile previews the file). The
+// (DraftAttachmentPreview: a click on a tile previews the file), and the
+// Omarchy client's pastedImage (omarchy/src/app/composemanager.cpp): a
+// picture pasted into the editor, which the bridge posts as pasteImage
+// instead of letting Chromium insert it as a data: image the daemon's
+// sanitiser would take out of the draft. The
 // compose pane's side of its attachments: the pickers (ComposeFileDialog,
 // owned by the host's window; none while the pane has no host), the
 // tiles, and the draft controller's part (an attachment added or
@@ -17,10 +21,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Malachi.Core.I18n;
+using Malachi.Core.Presentation;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
+using Windows.Storage.Streams;
 
 namespace Malachi.App.Compose;
 
@@ -138,7 +145,7 @@ public sealed partial class ComposePane
     // pictures.
     private async Task InsertImageAsync()
     {
-        if (IsComment && !Malachi.Core.IssueTrackers.Jira.CommentAllows(Malachi.Core.IssueTrackers.JiraFormat.Image))
+        if (!InsertsImages)
         {
             return;
         }
@@ -147,11 +154,96 @@ public sealed partial class ComposePane
         {
             return;
         }
-        attachments.InsertImage(picked[0], url =>
+        InsertImageFile(picked[0]);
+    }
+
+    // Whether the pane takes inline pictures: a message does, a comment only
+    // where the issue tracker keeps them.
+    private bool InsertsImages =>
+        !IsComment || Malachi.Core.IssueTrackers.Jira.CommentAllows(Malachi.Core.IssueTrackers.JiraFormat.Image);
+
+    // The picture at path imported inline and inserted at the caret as
+    // cid:<contentId> (Insert Image's and a pasted picture's way).
+    private void InsertImageFile(string? path) =>
+        attachments.InsertImage(path, url =>
         {
             editor.Exec("insertImage", url);
             FocusEditor();
         });
+
+    // The bridge's pasteImage (EditorChannel.PasteImageRequested): the page
+    // held a paste with a picture among its files, which goes in here as
+    // Insert Image puts a picked file in. Nothing happens when the clipboard
+    // holds no picture after all, or when another program holds it.
+    private void PasteImage() => _ = PasteImageAsync();
+
+    private async Task PasteImageAsync()
+    {
+        if (!InsertsImages || Gone)
+        {
+            return;
+        }
+        string? path;
+        try
+        {
+            path = await ClipboardPictureAsync();
+        }
+#pragma warning disable CA1031 // The clipboard (another program may hold it), the image codecs and the file system: any failure is a paste that does nothing.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            LogPasteFailed(logger, e.GetType().Name, e.HResult);
+            return;
+        }
+        if (path is null || Gone)
+        {
+            return;
+        }
+        InsertImageFile(path);
+    }
+
+    // The picture the clipboard holds, as a local file: a copied picture
+    // file by its own path; a bitmap (a screenshot) encoded as PNG and
+    // written into the private open directory under
+    // ComposeAttachmentsController.PastedPictureName. Null when it holds
+    // neither.
+    private async Task<string?> ClipboardPictureAsync()
+    {
+        var content = Clipboard.GetContent();
+        if (content.Contains(StandardDataFormats.StorageItems))
+        {
+            var items = await content.GetStorageItemsAsync();
+            if (items.OfType<StorageFile>().Select(f => f.Path).FirstOrDefault(ComposeAttachmentsController.IsPastedPictureFile) is { } file)
+            {
+                return file;
+            }
+        }
+        if (!content.Contains(StandardDataFormats.Bitmap))
+        {
+            return null;
+        }
+        var reference = await content.GetBitmapAsync();
+        byte[] png;
+        using (var source = await reference.OpenReadAsync())
+        {
+            var decoder = await BitmapDecoder.CreateAsync(source);
+            using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight);
+            using var stream = new InMemoryRandomAccessStream();
+            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+            encoder.SetSoftwareBitmap(bitmap);
+            await encoder.FlushAsync();
+            png = new byte[stream.Size];
+            using var reader = new DataReader(stream.GetInputStreamAt(0));
+            await reader.LoadAsync((uint)stream.Size);
+            reader.ReadBytes(png);
+        }
+        if (png.Length == 0)
+        {
+            return null;
+        }
+        var name = ComposeAttachmentsController.PastedPictureName(DateTime.Now);
+        var openDir = state.OpenDir;
+        return await Task.Run(() => openDir.Write(name, png));
     }
 
     private async Task<IReadOnlyList<string?>?> PickAsync(string title, bool multiple, (string Name, string Patterns)? filter)
@@ -173,6 +265,9 @@ public sealed partial class ComposePane
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "the files dropped on a compose pane could not be read")]
     private static partial void LogDropFailed(ILogger logger, Exception error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "a picture pasted into a compose pane could not be read: {Kind} 0x{HResult:X8}")]
+    private static partial void LogPasteFailed(ILogger logger, string kind, int hResult);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "the file dialog of a compose pane failed")]
     private static partial void LogPickerFailed(ILogger logger, Exception error);

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/schotek/malachi/backend/pkg/api"
 )
@@ -24,6 +25,11 @@ import (
 // a plain JSON completion instead of a stream is read too.
 type openaiCompat struct {
 	*client
+	// windows caches the context window of each model the server
+	// reported (contextWindow; 0: not known), asked once per Provider.
+	windowsMu sync.Mutex
+	windows   map[string]int
+	noWindows bool
 }
 
 func (o *openaiCompat) headers() map[string]string {
@@ -189,18 +195,24 @@ func (o *openaiCompat) Stream(ctx context.Context, req Request, emit func(Event)
 		if err := readSSE(resp.Body, st.event); err != nil {
 			return readError(ctx, err)
 		}
-		if st.stopped {
-			return nil
+		if !st.stopped {
+			if err := st.end(); err != nil {
+				return err
+			}
 		}
-		return st.end()
 	case isJSON(resp):
 		body, err := boundedBody(resp.Body, MaxStreamBytes)
 		if err != nil {
 			return readError(ctx, err)
 		}
-		return st.plain(body)
+		if err := st.plain(body); err != nil {
+			return err
+		}
+	default:
+		return protocolError("the server did not answer with an event stream or JSON")
 	}
-	return protocolError("the server did not answer with an event stream or JSON")
+	resp.Body.Close()
+	return o.checkWindow(ctx, req.Model, st.promptTokens)
 }
 
 // open sends the request and returns the open response.
@@ -223,6 +235,8 @@ type compatStream struct {
 	emitted int
 	finish  string
 	stopped bool
+	// promptTokens is the usage's prompt_tokens (0: none reported).
+	promptTokens int64
 }
 
 type compatCallState struct {
@@ -292,6 +306,7 @@ func (s *compatStream) event(_, data string) error {
 		}
 	}
 	if ch.Usage != nil {
+		s.promptTokens = ch.Usage.PromptTokens
 		u := api.AssistantUsage{
 			InputTokens:          ch.Usage.PromptTokens - ch.Usage.PromptTokensDetails.CachedTokens,
 			OutputTokens:         ch.Usage.CompletionTokens,
@@ -440,6 +455,7 @@ func (s *compatStream) plain(body []byte) error {
 		return err
 	}
 	if ch.Usage != nil {
+		s.promptTokens = ch.Usage.PromptTokens
 		u := api.AssistantUsage{
 			InputTokens:          ch.Usage.PromptTokens - ch.Usage.PromptTokensDetails.CachedTokens,
 			OutputTokens:         ch.Usage.CompletionTokens,

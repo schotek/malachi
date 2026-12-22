@@ -44,10 +44,11 @@ func (w *Window) loadThreadPage(k folderKey, gen uint64) {
 				w.showListState()
 				return
 			}
-			w.model.setThreads(res.Threads, res.Page)
+			w.model.setThreads(w.model.mergePendingThreads(k, res.Threads, res.Drafts), res.Page)
 			w.syncRows()
 			w.fetchExpandedMembers()
 			w.takeUndoReselect()
+			w.pendingListed()
 		})
 	}()
 }

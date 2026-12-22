@@ -1,0 +1,413 @@
+// SPDX-FileCopyrightText: 2026 Vladislav Janeček
+// SPDX-License-Identifier: GPL-3.0-or-later
+using Gtk 4.0;
+using Adw 1;
+// The web storage account assistant (docs/plans/web-storage.md §2.2):
+// one folder of a Nextcloud or another WebDAV server. Three pages in a
+// stack under one header bar, as storagectl.Controller's state says: the
+// server's address (storage.detect), the sign-in (Sign In with Browser,
+// or the user name and app password, and the account's name), the folder
+// (the path, Up, the folders, New Folder…, Use This Folder). Editing an
+// account opens on the folder page. Object IDs are looked up from
+// ui/internal/accountwizard/storage.go; keep them in sync. Every text is
+// set from Go (the reference is ui/internal/storagectl Texts), so this
+// file has no translatable strings. Everything from the server is plain
+// text.
+Adw.Dialog storage_wizard {
+  content-width: 540;
+  content-height: 620;
+  focus-widget: storage_server_row;
+
+  child: Adw.ToastOverlay storage_toasts {
+    child: Adw.ToolbarView {
+      [top]
+      Adw.HeaderBar {
+        // The controller's Back (CanGoBack): the stack has no navigation
+        // of its own.
+
+        [start]
+        Button storage_back {
+          icon-name: "go-previous-symbolic";
+          visible: false;
+        }
+
+        // The page's title over the server found ("host · product").
+        title-widget: Adw.WindowTitle storage_title {};
+      }
+
+      content: Box {
+        orientation: vertical;
+
+        Adw.Banner storage_banner {
+          revealed: false;
+          use-markup: false;
+        }
+
+        ScrolledWindow {
+          hscrollbar-policy: never;
+          vexpand: true;
+
+          child: Adw.Clamp {
+            maximum-size: 500;
+
+            child: Box {
+              orientation: vertical;
+              spacing: 12;
+              margin-top: 24;
+              margin-bottom: 24;
+              margin-start: 24;
+              margin-end: 24;
+
+              Stack storage_stack {
+                vhomogeneous: false;
+                transition-type: crossfade;
+                // The server's address.
+                StackPage {
+                  name: "server";
+
+                  child: Box {
+                    orientation: vertical;
+                    spacing: 12;
+
+                    ListBox {
+                      selection-mode: none;
+
+                      styles [
+                        "boxed-list",
+                      ]
+
+                      Adw.EntryRow storage_server_row {
+                        use-markup: false;
+                        input-purpose: url;
+                        input-hints: no_spellcheck;
+                      }
+                    }
+
+                    // What is wrong with the address; the hint otherwise.
+                    Label storage_server_problem {
+                      wrap: true;
+                      wrap-mode: word_char;
+                      xalign: 0;
+                      use-markup: false;
+                      visible: false;
+
+                      styles [
+                        "caption",
+                        "error",
+                      ]
+                    }
+
+                    Label storage_server_hint {
+                      wrap: true;
+                      wrap-mode: word_char;
+                      xalign: 0;
+                      use-markup: false;
+
+                      styles [
+                        "caption",
+                        "dim-label",
+                      ]
+                    }
+                  };
+                }
+
+                // The sign-in: in the browser (Nextcloud's login flow), or
+                // the user name and password; the account's name.
+                StackPage {
+                  name: "signin";
+
+                  child: Box {
+                    orientation: vertical;
+                    spacing: 18;
+
+                    Box storage_browser_box {
+                      orientation: vertical;
+                      spacing: 12;
+
+                      Label storage_browser_hint {
+                        wrap: true;
+                        wrap-mode: word_char;
+                        xalign: 0;
+                        use-markup: false;
+                      }
+
+                      Button storage_browser_button {
+                        halign: center;
+
+                        styles [
+                          "pill",
+                          "suggested-action",
+                        ]
+                      }
+
+                      Label storage_signed_in {
+                        wrap: true;
+                        wrap-mode: word_char;
+                        use-markup: false;
+                        visible: false;
+
+                        styles [
+                          "success",
+                        ]
+                      }
+                    }
+
+                    Box storage_manual_box {
+                      orientation: vertical;
+                      spacing: 12;
+
+                      Label storage_app_password_hint {
+                        wrap: true;
+                        wrap-mode: word_char;
+                        xalign: 0;
+                        use-markup: false;
+
+                        styles [
+                          "dim-label",
+                        ]
+                      }
+
+                      ListBox {
+                        selection-mode: none;
+
+                        styles [
+                          "boxed-list",
+                        ]
+
+                        Adw.EntryRow storage_user_row {
+                          use-markup: false;
+                          input-hints: no_spellcheck;
+                        }
+
+                        Adw.PasswordEntryRow storage_password_row {
+                          use-markup: false;
+                        }
+                      }
+
+                      // "Leave empty to keep the stored password".
+                      Label storage_password_note {
+                        wrap: true;
+                        wrap-mode: word_char;
+                        xalign: 0;
+                        use-markup: false;
+                        visible: false;
+
+                        styles [
+                          "caption",
+                          "dim-label",
+                        ]
+                      }
+                    }
+
+                    // Browser or app password, where the server has both.
+                    Button storage_switch_way {
+                      halign: center;
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    ListBox {
+                      selection-mode: none;
+
+                      styles [
+                        "boxed-list",
+                      ]
+
+                      Adw.EntryRow storage_name_row {
+                        use-markup: false;
+                      }
+                    }
+                  };
+                }
+
+                // The folder: the path (each part opens its folder), Up,
+                // the folders in it, New Folder…, the note.
+                StackPage {
+                  name: "folder";
+
+                  child: Box {
+                    orientation: vertical;
+                    spacing: 12;
+
+                    Box {
+                      spacing: 6;
+
+                      Button storage_up {
+                        icon-name: "go-up-symbolic";
+                        valign: center;
+
+                        styles [
+                          "flat",
+                        ]
+                      }
+
+                      ScrolledWindow {
+                        hexpand: true;
+                        vscrollbar-policy: never;
+                        propagate-natural-height: true;
+
+                        child: Box storage_crumbs {
+                          spacing: 2;
+                        };
+                      }
+                    }
+
+                    ListBox storage_folders {
+                      selection-mode: none;
+
+                      styles [
+                        "boxed-list",
+                      ]
+                    }
+
+                    Label storage_truncated {
+                      wrap: true;
+                      wrap-mode: word_char;
+                      xalign: 0;
+                      use-markup: false;
+                      visible: false;
+
+                      styles [
+                        "caption",
+                        "dim-label",
+                      ]
+                    }
+
+                    Button storage_new_folder {
+                      halign: start;
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+
+                    Revealer storage_new_folder_revealer {
+                      reveal-child: false;
+
+                      child: Box {
+                        orientation: vertical;
+                        spacing: 6;
+
+                        ListBox {
+                          selection-mode: none;
+
+                          styles [
+                            "boxed-list",
+                          ]
+
+                          Adw.EntryRow storage_new_folder_row {
+                            use-markup: false;
+
+                            [suffix]
+                            Button storage_create {
+                              valign: center;
+                            }
+                          }
+                        }
+
+                        Label storage_new_folder_problem {
+                          wrap: true;
+                          wrap-mode: word_char;
+                          xalign: 0;
+                          use-markup: false;
+                          visible: false;
+
+                          styles [
+                            "caption",
+                            "error",
+                          ]
+                        }
+                      };
+                    }
+
+                    // "Malachi Mail writes only into this folder…".
+                    Label storage_folder_note {
+                      wrap: true;
+                      wrap-mode: word_char;
+                      xalign: 0;
+                      use-markup: false;
+                      visible: false;
+
+                      styles [
+                        "caption",
+                        "dim-label",
+                      ]
+                    }
+
+                    Button storage_sign_in_again {
+                      halign: start;
+                      visible: false;
+
+                      styles [
+                        "flat",
+                      ]
+                    }
+                  };
+                }
+              }
+
+              // The certificate pinned by its fingerprint.
+              Label storage_pinned {
+                wrap: true;
+                wrap-mode: word_char;
+                xalign: 0;
+                use-markup: false;
+                visible: false;
+
+                styles [
+                  "caption",
+                  "dim-label",
+                ]
+              }
+            };
+          };
+        }
+      };
+
+      [bottom]
+      CenterBox {
+        margin-top: 12;
+        margin-bottom: 12;
+        margin-start: 12;
+        margin-end: 12;
+        // The call under way: a spinner and its progress text.
+
+        [start]
+        Box storage_progress {
+          spacing: 6;
+          visible: false;
+
+          Adw.Spinner {}
+
+          Label storage_progress_label {
+            ellipsize: end;
+            use-markup: false;
+
+            styles [
+              "dim-label",
+            ]
+          }
+        }
+
+        [end]
+        Box {
+          spacing: 6;
+          // Cancel of the browser sign-in under way.
+          Button storage_cancel {
+            visible: false;
+          }
+
+          Button storage_next {
+            use-underline: true;
+
+            styles [
+              "suggested-action",
+            ]
+          }
+        }
+      }
+    };
+  };
+}

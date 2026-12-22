@@ -94,6 +94,8 @@ class ConversationPane : public QObject {
     Q_PROPERTY(QString forwardLabel READ forwardLabel NOTIFY labelsChanged)
     Q_PROPERTY(QString showMoreLabel READ showMoreLabel NOTIFY labelsChanged)
     Q_PROPERTY(QString loadingLabel READ loadingLabel NOTIFY labelsChanged)
+    // The button of a card's pictures bar (window.blp pictures_bar).
+    Q_PROPERTY(QString downloadPicturesLabel READ downloadPicturesLabel NOTIFY labelsChanged)
 
 public:
     struct Wiring {
@@ -111,6 +113,14 @@ public:
         // The issue cards of the window (the conversation's card, its
         // Change Status menu); none: no card is drawn.
         IssueCards *issues = nullptr;
+        // message.download of a member (ReaderController::downloadMessage,
+        // which joins a download of it already running and shows the wait
+        // on the chips); none: a card's Download Pictures fails.
+        std::function<void(const QString &accountId, const QString &id,
+                           std::function<void(const malachi::CallError &)> done)>
+            download;
+        // A sentence for the window's toast (a failed Download Pictures).
+        std::function<void(const QString &)> toast;
     };
 
     explicit ConversationPane(const Wiring &wiring, QObject *parent = nullptr);
@@ -146,6 +156,7 @@ public:
     QString forwardLabel() const;
     QString showMoreLabel() const;
     QString loadingLabel() const;
+    QString downloadPicturesLabel() const;
 
     malachi::convview::ConversationController *controller() { return m_ctrl.get(); }
     malachi::convview::ListConversationHost *host() { return m_host.get(); }
@@ -172,6 +183,11 @@ public:
     // attachmentMenu, openHandle, saveHandle); "" for a chip that is not
     // enabled or no longer there.
     Q_INVOKABLE QString attachmentHandle(const QString &id, int index) const;
+    // A card's Download Pictures (conversation_card.go c.mv.pictures,
+    // remote.go downloadPictures): the member is downloaded, its body asked
+    // for again; the card shows the wait from the click on, and its view
+    // loads the page anew once the pictures are in.
+    Q_INVOKABLE void downloadPictures(const QString &id);
     // message.get of member id answered again (notify.signaturesChanged,
     // ReaderController::messageRefreshed): its card shows the new verdict.
     void messageRefreshed(const QString &id);
@@ -353,6 +369,12 @@ private:
     void pumpPictures();
     void pictureAnswered(const QString &url, const PictureAnswer &answer);
     void resetPictures();
+    // The pictures of the members arrived (PictureReloads), called before
+    // the rows are built: the failed answers of such a member go, so that
+    // its page asks for them again.
+    void notePictures();
+    void dropFailedPictures(const QString &accountId, const QString &id);
+    malachi::convview::PictureReloads m_reloads;
     QHash<QString, QList<PictureDone>> m_pictureWaiters;
     QStringList m_pictureQueue;
     QHash<QString, PictureAnswer> m_pictureAnswers;

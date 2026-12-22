@@ -110,6 +110,10 @@ public struct MailModel: Sendable {
     public var rows: [ListRow]
     public var rowIdx: [ListKey: Int]
 
+    /// The drafts the Drafts folder's first page listed beside its rows, by
+    /// the id of the row each has in the list (MailModel+PendingDrafts.swift).
+    var pending: [MessageID: Draft] = [:]
+
     /// The search's side of the list (SearchModel.swift).
     public var search: SearchState
 

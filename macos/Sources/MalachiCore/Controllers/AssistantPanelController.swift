@@ -140,6 +140,11 @@ public final class AssistantPanelController {
         /// `EventProposalStore`'s proposal (`Cal.proposalCard`) with Add,
         /// Edit… and Dismiss.
         case eventProposal(String)
+        /// Tasks the assistant proposed (propose_task), by the proposal's
+        /// id: the view shows the card of the `TaskProposalStore`'s
+        /// proposal (`Tasks.proposalCardOf`) with Add, Edit… and Dismiss.
+        /// Only a controller with `showsTaskProposals` adds it.
+        case taskProposal(String)
         /// What went wrong; `retry` offers Try Again, `offer` one more
         /// button.
         case error(String, retry: Bool, offer: Offer = .none)
@@ -335,6 +340,10 @@ public final class AssistantPanelController {
     public var language: @MainActor () -> String = { Assistant.uiLanguage }
     /// How long `resolveContext` is waited for.
     public var resolveTimeout: Duration = AssistantPanelController.defaultResolveTimeout
+    /// The view shows the card of tasks the assistant proposed
+    /// (`Content.taskProposal`); without it a propose_task result adds
+    /// nothing, as for a client that has no tasks yet.
+    public var showsTaskProposals = false
 
     // MARK: State
 
@@ -1438,6 +1447,10 @@ public final class AssistantPanelController {
                     append(.proposal(id))
                 } else if tool == Assistant.proposeEventTool, !e.isError, let id = Assistant.parseEventProposalResult(e.resultText) {
                     append(.eventProposal(id))
+                } else if tool == Assistant.proposeTaskTool, !e.isError {
+                    if showsTaskProposals, let id = Assistant.parseTaskProposalResult(e.resultText) {
+                        append(.taskProposal(id))
+                    }
                 } else if let tool, !e.isError, !calendarCarded,
                           let ref = Assistant.parseCalendarResult(tool: tool, e.resultText) {
                     calendarCarded = true

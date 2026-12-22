@@ -56,6 +56,9 @@ public enum ContextMenu {
         /// Opens the rule editor prefilled from the message
         /// (`Rules.fromMessage`); one message of a mail account.
         case createRule
+        /// Opens New Task prefilled from the message (`Tasks.fromMessage`);
+        /// one message, not a Jira event.
+        case createTask
         // The sidebar's menus.
         /// Synchronises the folder clicked, or the account from its heading.
         case checkMail
@@ -120,6 +123,10 @@ public enum ContextMenu {
         /// outside the outbox, drafts and sent mail: `Rules.canCreateFrom`);
         /// it is offered for one row only.
         public var offerRule = false
+        /// Create Task… applies (a message, not an issue's event:
+        /// `Tasks.offersFromMessage`); it is offered for one row outside
+        /// the outbox and the drafts only.
+        public var offerTask = false
         /// contextmenu.MessageState.MixedAccounts: several rows of more
         /// than one account, which only the All Inboxes list allows
         /// (`Selection.combineAccounts`, `Unified`). Forward, Move To and
@@ -166,7 +173,7 @@ public enum ContextMenu {
     }
 
     /// contextmenu.MessageItems: opening and printing; answering; eWay-CRM; read, star
-    /// and status; where the message goes; Create Rule from Message…; the
+    /// and status; Create Task…; where the message goes; Create Rule from Message…; the
     /// Assistant. Empty groups are
     /// left out. For several rows Open opens each, Forward forwards them in
     /// one message, Save to eWay-CRM saves them together, and Reply, Reply
@@ -199,6 +206,7 @@ public enum ContextMenu {
         if s.markUnread { mark.append(Item(.markUnread, true)) }
         mark.append(Item(.toggleFlag, s.toggleFlag))
         if s.changeStatus, !several { mark.append(Item(.changeStatus, true)) }
+        let task = s.offerTask && !several && !s.outbox && !s.draft ? [Item(.createTask, true)] : []
         var move: [Item] = []
         if s.offerArchive { move.append(Item(.archive, s.archive)) }
         if s.offerMove { move.append(Item(.moveTo, s.move)) }
@@ -206,7 +214,7 @@ public enum ContextMenu {
         if s.offerTrash || s.outbox { move.append(Item(.trash, s.trash)) }
         let rule = s.offerRule && !several && !s.outbox && !s.draft ? [Item(.createRule, true)] : []
         let assistant = s.assistant ? [Item(.assistant, true)] : []
-        return [opening, answer, crmItems, mark, move, rule, assistant].filter { !$0.isEmpty }
+        return [opening, answer, crmItems, mark, task, move, rule, assistant].filter { !$0.isEmpty }
     }
 
     /// contextmenu.FolderState: what the sidebar knows of the folder

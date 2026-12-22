@@ -236,6 +236,20 @@ public static partial class PlatformServices
     public static void WithdrawAlert(CalendarAlertId id) => notifier?.Withdraw([CalendarAlertsController.TagOf(id)]);
 
     /// <summary>
+    /// Shows a task's reminder as a toast with Done (when the task can be
+    /// completed) and Snooze a Day, under <paramref name="tag"/>
+    /// (TaskAlertNotifier, which plays the sound). Its clicks reach the
+    /// handler of <see cref="InitializeEarly"/> with
+    /// <see cref="NotificationActivation.TaskAlert"/>. Call it on the UI
+    /// thread; nothing before <see cref="Start"/>. Never throws.
+    /// </summary>
+    public static void PresentTaskAlert(string title, string body, TaskAlertId alert, TaskId task, bool canComplete, string tag) =>
+        (notifier as NotificationService)?.ShowTaskAlert(title, body, alert, task, canComplete, tag);
+
+    /// <summary>Withdraws the toast under <paramref name="tag"/> (a task's reminder dismissed or snoozed). Never throws.</summary>
+    public static void WithdrawTag(string tag) => notifier?.Withdraw([tag]);
+
+    /// <summary>
     /// Whether the app runs in the background with its main window hidden:
     /// the notification-area icon is shown exactly then. Call it on the UI
     /// thread; before <see cref="Start"/> the state is kept for it.

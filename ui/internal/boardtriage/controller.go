@@ -4,6 +4,7 @@
 package boardtriage
 
 import (
+	"errors"
 	"log/slog"
 	"time"
 
@@ -100,6 +101,10 @@ type BoardInfo struct {
 	// used in the last 24 hours (nil when none reported any).
 	LastRun  *api.BoardRun
 	Usage24h *api.BoardUsageTotal
+	// ElsewhereUntil is until when another computer of the sync group
+	// triages the board (zero: none); ElsewhereName its name.
+	ElsewhereUntil time.Time
+	ElsewhereName  string
 }
 
 // Ended is how the run that ended last ended: its trigger and, when
@@ -429,9 +434,13 @@ func (c *Controller) BoardChanged(s Snapshot) {
 		LastRun:        cloneRun(s.Triage.LastRun),
 		Usage24h:       cloneUsage(s.Triage.Usage24h),
 	}
+	if s.Triage.ElsewhereUntil != nil {
+		b.ElsewhereUntil, b.ElsewhereName = *s.Triage.ElsewhereUntil, s.Triage.ElsewhereName
+	}
 	if c.board.Known && b.AssistantOn == c.board.AssistantOn && b.Queue == c.board.Queue &&
 		b.AnnotatedToday == c.board.AnnotatedToday && sameRun(b.LastRun, c.board.LastRun) &&
-		sameUsage(b.Usage24h, c.board.Usage24h) {
+		sameUsage(b.Usage24h, c.board.Usage24h) && b.ElsewhereUntil.Equal(c.board.ElsewhereUntil) &&
+		b.ElsewhereName == c.board.ElsewhereName {
 		c.board.CountedAt = b.CountedAt
 		return
 	}
@@ -817,6 +826,7 @@ func (c *Controller) AutoInputs() AutoInputs {
 	if r := c.board.LastRun; r != nil && r.Trigger == api.TriggerAuto {
 		i.LastAttempt = r.At
 	}
+	i.ElsewhereUntil = c.board.ElsewhereUntil
 	return i
 }
 
@@ -1002,6 +1012,18 @@ func (c *Controller) startRun(my int, t Trigger, limit int, queueKnown bool) {
 		c.loop.Post(func() {
 			if err != nil {
 				c.log.Info("board.runStart", "err", err)
+				var e *api.Error
+				if t == Automatic && errors.As(err, &e) && e.Code == api.CodeConflict {
+					// Another computer of the sync group began to triage
+					// (board.list's elsewhereUntil was not here yet): no
+					// failure; the board listed again makes the schedule
+					// wait for it.
+					c.fail(my, t, board.FailCancelled)
+					if c.OnRefresh != nil {
+						c.OnRefresh()
+					}
+					return
+				}
 				c.fail(my, t, board.FailBackend)
 				return
 			}
@@ -1150,6 +1172,16 @@ func (c *Controller) answered(my int, t Trigger, o assistantpanel.Outcome) {
 			set(board.FailToolsMissing)
 		case assistantpanel.FailureLimit:
 			set(board.FailLimit)
+		case assistantpanel.FailureStopped:
+			if o.Failure.Reason == PromptTruncatedReason {
+				set(board.FailPromptTruncated)
+				break
+			}
+			if o.Failure.TimedOut() {
+				set(board.FailTimeout)
+			} else {
+				set(board.FailStopped)
+			}
 		default:
 			if o.Failure.TimedOut() {
 				set(board.FailTimeout)

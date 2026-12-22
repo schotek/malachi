@@ -18,7 +18,8 @@ import WebKit
 /// after edits (debounced) and on `flush`, and `state` when the formatting
 /// at the caret changed, and `paste{id, text}` when plain text that looks
 /// like Markdown was pasted, which `onPaste` answers with the HTML to
-/// insert or nil (`pastedScript`). `flush(_:)` evaluates `window.malachi.flush()`,
+/// insert or nil (`pastedScript`), and `pasteImage` when a picture was
+/// pasted, which `onPasteImage` reads from the pasteboard and inserts. `flush(_:)` evaluates `window.malachi.flush()`,
 /// which posts a fresh `changed` and returns its `seq`; the callback runs
 /// once the `changed` with that `seq` (or a later one) has been seen, so a
 /// save reads content at least as new as the moment it asked. GTK's
@@ -43,6 +44,7 @@ final class ComposeEditorView: NSView, EditorView {
     }
     var onCrashed: (@MainActor () -> Void)?
     var onPaste: (@MainActor (_ text: String, _ answer: @escaping @MainActor (String?) -> Void) -> Void)?
+    var onPasteImage: (@MainActor () -> Void)?
     var onHeight: (@MainActor (CGFloat) -> Void)?
 
     /// The largest height a sized editor reports; a document taller than
@@ -330,6 +332,11 @@ final class ComposeEditorView: NSView, EditorView {
             onState?(message.state)
         case "paste":
             pasted(message.id, text: message.text)
+        case "pasteImage":
+            // Only an editable, ready document takes a picture; the page
+            // has already held WebKit's own paste back.
+            guard isReady, !readOnly else { return }
+            onPasteImage?()
         default:
             log.debug("bad bridge message")
         }

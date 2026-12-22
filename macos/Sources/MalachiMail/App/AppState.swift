@@ -124,6 +124,9 @@ final class AppState {
     /// The calendar (Integration+Calendar): the windows' sources, the
     /// alerts, the routing of the calendar's notifications.
     let calendar: AppCalendar
+    /// The tasks (Tasks/TasksIntegration): the windows' sources and the
+    /// routing of the tasks' notifications.
+    let tasks: AppTasks
     /// eWay-CRM (docs/eway.md): the accounts, the messages a save or a
     /// removal runs for, shared by every window's `CRMController`
     /// (Integration+CRM wires it).
@@ -135,6 +138,9 @@ final class AppState {
     /// The mail rules (Integration+Rules): Settings → Rules, the rule
     /// editor, Create Rule from Message… and the folders' Apply Rules….
     private(set) var rules: AppRules!
+    /// The sync group and the sync of the client's settings (docs/api.md
+    /// §4.25): Settings → Sync, its sheets and the main window's bar.
+    private(set) var syncGroup: AppSyncGroup!
     /// The user's profile for the assistant (docs/api.md §4.18): every
     /// prompt carries it, Settings → AI → About You edits it, the panel's
     /// proposal cards resolve through it. Read when the connection comes
@@ -145,6 +151,9 @@ final class AppState {
     /// two windows show the same state), read again on
     /// notify.eventProposalChanged.
     let eventProposals: EventProposalStore
+    /// The task proposals of the panels' cards, likewise, read again on
+    /// notify.taskProposalChanged.
+    let taskProposals: TaskProposalStore
     /// The update check (docs/api.md §4.20, AppState+Updates): the main
     /// window's banner, Settings → General, the About panel and the
     /// question of a security release. Read when the connection comes and
@@ -184,8 +193,10 @@ final class AppState {
         notifications = NotificationHub()
         notifications.attach(to: connection)
         calendar = AppCalendar(client: client, settings: settings, hub: notifications)
+        tasks = AppTasks(client: client, hub: notifications)
         profile = ProfileStore(client: client)
         eventProposals = EventProposalStore(client: client)
+        taskProposals = TaskProposalStore(client: client)
         updates = UpdateController(client: client)
         let prompter = DaemonPrompter(client: client)
         self.prompter = prompter
@@ -249,6 +260,7 @@ final class AppState {
         EventEditorManager.shared.state = self
         contacts = AppContacts(state: self)
         rules = AppRules(state: self)
+        syncGroup = AppSyncGroup(state: self)
     }
 
     /// The provider the panel, the one-shot requests, the triage and
@@ -425,6 +437,16 @@ final class AppState {
         if Self.isConnected(notifications.connectionState) {
             prefs.load()
         }
+        // Without accounts: the board's preferences changed (written here,
+        // by another client or on another computer of the sync group);
+        // Settings → AI → Board and the automatic triage follow them.
+        // Preferences never read, or being written (their answer brings
+        // the stored ones), are left.
+        boardTriageTokens.append(notifications.addBoardChanged { n in
+            if n.accountIds.isEmpty, prefs.stored != nil, !prefs.writing {
+                prefs.load()
+            }
+        })
         triage.consent = { [weak self] in
             await self?.confirmTriageConsent(on: self?.mainWindow?.window) ?? false
         }
@@ -448,6 +470,12 @@ final class AppState {
         profileTokens.append(notifications.addAssistantProfileChanged { store.refresh() })
         let proposals = eventProposals
         profileTokens.append(notifications.addEventProposalChanged { proposals.changed($0.id) })
+        let taskProposals = taskProposals
+        profileTokens.append(notifications.addTasks { n in
+            if case .proposalChanged(let c) = n {
+                taskProposals.changed(c.id)
+            }
+        })
         profileTokens.append(notifications.addAccountsChanged { store.refresh() })
         if Self.isConnected(notifications.connectionState) {
             store.refresh()
@@ -603,6 +631,8 @@ final class NotificationHub {
     private var assistantEvent = HandlerList<AssistantEvent>()
     private var assistantUsageChanged = HandlerList<AssistantUsageChangedNotification>()
     private var calendarNotification = HandlerList<CalendarNotification>()
+    private var tasksNotification = HandlerList<TasksNotification>()
+    private var syncGroupNotification = HandlerList<SyncGroupNotification>()
     private var assistantProfileChanged = HandlerList<Void>()
     private var updateChanged = HandlerList<Void>()
     private var rulesChanged = HandlerList<Void>()
@@ -714,6 +744,19 @@ final class NotificationHub {
         calendarNotification.add(f)
     }
 
+    /// The tasks' notifications (notify.tasksChanged, notify.taskAlert,
+    /// notify.taskProposalChanged), decoded next to `DaemonNotification`
+    /// (`TasksNotification`; `AppTasks` routes them).
+    func addTasks(_ f: @escaping @MainActor (TasksNotification) -> Void) -> Token {
+        tasksNotification.add(f)
+    }
+
+    /// The sync group's notifications (notify.syncGroupState,
+    /// notify.syncSettingsChanged; `AppSyncGroup` routes them).
+    func addSyncGroup(_ f: @escaping @MainActor (SyncGroupNotification) -> Void) -> Token {
+        syncGroupNotification.add(f)
+    }
+
     /// Fires on every connection state change, after `connectionState`
     /// was updated. A handler added later does not get the current state;
     /// read `connectionState` for that.
@@ -751,6 +794,14 @@ final class NotificationHub {
             }
             if let c = try CalendarNotification(raw) {
                 calendarNotification.fire(c)
+                return
+            }
+            if let t = try TasksNotification(raw) {
+                tasksNotification.fire(t)
+                return
+            }
+            if let g = try SyncGroupNotification(raw) {
+                syncGroupNotification.fire(g)
                 return
             }
         } catch {

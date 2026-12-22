@@ -362,5 +362,7 @@ func (p *boardPage) bindTodayCalendar(b *gtk.Builder, title *gtk.Label) *todayCa
 	main, _ := b.GetObject("board_today_main").Cast().(*gtk.Box)
 	s := newTodayCalendarStrip(p.w, p, main, title.Parent())
 	s.attach(p.w.calendarSource())
+	// Today's tasks under it (board_tasks.go).
+	p.bindTodayTasks(main, s.root)
 	return s
 }

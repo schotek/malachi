@@ -8,12 +8,18 @@ import MalachiCore
 /// (today's in a filled accent circle, other months grey, weekends
 /// shaded), the pills Core chose for the cell's capacity
 /// (`Cal.cellItems`) and "+N more", a button with the day's whole list in
-/// a popover. A double click on its empty part asks for New Event that day.
+/// a popover, then the day's line of tasks (U5). A double click on its
+/// empty part asks for New Event that day.
 @MainActor
 final class MonthCellView: NSView {
     let cell: Cal.Cell
     var onOpen: ((Occurrence, NSView) -> Void)?
     var onNewEvent: ((Date) -> Void)?
+    /// A click on the line of tasks, its check box.
+    var onOpenTask: ((CalendarTaskLineView) -> Void)?
+    var onToggleTask: ((TaskID) -> Void)?
+    /// The day's line of tasks (nil none).
+    private(set) var taskLineView: CalendarTaskLineView?
 
     private let number = calendarLabel(.monospacedDigitSystemFont(ofSize: Typo.bodySize - 1, weight: .regular))
     private(set) var pills: [MonthPillView] = []
@@ -81,6 +87,25 @@ final class MonthCellView: NSView {
         needsLayout = true
     }
 
+    /// The day's line of tasks (`Tasks.monthCell`), nil none.
+    func setTaskLine(_ line: Tasks.CellLine?) {
+        guard let line else {
+            taskLineView?.removeFromSuperview()
+            taskLineView = nil
+            return
+        }
+        if let v = taskLineView {
+            v.set(line)
+            return
+        }
+        let v = CalendarTaskLineView(line: line)
+        v.onOpen = { [weak self] v in self?.onOpenTask?(v) }
+        v.onToggle = { [weak self] id in self?.onToggleTask?(id) }
+        addSubview(v)
+        taskLineView = v
+        needsLayout = true
+    }
+
     func setSelection(_ key: String?) {
         for p in pills {
             p.selected = p.key == key
@@ -100,7 +125,15 @@ final class MonthCellView: NSView {
             p.frame = NSRect(x: 3, y: y, width: max(0, bounds.width - 6), height: CalendarMetrics.pillLine - 1)
             y += CalendarMetrics.pillLine
         }
-        moreButton?.frame = NSRect(x: 4, y: y, width: max(0, bounds.width - 8), height: CalendarMetrics.pillLine - 1)
+        if let b = moreButton {
+            b.frame = NSRect(x: 4, y: y, width: max(0, bounds.width - 8), height: CalendarMetrics.pillLine - 1)
+            y += CalendarMetrics.pillLine
+        }
+        if let t = taskLineView {
+            t.frame = NSRect(x: 3, y: y, width: max(0, bounds.width - 6), height: CalendarMetrics.pillLine - 1)
+            // A line the cell has no room for is not drawn.
+            t.isHidden = y + CalendarMetrics.pillLine > bounds.height + 1
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {

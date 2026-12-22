@@ -220,6 +220,14 @@ Item {
                                             onClicked: root.showMore(modelData)
                                         }
                                     }
+                                    // The day's line of tasks (W2).
+                                    CalendarTaskLine {
+                                        line: modelData.task || null
+                                        visible: !!modelData.task
+                                        x: 3 * root.unit
+                                        width: parent.width - 6 * root.unit
+                                        height: root.pillHeight
+                                    }
                                 }
                             }
                         }

@@ -91,6 +91,12 @@ import MalachiCore
     @objc optional func crmEditLinks(_ sender: Any?)
     @objc optional func crmRemove(_ sender: Any?)
 
+    // The tasks (docs/plans/tasks.md U15): Create Task… on the one
+    // selected message of the main window's Mail (New Task prefilled from
+    // it); a message window does not answer it, as in Omarchy.
+    @objc optional func createTask(_ sender: Any?)
+    @objc optional func newTask(_ sender: Any?)
+
     // Compose window (compose.blp).
     @objc optional func sendMessage(_ sender: Any?)
     @objc optional func saveDraft(_ sender: Any?)
@@ -163,6 +169,9 @@ enum Action {
     static let crmEditLinks = #selector(MalachiActions.crmEditLinks(_:))
     static let crmRemove = #selector(MalachiActions.crmRemove(_:))
     static let crmActions: Set<Selector> = [crmSave, crmOpen, crmEditLinks, crmRemove]
+
+    static let createTask = #selector(MalachiActions.createTask(_:))
+    static let newTask = #selector(MalachiActions.newTask(_:))
 
     static let sendMessage = #selector(MalachiActions.sendMessage(_:))
     static let saveDraft = #selector(MalachiActions.saveDraft(_:))

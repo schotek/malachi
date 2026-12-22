@@ -869,6 +869,17 @@ public final class MailboxController {
         return true
     }
 
+    /// Selects the account's Drafts folder, as a click on its row in the
+    /// account's tree would (waiting_drafts.go `openWaitingDrafts`: the
+    /// status bar's hint of several drafts). False when there is none to
+    /// show: the account is paused, or its folders are not known.
+    @discardableResult
+    public func showDrafts(_ acc: AccountID) -> Bool {
+        guard model.account(acc)?.enabled == true, let f = model.folderByRole(acc, .drafts) else { return false }
+        selectFolder(FolderKey(account: acc, folder: f.id), fav: false)
+        return true
+    }
+
     /// The connection state changed (window.go `showConnectionState`, the
     /// data side): the status line learns it first (it names the connection
     /// while there is none, and forgets what sync.status said); on a

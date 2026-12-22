@@ -13,7 +13,7 @@
 //
 // The daemon reads its environment as the command does (MALACHI_KEYRING,
 // MALACHI_TIME_ZONE, MALACHI_DNS_SERVERS, MALACHI_DEFAULT_*,
-// MALACHI_UPDATE_CHANNEL, MALACHI_LOG_LEVEL, MALACHI_LOG_FORMAT); a host
+// MALACHI_SYNC_GROUP_ROUNDS, MALACHI_UPDATE_CHANNEL, MALACHI_LOG_LEVEL, MALACHI_LOG_FORMAT); a host
 // sets the variables before Run. Options.Keyring replaces the keyring
 // MALACHI_KEYRING would choose.
 package embed
@@ -187,6 +187,14 @@ func Run(ctx context.Context, o Options) error {
 		log.Warn("ignoring an invalid preference default", "err", envErr)
 	}
 	backend.SetRuntimeDefaults(defaults)
+	// When the sync group runs its rounds (the Android app: only on demand).
+	switch v := os.Getenv(core.SyncGroupRoundsEnv); v {
+	case "", "auto":
+	case core.SyncGroupRoundsOnDemand:
+		backend.SetSyncGroupRounds(true)
+	default:
+		log.Warn("ignoring an invalid "+core.SyncGroupRoundsEnv, "value", v)
+	}
 	if err := backend.ImportConfigAccounts(ctx); err != nil {
 		return fmt.Errorf("import accounts from %s: %w", o.Config, err)
 	}

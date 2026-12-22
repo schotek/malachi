@@ -10,7 +10,9 @@
 // Unstar (only for a case on the board because of a star and not done,
 // Board.CanUnstar); Reply (Comment on an
 // issue tracker's account), Show in Mail; then Add Deadline to Calendar…
-// (or Show in Calendar once the deadline's event exists). The items run BoardActions, as
+// (or Show in Calendar once the deadline's event exists) and Add Deadline
+// to Tasks… while the deadline offers it (GTK board_deadline.go
+// deadlineMenu). The items run BoardActions, as
 // the detail's buttons do; the controller reports the change.
 
 using System;
@@ -75,17 +77,33 @@ internal static class BoardCaseMenu
     {
         ArgumentNullException.ThrowIfNull(menu);
         ArgumentNullException.ThrowIfNull(actions);
+        var separated = false;
+        void Separate()
+        {
+            if (!separated)
+            {
+                separated = true;
+                menu.Items.Add(new MenuFlyoutSeparator());
+            }
+        }
         if (actions.CanAddToCalendar(id))
         {
-            menu.Items.Add(new MenuFlyoutSeparator());
+            Separate();
             menu.Items.Add(BoardMenuItem.Make(
                 Board.Text.AddDeadlineToCalendar, () => actions.AddToCalendar(id), automationId: "BoardMenuAddToCalendar"));
         }
         else if (actions.CanShowDeadlineEvent(id))
         {
-            menu.Items.Add(new MenuFlyoutSeparator());
+            Separate();
             menu.Items.Add(BoardMenuItem.Make(
                 Cal.ShowInCalendar, () => actions.ShowDeadlineEvent(id), automationId: "BoardMenuShowInCalendar"));
+        }
+        // Add Deadline to Tasks… beside the calendar's.
+        if (actions.CanAddDueTask(id))
+        {
+            Separate();
+            menu.Items.Add(BoardMenuItem.Make(
+                Malachi.Core.Tasks.Tsk.DeadlineToTasksMenu, () => actions.AddTaskFromDue(id), automationId: "BoardMenuAddDueTask"));
         }
     }
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/schotek/malachi/backend/pkg/api"
 	"github.com/schotek/malachi/ui/internal/board"
 	"github.com/schotek/malachi/ui/internal/calendar"
+	"github.com/schotek/malachi/ui/internal/tasks"
 )
 
 // The Month view (docs/calendar.md §5.4, §6.5 G12) in the page's
@@ -78,6 +79,8 @@ type monthInput struct {
 	occurrences  []api.Occurrence
 	showDeclined bool
 	colors       map[api.CalendarID]int
+	// taskLines are the 42 cells' lines of tasks (calendar_tasks.go).
+	taskLines []*tasks.CellLine
 }
 
 // monthRow is one week row.
@@ -102,6 +105,9 @@ type monthRow struct {
 	// its button.
 	more       [7]int
 	moreButton [7]*gtk.Button
+	// withTasks: a day of the row has a line of tasks, which takes a
+	// pill's place in every cell of the row.
+	withTasks bool
 }
 
 // monthBar is a spanning bar.
@@ -217,6 +223,12 @@ func (v *calendarMonth) update() {
 		month: calendar.MonthCells(c.Anchor(), c.WeekStart(), now, loc).Month, today: calendar.StartOfDay(now, loc),
 		weekStart: c.WeekStart(), occurrences: c.Occurrences(), showDeclined: c.ShowDeclined(), colors: v.page.colorIndex,
 	}
+	cells := calendar.MonthCells(c.Anchor(), in.weekStart, now, loc).Cells
+	days := make([]time.Time, len(cells))
+	for i, cell := range cells {
+		days[i] = cell.Day
+	}
+	in.taskLines = v.page.w.monthTaskLines(days)
 	v.selection = c.Selection()
 	if v.input != nil && reflect.DeepEqual(in, v.input) {
 		v.applySelection()
@@ -302,6 +314,10 @@ func (r *monthRow) build() {
 	r.more = [7]int{}
 	r.moreButton = [7]*gtk.Button{}
 	r.capacity = -1
+	r.withTasks = false
+	for col := range 7 {
+		r.withTasks = r.withTasks || r.taskLine(col) != nil
+	}
 	r.overlay.AddOverlay(g)
 	r.overlay.SetClipOverlay(g, true)
 	r.base.QueueDraw()
@@ -331,6 +347,10 @@ func (v *calendarMonth) refill() {
 			b.button.SetVisible(r.height <= 0 || monthNumberLine+(b.span.Lane+1)*monthPillLine <= r.height)
 		}
 		capacity := calendar.CellCapacity(float64(r.height-monthNumberLine), monthPillLine, r.lanes, monthPillLine)
+		if r.withTasks {
+			// The line of tasks takes a pill's place.
+			capacity = max(0, capacity-1)
+		}
 		if capacity != r.capacity {
 			r.fill(capacity)
 		}
@@ -375,8 +395,26 @@ func (r *monthRow) fill(capacity int) {
 			box.Append(mb)
 			r.moreButton[col] = mb
 		}
+		if c := r.taskLine(col); c != nil {
+			line := v.page.w.newCalendarTaskLine(c)
+			line.AddCSSClass("cal-task-line-month")
+			line.SetSizeRequest(-1, calendarTaskLineHeight)
+			box.Append(line)
+		}
 	}
 	v.applySelection()
+}
+
+// taskLine is the line of tasks of the row's day col, nil none.
+func (r *monthRow) taskLine(col int) *tasks.CellLine {
+	in := r.v.input
+	if in == nil {
+		return nil
+	}
+	if i := r.index*7 + col; i < len(in.taskLines) {
+		return in.taskLines[i]
+	}
+	return nil
 }
 
 // titleOf is an occurrence's title for a pill or a bar: cleaned, Untitled

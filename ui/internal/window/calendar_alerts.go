@@ -381,8 +381,8 @@ func CalendarNotificationActions() []CalendarNotificationAction {
 			w.CalendarInvitationAction(name, acc, id)
 		}}
 	}
-	return []CalendarNotificationAction{
+	return append([]CalendarNotificationAction{
 		alert(CalendarOpenEventAction), alert(CalendarJoinAction), alert(CalendarSnoozeAction),
 		invitation(CalendarAcceptInvitationAction), invitation(CalendarRemoveCancelledAction),
-	}
+	}, taskAlertActions()...)
 }

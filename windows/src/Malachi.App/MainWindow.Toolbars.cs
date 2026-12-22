@@ -177,7 +177,8 @@ public sealed partial class MainWindow
         var on = mode switch
         {
             Board.Mode.Mail => mailSearchOnBar || temporarySearch,
-            Board.Mode.Calendar => calendarSearchOnBar || temporarySearch,
+            // The Tasks view's search is always the box.
+            Board.Mode.Calendar => tasksShown || calendarSearchOnBar || temporarySearch,
             _ => false,
         };
         // The title bar centres its content by the width it asks for: a

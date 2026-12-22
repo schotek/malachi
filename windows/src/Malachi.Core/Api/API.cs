@@ -771,6 +771,166 @@ public static class API
     public static readonly RpcMethod<PgpKeyRemoveParams, EmptyResult> PgpKeyRemove =
         new("pgp.keyRemove", RpcTimeouts.Default, Wire.PgpKeyRemoveParams, Wire.EmptyResult);
 
+    // Task lists and tasks (docs/api.md §4.23; Tasks.cs), the board's link to
+    // a task (§4.13) and tasks an assistant proposed (§4.18)
+
+    /// <summary><c>taskList.list</c>: the lists, the accounts with tasks and the smart groups' counts.</summary>
+    public static readonly RpcMethod<TaskListListParams, TaskListListResult> TaskListList =
+        new("taskList.list", RpcTimeouts.Tasks, Wire.TaskListListParams, Wire.TaskListListResult);
+
+    /// <summary><c>taskList.set</c>: shows or hides a list, or makes it the default.</summary>
+    public static readonly RpcMethod<TaskListSetParams, TaskListSetResult> TaskListSet =
+        new("taskList.set", RpcTimeouts.Tasks, Wire.TaskListSetParams, Wire.TaskListSetResult);
+
+    /// <summary><c>task.list</c>: a smart group's or a range's tasks, without notes.</summary>
+    public static readonly RpcMethod<TaskListParams, TaskListResult> TaskList =
+        new("task.list", RpcTimeouts.Tasks, Wire.TaskListParams, Wire.TaskListResult);
+
+    /// <summary><c>task.get</c>: a task with its notes and link.</summary>
+    public static readonly RpcMethod<TaskGetParams, TaskGetResult> TaskGet =
+        new("task.get", RpcTimeouts.Tasks, Wire.TaskGetParams, Wire.TaskGetResult);
+
+    /// <summary><c>task.create</c>: server-first, the local list offline too.</summary>
+    public static readonly RpcMethod<TaskCreateParams, TaskCreateResult> TaskCreate =
+        new("task.create", RpcTimeouts.Tasks, Wire.TaskCreateParams, Wire.TaskCreateResult);
+
+    /// <summary><c>task.update</c>: a patch against a version; a conflict carries the server's task.</summary>
+    public static readonly RpcMethod<TaskUpdateParams, TaskUpdateResult> TaskUpdate =
+        new("task.update", RpcTimeouts.Tasks, Wire.TaskUpdateParams, Wire.TaskUpdateResult);
+
+    /// <summary><c>task.complete</c>: done, or open again.</summary>
+    public static readonly RpcMethod<TaskCompleteParams, TaskCompleteResult> TaskComplete =
+        new("task.complete", RpcTimeouts.Tasks, Wire.TaskCompleteParams, Wire.TaskCompleteResult);
+
+    /// <summary><c>task.delete</c>.</summary>
+    public static readonly RpcMethod<TaskDeleteParams, EmptyResult> TaskDelete =
+        new("task.delete", RpcTimeouts.Tasks, Wire.TaskDeleteParams, Wire.EmptyResult);
+
+    /// <summary><c>task.search</c>: titles and notes.</summary>
+    public static readonly RpcMethod<TaskSearchParams, TaskSearchResult> TaskSearch =
+        new("task.search", RpcTimeouts.Tasks, Wire.TaskSearchParams, Wire.TaskSearchResult);
+
+    /// <summary><c>task.snoozeAlert</c>.</summary>
+    public static readonly RpcMethod<TaskSnoozeAlertParams, EmptyResult> TaskSnoozeAlert =
+        new("task.snoozeAlert", RpcTimeouts.Tasks, Wire.TaskSnoozeAlertParams, Wire.EmptyResult);
+
+    /// <summary><c>task.dismissAlert</c>.</summary>
+    public static readonly RpcMethod<TaskDismissAlertParams, EmptyResult> TaskDismissAlert =
+        new("task.dismissAlert", RpcTimeouts.Tasks, Wire.TaskDismissAlertParams, Wire.EmptyResult);
+
+    /// <summary><c>board.linkTask</c>: the user made a task of a case's deadline or to-do.</summary>
+    public static readonly RpcMethod<BoardLinkTaskParams, BoardLinkTaskResult> BoardLinkTask =
+        new("board.linkTask", RpcTimeouts.Tasks, Wire.BoardLinkTaskParams, Wire.BoardLinkTaskResult);
+
+    /// <summary><c>assistant.taskPropose</c>: checks and keeps a proposal (the bridge's; clients do not call it).</summary>
+    public static readonly RpcMethod<AssistantTaskProposeParams, AssistantTaskProposeResult> AssistantTaskPropose =
+        new("assistant.taskPropose", RpcTimeouts.Default, Wire.AssistantTaskProposeParams, Wire.AssistantTaskProposeResult);
+
+    /// <summary><c>assistant.taskProposalGet</c>: a proposal (15 s, Go taskProposalTimeout).</summary>
+    public static readonly RpcMethod<AssistantTaskProposalGetParams, AssistantTaskProposalGetResult> AssistantTaskProposalGet =
+        new("assistant.taskProposalGet", TimeSpan.FromSeconds(15), Wire.AssistantTaskProposalGetParams, Wire.AssistantTaskProposalGetResult);
+
+    /// <summary>
+    /// <c>assistant.taskProposalResolve</c>: accepts (creating the tasks one by
+    /// one, server-first, 30 s each; Go taskProposalAddTimeout), dismisses or
+    /// marks items edited.
+    /// </summary>
+    public static readonly RpcMethod<AssistantTaskProposalResolveParams, AssistantTaskProposalResolveResult> AssistantTaskProposalResolve =
+        new("assistant.taskProposalResolve", TimeSpan.FromSeconds(15 + (30 * Limits.MaxTaskProposalItems)),
+            Wire.AssistantTaskProposalResolveParams, Wire.AssistantTaskProposalResolveResult);
+
+    // Web storage (docs/api.md §4.24, WebStorage.cs)
+
+    /// <summary><c>storage.detect</c>: what server is at an address (a Nextcloud, another WebDAV server); nothing is stored.</summary>
+    public static readonly RpcMethod<StorageDetectParams, StorageDetectResult> StorageDetect =
+        new("storage.detect", StorageTimeouts.Detect, Wire.StorageDetectParams, Wire.StorageDetectResult);
+
+    /// <summary><c>storage.loginStart</c>: starts a browser sign-in; the client opens its address.</summary>
+    public static readonly RpcMethod<StorageLoginStartParams, StorageLoginStartResult> StorageLoginStart =
+        new("storage.loginStart", StorageTimeouts.LoginStart, Wire.StorageLoginStartParams, Wire.StorageLoginStartResult);
+
+    /// <summary><c>storage.loginWait</c>: whether a browser sign-in is complete; answers within 60 seconds.</summary>
+    public static readonly RpcMethod<StorageLoginWaitParams, StorageLoginWaitResult> StorageLoginWait =
+        new("storage.loginWait", StorageTimeouts.LoginWait, Wire.StorageLoginWaitParams, Wire.StorageLoginWaitResult);
+
+    /// <summary><c>storage.loginCancel</c>: ends a browser sign-in that was not used.</summary>
+    public static readonly RpcMethod<StorageLoginCancelParams, EmptyResult> StorageLoginCancel =
+        new("storage.loginCancel", StorageTimeouts.LoginCancel, Wire.StorageLoginCancelParams, Wire.EmptyResult);
+
+    /// <summary><c>storage.browse</c>: the folders directly in a folder of the server.</summary>
+    public static readonly RpcMethod<StorageBrowseParams, StorageBrowseResult> StorageBrowse =
+        new("storage.browse", StorageTimeouts.Browse, Wire.StorageBrowseParams, Wire.StorageBrowseResult);
+
+    /// <summary><c>storage.createFolder</c>: makes a folder on the server.</summary>
+    public static readonly RpcMethod<StorageCreateFolderParams, StorageCreateFolderResult> StorageCreateFolder =
+        new("storage.createFolder", StorageTimeouts.CreateFolder, Wire.StorageCreateFolderParams, Wire.StorageCreateFolderResult);
+
+    /// <summary><c>storage.test</c>: writes, reads and deletes a small file in the folder.</summary>
+    public static readonly RpcMethod<StorageTestParams, EmptyResult> StorageTest =
+        new("storage.test", StorageTimeouts.Test, Wire.StorageTestParams, Wire.EmptyResult);
+
+    // Sync group (docs/api.md §4.25, SyncGroup.cs)
+
+    /// <summary><c>syncGroup.status</c>: where the instance stands in its sync group.</summary>
+    public static readonly RpcMethod<EmptyParams, SyncGroupStatus> SyncGroupStatus =
+        new("syncGroup.status", SyncGroupTimeouts.ShortCall, Wire.EmptyParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.probe</c>: whether the folder of a storage account holds a group.</summary>
+    public static readonly RpcMethod<SyncGroupProbeParams, SyncGroupProbeResult> SyncGroupProbe =
+        new("syncGroup.probe", SyncGroupTimeouts.ShortCall, Wire.SyncGroupProbeParams, Wire.SyncGroupProbeResult);
+
+    /// <summary><c>syncGroup.create</c>: makes a group in the folder of a storage account.</summary>
+    public static readonly RpcMethod<SyncGroupCreateParams, SyncGroupStatus> SyncGroupCreate =
+        new("syncGroup.create", SyncGroupTimeouts.LongCall, Wire.SyncGroupCreateParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.join</c>: joins the group in the folder of a storage account.</summary>
+    public static readonly RpcMethod<SyncGroupJoinParams, SyncGroupStatus> SyncGroupJoin =
+        new("syncGroup.join", SyncGroupTimeouts.LongCall, Wire.SyncGroupJoinParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.unlock</c>: opens a locked group with its password.</summary>
+    public static readonly RpcMethod<SyncGroupUnlockParams, SyncGroupStatus> SyncGroupUnlock =
+        new("syncGroup.unlock", SyncGroupTimeouts.LongCall, Wire.SyncGroupUnlockParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.lock</c>: forgets the group key (memory and keyring).</summary>
+    public static readonly RpcMethod<EmptyParams, SyncGroupStatus> SyncGroupLock =
+        new("syncGroup.lock", SyncGroupTimeouts.ShortCall, Wire.EmptyParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.leave</c>: this instance leaves its group.</summary>
+    public static readonly RpcMethod<SyncGroupLeaveParams, EmptyResult> SyncGroupLeave =
+        new("syncGroup.leave", SyncGroupTimeouts.LongCall, Wire.SyncGroupLeaveParams, Wire.EmptyResult);
+
+    /// <summary><c>syncGroup.changePassword</c>: wraps the group key with a new password.</summary>
+    public static readonly RpcMethod<SyncGroupChangePasswordParams, SyncGroupStatus> SyncGroupChangePassword =
+        new("syncGroup.changePassword", SyncGroupTimeouts.LongCall, Wire.SyncGroupChangePasswordParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.now</c>: runs a round and waits for it.</summary>
+    public static readonly RpcMethod<EmptyParams, SyncGroupStatus> SyncGroupNow =
+        new("syncGroup.now", SyncGroupTimeouts.LongCall, Wire.EmptyParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.conflicts</c>: the decisions two instances made differently.</summary>
+    public static readonly RpcMethod<EmptyParams, SyncGroupConflictsResult> SyncGroupConflicts =
+        new("syncGroup.conflicts", SyncGroupTimeouts.ShortCall, Wire.EmptyParams, Wire.SyncGroupConflictsResult);
+
+    /// <summary><c>syncGroup.resolve</c>: settles conflicts.</summary>
+    public static readonly RpcMethod<SyncGroupResolveParams, SyncGroupStatus> SyncGroupResolve =
+        new("syncGroup.resolve", SyncGroupTimeouts.LongCall, Wire.SyncGroupResolveParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.removeDevice</c>: removes another instance, with a new password the group anew.</summary>
+    public static readonly RpcMethod<SyncGroupRemoveDeviceParams, SyncGroupStatus> SyncGroupRemoveDevice =
+        new("syncGroup.removeDevice", SyncGroupTimeouts.LongCall, Wire.SyncGroupRemoveDeviceParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.setScopes</c>: what the instance shares.</summary>
+    public static readonly RpcMethod<SyncGroupSetScopesParams, SyncGroupStatus> SyncGroupSetScopes =
+        new("syncGroup.setScopes", SyncGroupTimeouts.LongCall, Wire.SyncGroupSetScopesParams, Wire.SyncGroupStatus);
+
+    /// <summary><c>syncGroup.settingsGet</c>: the settings document and the shared keys.</summary>
+    public static readonly RpcMethod<EmptyParams, SyncGroupSettingsGetResult> SyncGroupSettingsGet =
+        new("syncGroup.settingsGet", SyncGroupTimeouts.ShortCall, Wire.EmptyParams, Wire.SyncGroupSettingsGetResult);
+
+    /// <summary><c>syncGroup.settingsPut</c>: the client's values of shared keys.</summary>
+    public static readonly RpcMethod<SyncGroupSettingsPutParams, SyncGroupSettingsPutResult> SyncGroupSettingsPut =
+        new("syncGroup.settingsPut", SyncGroupTimeouts.ShortCall, Wire.SyncGroupSettingsPutParams, Wire.SyncGroupSettingsPutResult);
+
     // Tables
 
     /// <summary>Every method, in the order of methods.go.</summary>
@@ -820,6 +980,17 @@ public static class API
         RulesList, RulesCreate, RulesUpdate, RulesDelete, RulesReorder, RulesTest, RulesApply,
         MessageSignature, MessageSignatureRevocation,
         PgpKeyImport, PgpKeyVerify, PgpKeyList, PgpKeyRemove,
+        TaskListList, TaskListSet,
+        TaskList, TaskGet, TaskCreate, TaskUpdate, TaskComplete,
+        TaskDelete, TaskSearch, TaskSnoozeAlert, TaskDismissAlert,
+        BoardLinkTask,
+        AssistantTaskPropose, AssistantTaskProposalGet, AssistantTaskProposalResolve,
+        StorageDetect, StorageLoginStart, StorageLoginWait, StorageLoginCancel,
+        StorageBrowse, StorageCreateFolder, StorageTest,
+        SyncGroupStatus, SyncGroupProbe, SyncGroupCreate, SyncGroupJoin,
+        SyncGroupUnlock, SyncGroupLock, SyncGroupLeave, SyncGroupChangePassword,
+        SyncGroupNow, SyncGroupConflicts, SyncGroupResolve, SyncGroupRemoveDevice,
+        SyncGroupSetScopes, SyncGroupSettingsGet, SyncGroupSettingsPut,
     ];
 
     /// <summary>api.AllMethods: every callable method name.</summary>
@@ -904,6 +1075,34 @@ public static class API
         /// messages they show, an open details dialog and the key list again.
         /// </summary>
         public const string SignaturesChanged = "notify.signaturesChanged";
+
+        /// <summary>
+        /// api.NotifyTasksChanged (<see cref="TasksChangedNotification"/>): the
+        /// lists or tasks of an account changed; the tasks' sources ask again.
+        /// </summary>
+        public const string TasksChanged = "notify.tasksChanged";
+
+        /// <summary>api.NotifyTaskAlert (<see cref="TaskAlertNotification"/>): a task's reminder fired or was dismissed.</summary>
+        public const string TaskAlert = "notify.taskAlert";
+
+        /// <summary>
+        /// api.NotifyTaskProposalChanged (<see cref="TaskProposalChangedNotification"/>):
+        /// a task proposal's items changed state; the application's
+        /// <c>TaskProposalStore</c> reads it again.
+        /// </summary>
+        public const string TaskProposalChanged = "notify.taskProposalChanged";
+
+        /// <summary>
+        /// api.NotifySyncGroupState (<see cref="SyncGroupStateNotification"/>):
+        /// the sync group's phase, devices, conflicts or waiting count changed.
+        /// </summary>
+        public const string SyncGroupState = "notify.syncGroupState";
+
+        /// <summary>
+        /// api.NotifySyncSettingsChanged (<see cref="SyncSettingsChangedNotification"/>):
+        /// another instance changed shared settings here.
+        /// </summary>
+        public const string SyncSettingsChanged = "notify.syncSettingsChanged";
     }
 
     /// <summary>api.AllNotifications: every server-initiated notification name.</summary>
@@ -917,6 +1116,8 @@ public static class API
         Notify.UpdateChanged,
         Notify.RulesChanged,
         Notify.SignaturesChanged,
+        Notify.TasksChanged, Notify.TaskAlert, Notify.TaskProposalChanged,
+        Notify.SyncGroupState, Notify.SyncSettingsChanged,
     ];
 
     /// <summary>
@@ -929,6 +1130,39 @@ public static class API
     /// <summary>The limits the daemon enforces (types.go constants), for pre-checks.</summary>
     public static class Limits
     {
+        /// <summary>api.MaxSyncGroupPasswordBytes: a sync group's password.</summary>
+        public const int MaxSyncGroupPasswordBytes = 1024;
+
+        /// <summary>api.MinSyncGroupPasswordRunes: a new sync group password's characters.</summary>
+        public const int MinSyncGroupPasswordRunes = 12;
+
+        /// <summary>api.MaxSyncGroupDeviceName: a computer's name in the sync group, in bytes.</summary>
+        public const int MaxSyncGroupDeviceName = 200;
+
+        /// <summary>api.MaxSyncGroupChoices: the choices of one syncGroup.resolve.</summary>
+        public const int MaxSyncGroupChoices = 1000;
+
+        /// <summary>api.MaxSyncGroupSettingsKeys: the keys of one syncGroup.settingsPut.</summary>
+        public const int MaxSyncGroupSettingsKeys = 200;
+
+        /// <summary>api.MaxSyncGroupSettingBytes: one setting's value (JSON).</summary>
+        public const int MaxSyncGroupSettingBytes = 64 << 10;
+
+        /// <summary>api.MaxSyncGroupSettingItems: a list setting's entries.</summary>
+        public const int MaxSyncGroupSettingItems = 500;
+
+        /// <summary>api.MaxStoragePathBytes: a web storage folder's path (StorageConfig.Folder, StorageBrowseParams.Path).</summary>
+        public const int MaxStoragePathBytes = 1024;
+
+        /// <summary>api.MaxStorageSegmentBytes: one segment of a web storage path.</summary>
+        public const int MaxStorageSegmentBytes = 255;
+
+        /// <summary>api.MaxStorageFolders: the folders of one storage.browse.</summary>
+        public const int MaxStorageFolders = 1000;
+
+        /// <summary>api.MaxStorageNameBytes: a web storage folder's name (StorageFolder.Name).</summary>
+        public const int MaxStorageNameBytes = 255;
+
         /// <summary>api.DefaultPageLimit.</summary>
         public const int DefaultPageLimit = 50;
 
@@ -970,6 +1204,12 @@ public static class API
         /// newest); <see cref="ThreadSummary.DraftCount"/> still counts them all.
         /// </summary>
         public const int MaxThreadDrafts = 20;
+
+        /// <summary>api.MaxPendingDrafts: the most drafts the listing of a Drafts folder returns beside its rows (the newest).</summary>
+        public const int MaxPendingDrafts = 50;
+
+        /// <summary>api.MaxAssistantDrafts: the most drafts <c>draft.list</c> returns with <c>assistant</c> (the newest).</summary>
+        public const int MaxAssistantDrafts = 20;
 
         /// <summary>api.MaxDraftAttributionBytes.</summary>
         public const int MaxDraftAttributionBytes = 2048;
@@ -1312,5 +1552,56 @@ public static class API
 
         /// <summary>api.MaxRevocationResponseBytes: an OCSP response or a CRL.</summary>
         public const int MaxRevocationResponseBytes = 1 << 20;
+
+        // tasks.go (docs/api.md §4.23); exceeding an input limit is
+        // invalidArgument. TaskProposalLifetime (24 h) is the daemon's.
+
+        /// <summary>api.MaxTaskTitleBytes: <see cref="TaskItem.Title"/>, after cleaning.</summary>
+        public const int MaxTaskTitleBytes = 1024;
+
+        /// <summary>api.MaxTaskNotesBytes: <see cref="TaskItem.Notes"/>, plain text.</summary>
+        public const int MaxTaskNotesBytes = 32 << 10;
+
+        /// <summary>api.MaxTaskListNameBytes: <see cref="TaskList.Name"/>.</summary>
+        public const int MaxTaskListNameBytes = 256;
+
+        /// <summary>api.MaxTaskListsPerAccount.</summary>
+        public const int MaxTaskListsPerAccount = 200;
+
+        /// <summary>api.MaxTasksPerList.</summary>
+        public const int MaxTasksPerList = 50000;
+
+        /// <summary>api.DefaultTaskListLimit: <c>task.list</c> without a limit.</summary>
+        public const int DefaultTaskListLimit = 100;
+
+        /// <summary>api.MaxTaskListLimit: the largest <c>task.list</c> page.</summary>
+        public const int MaxTaskListLimit = 500;
+
+        /// <summary>api.MaxTaskListDays: a <c>task.list</c> range.</summary>
+        public const int MaxTaskListDays = 400;
+
+        /// <summary>api.DefaultTaskSearchLimit.</summary>
+        public const int DefaultTaskSearchLimit = 50;
+
+        /// <summary>api.MaxTaskSearchResults.</summary>
+        public const int MaxTaskSearchResults = 200;
+
+        /// <summary>api.MaxTaskSearchQueryBytes.</summary>
+        public const int MaxTaskSearchQueryBytes = 256;
+
+        /// <summary>api.MaxTaskLinkSubjectBytes: <see cref="TaskLink.Subject"/>.</summary>
+        public const int MaxTaskLinkSubjectBytes = 256;
+
+        /// <summary>api.MaxTaskSnoozeMinutes: <c>task.snoozeAlert</c>, from 1.</summary>
+        public const int MaxTaskSnoozeMinutes = 1440;
+
+        /// <summary>api.MaxTaskProposalItems: <see cref="TaskProposal.Items"/>.</summary>
+        public const int MaxTaskProposalItems = 10;
+
+        /// <summary>api.MaxTaskProposals: the kept proposals; the oldest goes.</summary>
+        public const int MaxTaskProposals = 20;
+
+        /// <summary>api.MaxTaskProposalNote: <see cref="TaskProposal.Note"/>, characters after cleaning.</summary>
+        public const int MaxTaskProposalNote = 300;
     }
 }

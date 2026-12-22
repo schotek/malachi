@@ -261,6 +261,14 @@ Item {
                     filled: true
                     fill: Qt.rgba(look.danger.r, look.danger.g, look.danger.b, 0.12)
                 }
+                // A message (or conversation) with an open linked task
+                // (docs/plans/tasks.md U19).
+                Pill {
+                    visible: text !== ""
+                    objectName: "rowTask" + row.index
+                    text: row.model.taskPill ?? ""
+                    tint: theme.accent
+                }
                 Pill {
                     visible: text !== ""
                     text: mail.outboxRowText(row.outboxState)

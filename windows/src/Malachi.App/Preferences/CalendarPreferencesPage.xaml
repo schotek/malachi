@@ -15,7 +15,9 @@ working hours' summary), its refusal under its heading and the write under
 way beside it; then a section per account with the calendar capability
 (CalendarAccountSection, made in code); the empty state "No calendars
 yet." with its advice when no account has one; at the bottom Add CalDAV
-Calendar…. Its texts are Core's, set in code.
+Calendar…, then the tasks' part (TaskPreferencesSection: the display
+settings, the default list, the accounts' task lists). Its texts are
+Core's, set in code.
 -->
 <UserControl
     x:Class="Malachi.App.Preferences.CalendarPreferencesPage"
@@ -152,6 +154,12 @@ Calendar…. Its texts are Core's, set in code.
                     x:Name="AddCalDAVButton"
                     AutomationProperties.AutomationId="PrefsCalendarAddCalDAV"
                     Click="OnAddCalDAVClick" />
+
+                <!-- The tasks' part after the calendar's (TaskPreferencesSection, made in code). -->
+                <ContentControl
+                    x:Name="TasksHost"
+                    HorizontalContentAlignment="Stretch"
+                    IsTabStop="False" />
             </StackPanel>
         </Grid>
     </ScrollViewer>

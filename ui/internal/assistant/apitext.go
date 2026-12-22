@@ -35,6 +35,9 @@ type APIFailureStrings struct {
 	Timeout, Limit string
 	// Stopped: the session ended (stopped, the connection closed).
 	Stopped string
+	// PromptTruncated: the server cut the request to the model's context
+	// window (Ollama's num_ctx), so the model saw only part of it.
+	PromptTruncated string
 }
 
 // APIFailureTexts returns the sentences of a session's failures,
@@ -75,6 +78,8 @@ func APIFailureTexts(tr Translator) APIFailureStrings {
 		Limit: tr.T("The model made too many tool calls in one turn."),
 		// TRANSLATORS: An error line of the assistant: the session ended.
 		Stopped: tr.T("The assistant's session ended."),
+		// TRANSLATORS: An error line of the assistant and the body of the board's triage failure: a local AI server (Ollama) cut the request to the model's context window without saying so, so the model saw only part of the instructions and the mail. OLLAMA_CONTEXT_LENGTH is the name of a setting, do not translate it.
+		PromptTruncated: tr.T("The AI server cut the request to fit the model’s context window, so the model saw only part of the instructions and the mail. Raise the model’s context size on the server (in Ollama, OLLAMA_CONTEXT_LENGTH, at least 32768), or choose a model with a larger context under Integrations in the preferences."),
 	}
 }
 
@@ -123,6 +128,8 @@ func APIFailureText(tr Translator, reason string) (string, bool) {
 		return t.Limit, true
 	case "stopped":
 		return t.Stopped, true
+	case "promptTruncated":
+		return t.PromptTruncated, true
 	}
 	return "", false
 }

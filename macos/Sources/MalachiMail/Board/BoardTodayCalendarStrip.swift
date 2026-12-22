@@ -10,7 +10,9 @@ import MalachiCore
 /// range (or All Day), its calendar's colour dot and its title, then
 /// "took place" for one that is over, Respond for an unanswered invitation
 /// or the place; "Open Calendar ›" at the right of the heading. Hidden
-/// (`isShown` false) while no account has the calendar capability.
+/// while no account has the calendar capability; the block of today's
+/// tasks (`tasksBlock`), drawn with this strip's heading, rows and metrics,
+/// stands under it, or alone (`isShown` false while neither shows).
 ///
 /// Respond selects the invitation's message in Mail (its card answers
 /// there) rather than a popover with the card's actions: the simpler of
@@ -26,8 +28,16 @@ final class BoardTodayCalendarStrip: NSView {
     /// Respond of an unanswered invitation's row.
     var onRespond: (@MainActor (MessageRef) -> Void)?
 
-    /// Some account has the calendar capability.
-    private(set) var isShown = false
+    /// Some account has the calendar capability (its heading and rows
+    /// show).
+    private(set) var calendarShown = false
+    /// The calendar's part or the tasks' block shows.
+    var isShown: Bool { calendarShown || tasksBlock.isShown }
+    /// The block of today's tasks under the calendar's rows
+    /// (Tasks/BoardTodayTasksBlock.swift), attached by the Today page.
+    let tasksBlock = BoardTodayTasksBlock()
+    private var tasksTop: NSLayoutConstraint!
+    private var tasksHeight: NSLayoutConstraint!
 
     private weak var source: (any CalendarDataSource)?
     private var token: CalendarObserverToken?
@@ -41,10 +51,11 @@ final class BoardTodayCalendarStrip: NSView {
     private let openButton = NSButton()
     private let stack = NSStackView()
 
-    private static let padding = BoardMetrics.listPaddingH
-    private static var headingHeight: CGFloat { BoardMetrics.lineHeight(Typo.caption) + 14 }
-    private static var rowHeight: CGFloat { max(BoardMetrics.lineHeight(Typo.body), 20) + 6 }
-    private static let bottom: CGFloat = 10
+    /// The metrics the block of today's tasks shares.
+    static let padding = BoardMetrics.listPaddingH
+    static var headingHeight: CGFloat { BoardMetrics.lineHeight(Typo.caption) + 14 }
+    static var rowHeight: CGFloat { max(BoardMetrics.lineHeight(Typo.body), 20) + 6 }
+    static let bottom: CGFloat = 10
     private static let timeWidth: CGFloat = 96
 
     init() {
@@ -74,7 +85,15 @@ final class BoardTodayCalendarStrip: NSView {
         addSubview(heading)
         addSubview(openButton)
         addSubview(stack)
+        tasksBlock.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(tasksBlock)
+        tasksTop = tasksBlock.topAnchor.constraint(equalTo: topAnchor)
+        tasksHeight = tasksBlock.heightAnchor.constraint(equalToConstant: 0)
+        tasksBlock.onChange = { [weak self] in self?.tasksBlockChanged() }
         NSLayoutConstraint.activate([
+            tasksTop, tasksHeight,
+            tasksBlock.leadingAnchor.constraint(equalTo: leadingAnchor),
+            tasksBlock.trailingAnchor.constraint(equalTo: trailingAnchor),
             heading.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
             heading.topAnchor.constraint(equalTo: topAnchor, constant: 8),
             openButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
@@ -84,6 +103,10 @@ final class BoardTodayCalendarStrip: NSView {
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
         ])
+        // Until the source says some account has a calendar.
+        for v in [heading, openButton, stack] as [NSView] {
+            v.isHidden = true
+        }
     }
 
     @available(*, unavailable)
@@ -106,6 +129,7 @@ final class BoardTodayCalendarStrip: NSView {
         guard Self.traces else { return }
         let frame = window == nil ? "no window" : NSStringFromRect(convert(bounds, to: nil))
         let line = "LAYOUT: today-strip \(frame) shown \(isShown) rows \(rows.count) source \(source == nil ? "none" : "attached")"
+            + " tasks \(tasksBlock.isShown ? tasksBlock.developmentLine : "hidden")"
         guard line != traced else { return }
         traced = line
         FileHandle.standardError.write(Data((line + "\n").utf8))
@@ -113,8 +137,26 @@ final class BoardTodayCalendarStrip: NSView {
 
     /// The height the table gives the strip's row (0 while hidden).
     var preferredHeight: CGFloat {
-        guard isShown else { return 0 }
+        calendarHeight + tasksBlock.preferredHeight
+    }
+
+    /// The calendar's part (0 while it does not show).
+    private var calendarHeight: CGFloat {
+        guard calendarShown else { return 0 }
         return Self.headingHeight + CGFloat(max(rows.count, 1)) * Self.rowHeight + Self.bottom
+    }
+
+    /// Places the tasks' block under the calendar's rows; tells the table
+    /// when the strip's height may have changed.
+    private func placeTasksBlock() {
+        tasksTop.constant = calendarHeight
+        tasksHeight.constant = tasksBlock.preferredHeight
+        isHidden = !isShown
+    }
+
+    private func tasksBlockChanged() {
+        placeTasksBlock()
+        onChange?()
     }
 
     /// Follows `source` (the window's calendar source) from now on.
@@ -162,7 +204,7 @@ final class BoardTodayCalendarStrip: NSView {
     }
 
     private func tick() {
-        guard isShown else { return }
+        guard calendarShown else { return }
         if loadedDay != Cal.startOfDay(Date(), env.zone) {
             loadedDay = nil
         }
@@ -174,9 +216,12 @@ final class BoardTodayCalendarStrip: NSView {
     private func update() {
         guard let source else { return }
         let shown = Cal.showsTodayStrip(source.snapshot.accounts)
-        if shown != isShown {
-            isShown = shown
-            isHidden = !shown
+        if shown != calendarShown {
+            calendarShown = shown
+            for v in [heading, openButton, stack] as [NSView] {
+                v.isHidden = !shown
+            }
+            placeTasksBlock()
             onChange?()
         }
         trace()
@@ -219,6 +264,7 @@ final class BoardTodayCalendarStrip: NSView {
         let countChanged = next.count != rows.count
         rows = next
         rebuild(snapshot)
+        placeTasksBlock()
         if countChanged {
             onChange?()
         }
@@ -315,9 +361,10 @@ final class BoardTodayCalendarStrip: NSView {
     }
 }
 
-/// A calendar's colour dot.
+/// A calendar's colour dot (also a task list's in the block of today's
+/// tasks).
 @MainActor
-private final class BoardTodayCalendarDot: NSView {
+final class BoardTodayCalendarDot: NSView {
     private let color: NSColor
 
     init(color: NSColor) {

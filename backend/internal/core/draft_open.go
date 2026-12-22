@@ -42,6 +42,9 @@ func (s *draftService) Open(ctx context.Context, p api.DraftOpenParams) (*api.Dr
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return nil, api.NewError(api.CodeStorageError, "%v", err)
 	}
+	if found {
+		s.b.draftOpened(a.ID, linked.ID)
+	}
 	if found && (linked.SyncedVersion < linked.Version || !newerCopy(m, f, linked)) {
 		return &api.DraftOpenResult{Draft: toAPIDraft(linked)}, nil
 	}

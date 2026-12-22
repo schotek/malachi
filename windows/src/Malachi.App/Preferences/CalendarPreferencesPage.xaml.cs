@@ -31,6 +31,9 @@
 // - Add CalDAV Calendar…: the modal window over the Preferences
 //   (AppState.ShowAddCalDAVCalendar, over this window's source).
 //
+// - The tasks' part (TaskPreferencesSection, docs/plans/tasks.md W5) after
+//   Add CalDAV Calendar…, over the application's tasks source.
+//
 // The consent's Sign In… asks account.oauthStart {accountId, calendar:
 // true} (CalendarAccountController.RequestSignInUrlAsync) and opens the page
 // in the browser, as the mail's re-sign-in does (Main/AccountRepair.cs); a
@@ -79,6 +82,7 @@ public sealed partial class CalendarPreferencesPage : UserControl
     private ICalendarDataSource? source;
     private CalendarPreferencesController? preferences;
     private BoardObserverToken? token;
+    private TaskPreferencesSection? tasks;
 
     // The widgets are being set from the controller: their events are not the user's.
     private bool syncing;
@@ -131,6 +135,7 @@ public sealed partial class CalendarPreferencesPage : UserControl
         token?.Cancel();
         token = null;
         preferences?.Dispose();
+        tasks?.Close();
         foreach (var section in sections.Values)
         {
             section.Stop();
@@ -173,6 +178,9 @@ public sealed partial class CalendarPreferencesPage : UserControl
                 SnapshotChanged();
             }
         });
+        // The tasks' part after the calendar's sections (preferences_tasks.go).
+        tasks = new TaskPreferencesSection(state, toasts, this);
+        TasksHost.Content = tasks;
     }
 
     private void SnapshotChanged()

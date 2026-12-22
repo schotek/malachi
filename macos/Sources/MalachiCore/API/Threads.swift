@@ -42,12 +42,15 @@ public struct ThreadSummary: Codable, Sendable, Equatable {
     /// no other field. 0 in a Drafts folder, the outbox and the
     /// account-wide summary of thread.get. Absent from an older daemon: 0.
     public var draftCount: Int
+    /// How many members of the thread in scope have an open linked task
+    /// (`MessageSummary.hasTask`; §4.23). Absent when 0.
+    public var taskCount: Int
 
     public init(
         id: ThreadID, accountId: AccountID, subject: String, participants: [Address], messageCount: Int,
         unreadCount: Int, latestDate: Date, latest: MessageSummary, snippet: String, flags: [Flag],
         hasAttachments: Bool, folderIds: [FolderID], issue: IssueInfo? = nil, sentCount: Int = 0,
-        draftCount: Int = 0
+        draftCount: Int = 0, taskCount: Int = 0
     ) {
         self.id = id
         self.accountId = accountId
@@ -64,11 +67,12 @@ public struct ThreadSummary: Codable, Sendable, Equatable {
         self.issue = issue
         self.sentCount = sentCount
         self.draftCount = draftCount
+        self.taskCount = taskCount
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, accountId, subject, participants, messageCount, unreadCount, latestDate, latest, snippet, flags,
-             hasAttachments, folderIds, issue, sentCount, draftCount
+             hasAttachments, folderIds, issue, sentCount, draftCount, taskCount
     }
 
     /// The synthesised decoding would refuse a summary without
@@ -92,6 +96,7 @@ public struct ThreadSummary: Codable, Sendable, Equatable {
         issue = try c.decodeIfPresent(IssueInfo.self, forKey: .issue)
         sentCount = try c.decodeIfPresent(Int.self, forKey: .sentCount) ?? 0
         draftCount = try c.decodeIfPresent(Int.self, forKey: .draftCount) ?? 0
+        taskCount = try c.decodeIfPresent(Int.self, forKey: .taskCount) ?? 0
     }
 }
 
@@ -124,10 +129,14 @@ public struct ThreadListParams: Codable, Sendable, Equatable {
 public struct ThreadListResult: Codable, Sendable, Equatable {
     @NullAsEmpty public var threads: [ThreadSummary]
     public var page: PageInfo
+    /// As `MessageListResult.drafts`: each is a row of its own, never part
+    /// of a conversation's.
+    public var drafts: [Draft]?
 
-    public init(threads: [ThreadSummary], page: PageInfo) {
+    public init(threads: [ThreadSummary], page: PageInfo, drafts: [Draft]? = nil) {
         self.threads = threads
         self.page = page
+        self.drafts = drafts
     }
 }
 

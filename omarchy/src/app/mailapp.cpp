@@ -14,6 +14,8 @@
 #include "app/conversationpane.h"
 #include "app/messagewindows.h"
 #include "app/rulesbridge.h"
+#include "app/storagebridge.h"
+#include "app/syncbridge.h"
 #include "app/signaturebridge.h"
 #include "app/keytable.h"
 
@@ -25,6 +27,7 @@
 #include "core/messagewindow.h"
 #include "core/listrows.h"
 #include "core/outbox.h"
+#include "core/pendingdraft.h"
 #include "core/attachmentfiles.h"
 #include "core/syncstatus.h"
 #include "core/unified.h"
@@ -68,7 +71,7 @@ bool worksHere(const QString &id) {
         QStringLiteral("empty"),    QStringLiteral("favourite"),  QStringLiteral("fold"),
         QStringLiteral("reply"),    QStringLiteral("replyAll"),   QStringLiteral("forward"),
         QStringLiteral("open"),     QStringLiteral("changeStatus"), QStringLiteral("createRule"),
-        QStringLiteral("applyRules"), QStringLiteral("print"),
+        QStringLiteral("applyRules"), QStringLiteral("print"), QStringLiteral("createTask"),
     };
     return ids.contains(id);
 }
@@ -167,6 +170,7 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
       m_reader(new ReaderController(connection->client())), m_quick(&m_list, &m_actions) {
     m_catalog = translator->catalog();
     m_list.setCatalog(&m_catalog);
+    m_waiting.setCatalog(&m_catalog);
     m_reader->setCatalog(m_catalog);
     if (m_options.clock)
         m_list.setClock(m_options.clock);
@@ -298,12 +302,20 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
     // The windows' writing row and rewrite (assistantbridge.h, part 3);
     // the Assistant is made below, before any window opens.
     wiring.assistant = [this] { return m_assistant.get(); };
+    wiring.pasteDirectory = [this] { return m_reader->openDirectory(); };
     m_compose = std::make_unique<ComposeManager>(wiring);
     connect(m_compose.get(), &ComposeManager::countChanged, this, &MailApp::composeCountChanged);
     // A comment on an issue opens the compose window in its comment mode
     // (the session's, core/composesession.h), as any reply does.
     connect(&m_actions, &ActionsController::composeRequested, this,
             [this](const ComposeParams &params) { m_compose->open(params); });
+    // The status bar's hint of drafts an assistant left: one opens as a
+    // draft card's Edit does (draft.get; a window editing it comes
+    // forward), several show the Drafts folder.
+    m_waiting.attach(connection);
+    connect(&m_waiting, &WaitingDrafts::composeRequested, this,
+            [this](const ComposeParams &params) { m_compose->open(params); });
+    connect(&m_waiting, &WaitingDrafts::draftsFolderRequested, this, &MailApp::showDraftsFolder);
     connect(&m_quick, &QuickReplyBar::toast, this, &MailApp::showToast);
     connect(&m_quick, &QuickReplyBar::changed, this, [this] {
         if (m_closeWaiting && m_quick.sendsInFlight() == 0)
@@ -341,6 +353,12 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
     cw.attachmentHandle = [this](const MessageSummary &m, const Attachment &a, bool remote) {
         return m_reader->partHandle(m, a, remote);
     };
+    // A card's Download Pictures downloads through the reader, joining a
+    // download of a chip.
+    cw.download = [this](const QString &acc, const QString &id, std::function<void(const CallError &)> done) {
+        m_reader->downloadMessage(acc, id, std::move(done));
+    };
+    cw.toast = [this](const QString &text) { showToast(text); };
     m_conv = std::make_unique<ConversationPane>(cw);
     // A member counts as read once the conversation was open for the delay
     // (conversation_host.go takeMarkRead): the same call as Mark as Read.
@@ -356,6 +374,7 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
     connect(m_conv.get(), &ConversationPane::linkQuestion, this, &MailApp::askLink);
     // A draft a compose window edits: that window comes forward.
     m_conv->setRaiseDraft([this](const Draft &d) { return m_compose->raiseDraft(d); });
+    m_actions.setRaiseDraft([this](const Draft &d) { return m_compose->raiseDraft(d); });
 
     MessageWindows::Wiring mw;
     mw.client = connection->client();
@@ -477,6 +496,10 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
                             m_board->action(QStringLiteral("consent"), {{QStringLiteral("allowed"), false}});
                     });
             });
+    // A failure that needs more than a toast (board.alert): the window's
+    // question sheet with Close.
+    connect(m_board.get(), &BoardBridge::alert, this,
+            [this](const QString &heading, const QString &body) { showNotice(heading, body); });
     connect(m_board.get(), &BoardBridge::openUrl, this, [this](const QString &url) {
         if (!open(QUrl(url)))
             showToast(m_catalog.t(QStringLiteral("The link could not be opened: %s"), {url}));
@@ -523,6 +546,7 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
     // run: nothing of a test looks for the bridge or the handler.
     AssistantBridge::Options assistantOptions;
     assistantOptions.samples = m_options.boardSamples;
+    assistantOptions.sampleAssistant = m_options.assistantSamples;
     m_assistant = std::make_unique<AssistantBridge>(connection, translator, &m_settings, assistantOptions);
     connect(m_assistant.get(), &AssistantBridge::toast, this, &MailApp::showToast);
     connect(m_assistant.get(), &AssistantBridge::openLink, this, [this](const QString &url) {
@@ -603,6 +627,8 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
         // browser, Codex).
         m_assistant->attach(bridge, connection ? connection->socket() : QString(), true);
         followAssistantSelection();
+    } else if (m_options.assistantSamples && m_assistant->attachSamples()) {
+        followAssistantSelection();
     }
 
     // --- the Calendar
@@ -612,6 +638,8 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
     calendarOptions.samples = m_options.calendarSamples;
     m_calendar = std::make_unique<CalendarBridge>(connection, translator, &m_settings, calendarOptions);
     connect(m_calendar.get(), &CalendarBridge::toast, this, &MailApp::showToast);
+    // Create Task… of the message menu goes to the bridge's task editor.
+    m_actions.setTasksOffered(true);
     // Sign In… of a calendar state row or of Preferences → Calendar: the
     // browser sign-in with the calendar scopes.
     connect(m_calendar.get(), &CalendarBridge::signInRequested, &m_banners, &AccountBanners::startCalendarSignIn);
@@ -630,6 +658,9 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
     // message is revealed in its folder, as a notification's click does
     // (without marking it read: the reading pane does that).
     connect(m_calendar.get(), &CalendarBridge::showInvitation, this,
+            [this](const QString &accountId, const QString &messageId) { revealMessage(accountId, messageId, false); });
+    // A task's Show in Mail: the message it was made from, the same way.
+    connect(m_calendar.get(), &CalendarBridge::showTaskMessage, this,
             [this](const QString &accountId, const QString &messageId) { revealMessage(accountId, messageId, false); });
     // The calendar's desktop notifications (calendar_alerts.go) go through
     // the mail's sink: the events' alerts are the bridge's own, a new
@@ -804,6 +835,52 @@ MailApp::MailApp(Connection *connection, Translator *translator, const Options &
     connect(m_rules.get(), &RulesBridge::pageChanged, this, [this] {
         if (PreferencesModel *model = m_prefs->prefs())
             model->setRulesPage(m_rules->page());
+    });
+    // --- web storage
+    // Add… of Web Storage on Preferences → Integrations and a storage
+    // row's Edit (editAccount): the assistant through the Go archive
+    // (storagebridge.h, ui/internal/storagectl); its window comes with
+    // its state (Main.qml). The browser sign-in's address goes to the
+    // desktop's browser, http or https only.
+    m_storage = std::make_unique<StorageBridge>(connection, translator, &m_settings);
+    connect(m_storage.get(), &StorageBridge::openUrl, this, [this](const QString &url) {
+        const QUrl u(url, QUrl::StrictMode);
+        const QString scheme = u.scheme().toLower();
+        if (!u.isValid() || u.host().isEmpty() || (scheme != QLatin1String("https") && scheme != QLatin1String("http")) ||
+            !open(u))
+            showToast(m_catalog.t(QStringLiteral("The link could not be opened: %s"), {u.host()}));
+    });
+    const auto storagePrefs = [this] {
+        if (PreferencesModel *model = m_prefs->prefs())
+            connect(model, &PreferencesModel::storageAction, m_storage.get(),
+                    [this](const QString &name, const QVariantMap &args) { m_storage->action(name, args); });
+    };
+    connect(m_prefs.get(), &PreferencesHost::prefsChanged, this, storagePrefs);
+    storagePrefs();
+    // --- the sync group
+    // Preferences → Sync and its sheets (SyncSheet.qml), and the main
+    // window's bar, through the Go archive (syncbridge.h,
+    // ui/internal/syncctl); it asks the group's status from the start.
+    m_sync = std::make_unique<SyncBridge>(connection, translator, &m_settings);
+    const auto syncPage = [this] {
+        PreferencesModel *model = m_prefs->prefs();
+        if (!model)
+            return;
+        model->setSyncPage(m_sync->state());
+        connect(model, &PreferencesModel::syncAction, m_sync.get(),
+                [this](const QString &name, const QVariantMap &args) { m_sync->action(name, args); });
+    };
+    connect(m_prefs.get(), &PreferencesHost::prefsChanged, this, syncPage);
+    syncPage();
+    connect(m_sync.get(), &SyncBridge::stateChanged, this, [this] {
+        if (PreferencesModel *model = m_prefs->prefs())
+            model->setSyncPage(m_sync->state());
+    });
+    // Back to the app: what changed elsewhere in the meantime comes at once
+    // (syncctl.Controller.Activated holds the rules).
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, m_sync.get(), [this](Qt::ApplicationState s) {
+        if (s == Qt::ApplicationActive)
+            m_sync->action(QStringLiteral("activated"));
     });
     wireContacts(connection, translator);
     // --- printing (print.go): the document through the Go archive, the
@@ -1179,6 +1256,12 @@ void MailApp::editAccount(const QString &accountId, int reason) {
         // dialog opens on Replace Key… (GTK's signInAgain).
         m_aiAccount->openEdit(*a, reason >= 0);
         return;
+    case accountwizard::Editor::Storage:
+        // The web storage assistant in its edit mode: the folder, Sign In
+        // Again (also for a refused password).
+        m_storage->action(QStringLiteral("open"),
+                          {{QStringLiteral("accountId"), a->id}, {QStringLiteral("config"), a->config.raw.toVariantMap()}});
+        return;
     default:
         // Omarchy catalog (omarchy/po)
         showToast(m_catalog.t(QStringLiteral("This kind of account is edited in another client for now")));
@@ -1281,6 +1364,7 @@ void MailApp::expose(QQmlContext *context) {
     context->setContextProperty(QStringLiteral("list"), &m_list);
     context->setContextProperty(QStringLiteral("messages"), &m_messages);
     context->setContextProperty(QStringLiteral("actions"), &m_actions);
+    context->setContextProperty(QStringLiteral("waitingDrafts"), &m_waiting);
     context->setContextProperty(QStringLiteral("reader"), m_reader.get());
     context->setContextProperty(QStringLiteral("quickReply"), &m_quick);
     context->setContextProperty(QStringLiteral("conversation"), m_conv.get());
@@ -1294,6 +1378,8 @@ void MailApp::expose(QQmlContext *context) {
     context->setContextProperty(QStringLiteral("signatures"), m_signatures.get());
     context->setContextProperty(QStringLiteral("bulkmail"), m_bulk.get());
     context->setContextProperty(QStringLiteral("rules"), m_rules.get());
+    context->setContextProperty(QStringLiteral("webStorage"), m_storage.get());
+    context->setContextProperty(QStringLiteral("syncGroup"), m_sync.get());
     context->setContextProperty(QStringLiteral("contacts"), m_contacts.get());
     m_engine = context->engine();
     m_compose->setEngine(context->engine());
@@ -1351,7 +1437,7 @@ bool MailApp::lookConversation(bool chat) {
 
 bool MailApp::lookMessageWindow() {
     const std::optional<ListRow> row = m_list.selectedRow();
-    if (!row)
+    if (!row || pendingdraft::is(row->message.id))
         return false;
     m_windows->open(row->message.id);
     return true;
@@ -1386,6 +1472,7 @@ void MailApp::retranslate() {
         m_calendar->updateCatalog();
     m_catalog = m_translator->catalog();
     m_reader->setCatalog(m_catalog);
+    m_waiting.setCatalog(&m_catalog);
     m_issues->retranslate();
     m_conv->retranslate();
     m_windows->retranslate();
@@ -1436,6 +1523,26 @@ void MailApp::syncList() {
     m_quick.refresh();
     m_compose->accountsChanged();
     updateBanners();
+    // The drafts an assistant left are asked for once the accounts are
+    // known, and again when they change.
+    QStringList ids;
+    for (const Account &a : m_mailbox.accounts())
+        ids.append(a.id);
+    m_waiting.setAccounts(ids);
+}
+
+// Several drafts an assistant left: Mail shows the Drafts folder of the
+// newest one's account (waiting_drafts.go openWaitingDrafts).
+void MailApp::showDraftsFolder(const QString &accountId) {
+    const std::optional<Folder> drafts = m_list.state().folderByRole(accountId, FolderRole::Drafts);
+    if (!drafts)
+        return;
+    const FolderKey key{accountId, drafts->id};
+    // The sidebar's move lists it; a row the sidebar does not show (a
+    // folded account) is listed all the same.
+    if (!m_sidebar.select(key) && m_list.selectedFolder() != key)
+        m_list.selectFolder(key.account, key.folder);
+    emit draftsFolderShown();
 }
 
 // The list follows the sidebar's selection. It is told only when that is
@@ -1621,6 +1728,13 @@ void MailApp::selectionMoved() {
     }
     // The bar stands under the message the pane shows.
     m_quick.showMessage(row->message);
+    // A pending draft's row (core/pendingdraft.h): its headers and plain
+    // text, nothing fetched and nothing marked read.
+    if (const std::optional<Draft> d = m_list.pendingDraft(row->message.id)) {
+        const pendingdraft::Reading r = pendingdraft::message(*d, row->message);
+        m_reader->showLocal(r.message, r.body);
+        return;
+    }
     if (m_reader->state() != ReaderController::State::Empty && m_reader->messageId() == row->message.id
         && m_reader->accountId() == row->message.accountId)
         return;
@@ -1825,6 +1939,8 @@ void MailApp::runMessageItem(const QString &id) {
         m_actions.openSelection();
     else if (id == QLatin1String("createRule"))
         createRuleFromMessage();
+    else if (id == QLatin1String("createTask"))
+        createTaskFromMessage();
     else if (id == QLatin1String("print"))
         print(QStringLiteral("mail"));
 }
@@ -1836,12 +1952,27 @@ bool MailApp::createRuleFromMessage() {
     return m_rules->action(QStringLiteral("createFromMessage"), {{QStringLiteral("message"), message}});
 }
 
+// Create Task… (docs/plans/tasks.md U15): New Task prefilled from the one
+// selected message (tasks.FromMessage in the Go bridge); its title is the
+// subject, selected, and the message a removable link.
+bool MailApp::createTaskFromMessage() {
+    const QVariantMap message = m_actions.taskMessage();
+    if (message.isEmpty() || !m_calendar)
+        return false;
+    return m_calendar->action(QStringLiteral("taskCreateFromMessage"),
+                              {{QStringLiteral("account"), message.value(QStringLiteral("accountId"))},
+                               {QStringLiteral("messageId"), message.value(QStringLiteral("messageId"))},
+                               {QStringLiteral("text"), message.value(QStringLiteral("subject"))}});
+}
+
 // --- Print (print.go) ----------------------------------------------------------------
 
 // printRows of the GTK window: the selection's count while it allows
 // actions (setMessageActionsSensitive).
 int MailApp::printRows() const {
     const ActionState s = m_actions.state();
+    if (m_list.pendingSelected())
+        return 0; // a pending draft's row is no message
     return s.on ? s.count : 0;
 }
 
@@ -1941,8 +2072,9 @@ QVariantMap MailApp::assistantMenu() const {
         return {};
     const QList<ListRow> rows = m_list.selectedRows();
     bool messages = !rows.isEmpty();
+    // A pending draft's row is no message (core/pendingdraft.h).
     for (const ListRow &r : rows)
-        messages = messages && !m_list.state().inOutbox(r.message);
+        messages = messages && !m_list.state().inOutbox(r.message) && !pendingdraft::is(r.message.id);
     const FolderKey k = m_list.selectedFolder();
     const bool unread = !k.account.isEmpty() && !k.folder.isEmpty() && !m_list.isSearchActive()
                         && m_list.state().folderRole(k) != FolderRole::Outbox;
@@ -1979,7 +2111,7 @@ void MailApp::runAssistant(const QString &item) {
         if (!self || !self->m_assistant || rows.isEmpty())
             return;
         for (const ListRow &r : rows) {
-            if (self->m_list.state().inOutbox(r.message))
+            if (self->m_list.state().inOutbox(r.message) || pendingdraft::is(r.message.id))
                 return;
         }
         // The subject and thread the panel's context names (In App): the
@@ -2032,7 +2164,7 @@ QVariantMap MailApp::assistantContext() const {
     if (rows.isEmpty())
         return out;
     for (const ListRow &r : rows) {
-        if (m_list.state().inOutbox(r.message))
+        if (m_list.state().inOutbox(r.message) || pendingdraft::is(r.message.id))
             return out;
     }
     QStringList ids;
@@ -2527,31 +2659,50 @@ void MailApp::askLink(const QString &uri, const QString &heading, const QString 
     emit questionChanged();
 }
 
+void MailApp::showNotice(const QString &heading, const QString &body) {
+    if (questionOpen()) {
+        showToast(heading);
+        return;
+    }
+    m_noticeOpen = true;
+    m_noticeHeading = heading;
+    m_noticeBody = body;
+    emit questionChanged();
+}
+
 bool MailApp::questionOpen() const {
-    return m_linkOpen || m_actions.questionOpen();
+    return m_noticeOpen || m_linkOpen || m_actions.questionOpen();
 }
 
 QString MailApp::questionHeading() const {
+    if (m_noticeOpen)
+        return m_noticeHeading;
     return m_linkOpen ? m_linkHeading : m_actions.questionHeading();
 }
 
 QString MailApp::questionBody() const {
+    if (m_noticeOpen)
+        return m_noticeBody;
     return m_linkOpen ? m_linkBody : m_actions.questionBody();
 }
 
 QString MailApp::questionAddress() const {
-    return m_linkOpen ? m_linkUri : QString();
+    return m_linkOpen && !m_noticeOpen ? m_linkUri : QString();
 }
 
 QString MailApp::questionHost() const {
-    return m_linkOpen ? m_linkHost : QString();
+    return m_linkOpen && !m_noticeOpen ? m_linkHost : QString();
 }
 
 QString MailApp::questionConfirm() const {
+    if (m_noticeOpen)
+        return QString();
     return m_linkOpen ? m_linkConfirm : m_actions.questionConfirmText();
 }
 
 QString MailApp::questionCancel() const {
+    if (m_noticeOpen)
+        return Translator::plain(m_catalog.t(QStringLiteral("_Close")));
     return m_linkOpen ? m_linkCancel : Translator::plain(m_catalog.t(QStringLiteral("_Cancel")));
 }
 
@@ -2560,6 +2711,11 @@ QString MailApp::questionConfirmKey() const {
 }
 
 void MailApp::confirmQuestion() {
+    if (m_noticeOpen) {
+        m_noticeOpen = false;
+        emit questionChanged();
+        return;
+    }
     if (m_linkOpen) {
         const QString uri = m_linkUri;
         m_linkOpen = false;
@@ -2573,6 +2729,11 @@ void MailApp::confirmQuestion() {
 }
 
 void MailApp::cancelQuestion() {
+    if (m_noticeOpen) {
+        m_noticeOpen = false;
+        emit questionChanged();
+        return;
+    }
     if (m_linkOpen) {
         m_linkOpen = false;
         emit questionChanged();

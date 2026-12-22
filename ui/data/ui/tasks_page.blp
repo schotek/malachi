@@ -1,0 +1,208 @@
+// SPDX-FileCopyrightText: 2026 Vladislav Janeček
+// SPDX-License-Identifier: GPL-3.0-or-later
+using Gtk 4.0;
+using Adw 1;
+// The Tasks view's page (docs/plans/tasks.md W1, §17), built from
+// ui/internal/window/tasks_page.go and added to window.blp's mode_stack as
+// the page "tasks" while the window is in Calendar mode. No translatable
+// strings here on purpose: every text (tooltips, the title and subtitle,
+// the empty state, the quick-add row) is set from Go through
+// ui/internal/tasks, so this file never grows a msgid of its own. Object
+// IDs are looked up from Go; keep them in sync.
+//
+// The sidebar's rows (the smart groups and the lists), the sections and
+// their rows and the consent banners are made from Go.
+Adw.BreakpointBin tasks_page_root {
+  width-request: 360;
+  height-request: 294;
+
+  // As the Calendar's page: the sidebar folds, then the title and the
+  // search toggle go (Ctrl+F still reaches the search), then the menu.
+  Adw.Breakpoint {
+    condition ("max-width: 720sp")
+
+    setters {
+      tasks_split.collapsed: true;
+    }
+  }
+
+  Adw.Breakpoint {
+    condition ("max-width: 560sp")
+
+    setters {
+      tasks_split.collapsed: true;
+      tasks_header.show-title: false;
+      tasks_search_toggle.visible: false;
+    }
+  }
+
+  Adw.Breakpoint {
+    condition ("max-width: 460sp")
+
+    setters {
+      tasks_split.collapsed: true;
+      tasks_header.show-title: false;
+      tasks_search_toggle.visible: false;
+      tasks_menu_button.visible: false;
+      tasks_sidebar_toggle.visible: false;
+    }
+  }
+
+  child: Adw.ToolbarView tasks_page {
+    [top]
+    Adw.HeaderBar tasks_header {
+      // Mirrors window.blp's mode_switch; the Tasks toggle is added from
+      // Go (window/board.go wireModeSwitch), as on the other switches.
+      [start]
+      Adw.ToggleGroup tasks_mode_switch {
+        Adw.Toggle {
+          name: "mail";
+          icon-name: "mail-unread-symbolic";
+        }
+
+        Adw.Toggle {
+          name: "board";
+          icon-name: "view-grid-symbolic";
+        }
+
+        Adw.Toggle {
+          name: "calendar";
+          icon-name: "x-office-calendar-symbolic";
+        }
+      }
+
+      [start]
+      ToggleButton tasks_sidebar_toggle {
+        icon-name: "sidebar-show-symbolic";
+        active: bind tasks_split.show-sidebar bidirectional;
+        margin-start: 6;
+      }
+
+      title-widget: Adw.WindowTitle tasks_title {};
+
+      [end]
+      MenuButton tasks_menu_button {
+        icon-name: "open-menu-symbolic";
+        primary: true;
+      }
+
+      [end]
+      Button tasks_new {
+        icon-name: "list-add-symbolic";
+      }
+
+      [end]
+      ToggleButton tasks_search_toggle {
+        icon-name: "system-search-symbolic";
+        active: bind tasks_search_bar.search-mode-enabled bidirectional;
+      }
+    }
+
+    // No key-capture-widget: typing in the view is its keys, not a search.
+    [top]
+    SearchBar tasks_search_bar {
+      child: SearchEntry tasks_search_entry {
+        width-chars: 32;
+      };
+    }
+
+    content: Adw.OverlaySplitView tasks_split {
+      sidebar-width-unit: px;
+      min-sidebar-width: 240;
+      max-sidebar-width: 240;
+      show-sidebar: true;
+
+      sidebar: ScrolledWindow {
+        width-request: 240;
+        hscrollbar-policy: never;
+
+        child: ListBox tasks_sidebar_list {
+          selection-mode: single;
+
+          styles [
+            "navigation-sidebar",
+            "tasks-sidebar-list",
+          ]
+        };
+      };
+
+      content: Box tasks_content {
+        orientation: vertical;
+        hexpand: true;
+
+        Box tasks_banners {
+          orientation: vertical;
+        }
+
+        Adw.Banner tasks_failed {
+          revealed: false;
+          use-markup: false;
+        }
+
+        Stack tasks_stack {
+          vexpand: true;
+          hexpand: true;
+          transition-type: crossfade;
+
+          StackPage {
+            name: "list";
+
+            child: ScrolledWindow tasks_scroll {
+              hscrollbar-policy: never;
+
+              child: Adw.Clamp {
+                maximum-size: 900;
+                tightening-threshold: 600;
+
+                child: Box tasks_sections {
+                  orientation: vertical;
+                  margin-start: 12;
+                  margin-end: 12;
+                  margin-top: 6;
+                  margin-bottom: 12;
+                };
+              };
+            };
+          }
+
+          StackPage {
+            name: "empty";
+
+            child: Adw.StatusPage tasks_empty {
+              icon-name: "checkbox-checked-symbolic";
+            };
+          }
+        }
+
+        Separator {}
+
+        // The quick-add row (W1): a title in the scope's list, its words
+        // never read for a date.
+        Box tasks_quick_add {
+          margin-start: 12;
+          margin-end: 12;
+          margin-top: 6;
+          margin-bottom: 6;
+          spacing: 8;
+
+          Image {
+            icon-name: "list-add-symbolic";
+
+            styles [
+              "dim-label",
+            ]
+          }
+
+          Entry tasks_quick_entry {
+            hexpand: true;
+            has-frame: false;
+          }
+
+          Spinner tasks_quick_spinner {
+            visible: false;
+          }
+        }
+      };
+    };
+  };
+}

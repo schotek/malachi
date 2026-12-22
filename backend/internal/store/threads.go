@@ -316,6 +316,9 @@ type ThreadRow struct {
 	// DraftCount, in a folder's scope, counts the drafts that reply to a
 	// member of the thread (draftScope, ThreadDrafts); 0 account-wide.
 	DraftCount int
+	// TaskCount counts the members in scope (the folder's, or the
+	// account's visible ones) an open task links.
+	TaskCount int
 }
 
 // threadGroup is one row of the grouped query.
@@ -975,6 +978,10 @@ func (s *Store) threadRows(ctx context.Context, accountID, folderID string, grou
 		}
 	}
 
+	taskCount, err := s.taskCounts(ctx, accountID, folderID, ids)
+	if err != nil {
+		return nil, err
+	}
 	var sentCount, draftCount map[string]int
 	if folderID != "" {
 		var err error
@@ -1030,7 +1037,7 @@ func (s *Store) threadRows(ctx context.Context, accountID, folderID string, grou
 			MessageCount: g.count, UnreadCount: g.unread,
 			Flags: normalizeFlags(d.flags), HasAttachments: g.att != 0,
 			Participants: d.participants, FolderIDs: d.folders,
-			SentCount: sentCount[g.id], DraftCount: draftCount[g.id],
+			SentCount: sentCount[g.id], DraftCount: draftCount[g.id], TaskCount: taskCount[g.id],
 		}
 		if row.Participants == nil {
 			row.Participants = []api.Address{}

@@ -541,6 +541,8 @@ public sealed partial class BoardTriageController : IBoardAutoTriageTarget, IDis
             CountedAt = Now,
             LastRun = s.Run,
             Usage24h = s.Triage.Usage24h,
+            ElsewhereUntil = s.Triage.ElsewhereUntil,
+            ElsewhereName = s.Triage.ElsewhereName,
         };
         if (Board.Known && b with { CountedAt = Board.CountedAt } == Board)
         {
@@ -829,6 +831,7 @@ public sealed partial class BoardTriageController : IBoardAutoTriageTarget, IDis
                 Minutes = p?.AutoTriageMinutes ?? BoardLimits.DefaultBoardAutoTriageMinutes,
                 LastAttempt = lastAuto,
                 Failures = 0,
+                ElsewhereUntil = Board.ElsewhereUntil,
                 Now = Now,
             };
         }
@@ -1003,6 +1006,16 @@ public sealed partial class BoardTriageController : IBoardAutoTriageTarget, IDis
         catch (Exception e) when (e is RpcException or RpcClientException or OperationCanceledException or TimeoutException)
         {
             LogCallFailed(API.BoardRunStart.Name, e);
+            if (trigger == Boards.Board.TriageTrigger.Automatic && e is RpcException { Error.Code.Value: ErrorCode.Conflict })
+            {
+                // Another computer of the sync group began to triage
+                // (board.list's elsewhereUntil was not here yet): no
+                // failure; the board listed again makes the schedule wait
+                // for it (Go controller.go startRun).
+                Fail(my, trigger, Boards.Board.TriageFailure.Cancelled);
+                RelistBoard();
+                return;
+            }
             Fail(my, trigger, Boards.Board.TriageFailure.Backend);
             return;
         }
@@ -1148,6 +1161,12 @@ public sealed partial class BoardTriageController : IBoardAutoTriageTarget, IDis
         });
     }
 
+    /// <summary>
+    /// boardtriage.PromptTruncatedReason: the reason of a daemon session whose
+    /// server cut the request to the model's context window.
+    /// </summary>
+    public const string PromptTruncatedReason = Assistant.ApiFailurePrefix + AssistantFailureClass.PromptTruncated;
+
     // The request of run my ended.
     private void Answered(int my, Boards.Board.TriageTrigger trigger, AssistantRequest.Outcome outcome)
     {
@@ -1200,6 +1219,7 @@ public sealed partial class BoardTriageController : IBoardAutoTriageTarget, IDis
                     AssistantRequest.Failure.NotSignedIn => Boards.Board.TriageFailure.NotSignedIn,
                     AssistantRequest.Failure.ToolsMissing => Boards.Board.TriageFailure.ToolsMissing,
                     AssistantRequest.Failure.Limit => Boards.Board.TriageFailure.Limit,
+                    AssistantRequest.Failure.Stopped { Detail: PromptTruncatedReason } => Boards.Board.TriageFailure.PromptTruncated,
                     AssistantRequest.Failure.Stopped { Detail: AssistantRequest.TimedOut } => Boards.Board.TriageFailure.Timeout,
                     _ => Boards.Board.TriageFailure.Stopped,
                 };

@@ -25,7 +25,10 @@
 // at that slot (Cal.Origin.Slot, rounded down to the half hour by Core),
 // on the all-day row for an all-day event that day, once the second press
 // is released (AfterRelease: a window opened on the press came up behind
-// the main window). No dragging (Q3).
+// the main window). No dragging (Q3). The tasks due on the days are one
+// line per day under the all-day bars, in a lane of their own, never in the
+// time grid (CalendarTaskLines, docs/plans/tasks.md W2; only with
+// tasks-in-calendar); they are made again only when they changed.
 
 using System;
 using System.Collections.Generic;
@@ -50,6 +53,9 @@ public sealed partial class CalendarWeekView : UserControl, ICalendarView
 
     private readonly List<EventBlockView> blocks = [];
     private readonly List<AllDayBarView> bars = [];
+    private readonly List<CalendarTaskLineView> taskLines = [];
+    private readonly List<int> taskColumns = [];
+    private string? taskKey;
     private readonly List<TextBlock> hourLabels = [];
     private readonly List<Rectangle> hourLines = [];
     private readonly List<Rectangle> halfLines = [];
@@ -99,6 +105,9 @@ public sealed partial class CalendarWeekView : UserControl, ICalendarView
         afterRelease = new AfterRelease(this);
     }
 
+    /// <summary>The tasks' lines (the main window's); none without them.</summary>
+    internal CalendarTaskLines? TaskLines { get; set; }
+
     /// <inheritdoc/>
     public void Update(CalendarController controller)
     {
@@ -124,7 +133,49 @@ public sealed partial class CalendarWeekView : UserControl, ICalendarView
             Rebuild(controller, snapshot);
         }
         ApplySelection(controller.Selection);
+        ApplyTaskLines();
         ApplyScroll();
+    }
+
+    // The day's task lines under the all-day bars (calendar_tasks.go
+    // weekTaskLines), in the lane after the shown ones; the row grows by it.
+    private void ApplyTaskLines()
+    {
+        var lines = TaskLines?.WeekLines(days);
+        var key = lines is null ? "" : string.Join("\n", lines.Select(CalendarTaskLineView.KeyOf));
+        if (key == taskKey)
+        {
+            return;
+        }
+        taskKey = key;
+        foreach (var v in taskLines)
+        {
+            AllDayBars.Children.Remove(v);
+        }
+        taskLines.Clear();
+        taskColumns.Clear();
+        if (lines is not null && TaskLines is { } owner)
+        {
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (lines[i] is { } line)
+                {
+                    var v = new CalendarTaskLineView(line, owner);
+                    taskLines.Add(v);
+                    taskColumns.Add(i);
+                    AllDayBars.Children.Add(v);
+                }
+            }
+        }
+        SetAllDayHeight();
+        LayoutAllDay();
+    }
+
+    // The all-day row's height: its lanes (five at most) and the tasks' lane.
+    private void SetAllDayHeight()
+    {
+        var shown = Math.Min(lanes, CalendarMetrics.AllDayMaxLanes) + (taskLines.Count > 0 ? 1 : 0);
+        AllDayRow.Height = Math.Max(CalendarMetrics.AllDayMinimum, 8 + (shown * (CalendarMetrics.LaneHeight + CalendarMetrics.LaneGap)));
     }
 
     /// <inheritdoc/>
@@ -181,8 +232,7 @@ public sealed partial class CalendarWeekView : UserControl, ICalendarView
             bars.Add(v);
             AllDayBars.Children.Add(v);
         }
-        var shown = Math.Min(lanes, CalendarMetrics.AllDayMaxLanes);
-        AllDayRow.Height = Math.Max(CalendarMetrics.AllDayMinimum, 8 + (shown * (CalendarMetrics.LaneHeight + CalendarMetrics.LaneGap)));
+        SetAllDayHeight();
 
         foreach (var b in blocks)
         {
@@ -408,6 +458,15 @@ public sealed partial class CalendarWeekView : UserControl, ICalendarView
             b.Width = Math.Max(0, ((b.Bar.Last - b.Bar.First + 1) * w) - 4);
             // Bars in further lanes are not drawn (the Agenda and the Month list them).
             b.Visibility = lane >= CalendarMetrics.AllDayMaxLanes ? Visibility.Collapsed : Visibility.Visible;
+        }
+        // The tasks' lane after the shown bars, one line per day.
+        var taskTop = 4 + (Math.Min(lanes, CalendarMetrics.AllDayMaxLanes) * (CalendarMetrics.LaneHeight + CalendarMetrics.LaneGap));
+        for (var i = 0; i < taskLines.Count; i++)
+        {
+            var v = taskLines[i];
+            Canvas.SetLeft(v, CalendarMetrics.AxisWidth + (taskColumns[i] * w) + 2);
+            Canvas.SetTop(v, taskTop);
+            v.Width = Math.Max(0, w - 4);
         }
     }
 

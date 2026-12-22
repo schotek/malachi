@@ -11,6 +11,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/schotek/malachi/backend/pkg/api"
+	"github.com/schotek/malachi/ui/internal/assistant"
 	"github.com/schotek/malachi/ui/internal/board"
 	"github.com/schotek/malachi/ui/internal/boardtriage"
 	"github.com/schotek/malachi/ui/internal/client"
@@ -199,6 +200,20 @@ func (b *BoardTriage) Preferences() *boardtriage.Preferences { return b.prefs }
 // out without a notification). nil: nothing to list.
 func (b *BoardTriage) SetOnRefresh(f func()) { b.onRefresh = f }
 
+// reloadPreferences reads the board's preferences again after a change
+// of every account (notify.boardChanged without accounts: written here, by
+// another client or on another computer of the sync group). Preferences
+// never read, or being written (their answer brings the stored ones), are
+// left.
+func (b *BoardTriage) reloadPreferences() {
+	if b.stopped || b.prefs == nil {
+		return
+	}
+	if _, known := b.prefs.Current(); known && b.prefs.Idle() {
+		b.prefs.Load(nil)
+	}
+}
+
 func (b *BoardTriage) refresh() {
 	if b.onRefresh != nil {
 		b.onRefresh()
@@ -231,12 +246,20 @@ func (b *BoardTriage) ConnectionChanged(connected bool) {
 // OnManualRunEnded calls f with the result of every manual run that ended
 // (the view's Result: what it did, or why it failed), for a toast; not
 // for a declined consent (the user just said no), never for an automatic
-// run (the status strip says enough). Until the returned function is
-// called.
-func (b *BoardTriage) OnManualRunEnded(f func(text string)) (remove func()) {
+// run (the status strip says enough). A run whose request did not fit the
+// model's context window goes to alert instead, with a heading and the
+// advice, because the toast would vanish before the fix could be read.
+// Until the returned function is called.
+func (b *BoardTriage) OnManualRunEnded(f func(text string), alert func(heading, body string)) (remove func()) {
 	return b.ctl.ObserveEnded(func() {
 		e, ok := b.ctl.LastEnded()
 		if !ok || !manualRunToasts(e) {
+			return
+		}
+		if manualRunAlerts(e) {
+			glib.IdleAdd(func() {
+				alert(board.TriageFailed(e.Failure, i18n.Tr), assistant.APIFailureTexts(i18n.Tr).PromptTruncated)
+			})
 			return
 		}
 		// The state still says the run is active here; the result is the
@@ -253,6 +276,12 @@ func (b *BoardTriage) OnManualRunEnded(f func(text string)) (remove func()) {
 // unless the user declined the consent.
 func manualRunToasts(e boardtriage.Ended) bool {
 	return e.Trigger == boardtriage.Manual && !(e.Failed && e.Failure == board.FailDeclined)
+}
+
+// manualRunAlerts says whether the end of manual run e is a sheet instead
+// of a toast: its request was cut to the model's context window.
+func manualRunAlerts(e boardtriage.Ended) bool {
+	return e.Failed && e.Failure == board.FailPromptTruncated
 }
 
 // showToastsIn shows the toasts with f (the Preferences dialog's) until

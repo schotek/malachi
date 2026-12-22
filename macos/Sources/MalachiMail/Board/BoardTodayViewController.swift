@@ -122,6 +122,11 @@ final class BoardTodayViewController: NSViewController, BoardStyleContent, NSTab
             guard mw.mode == .mail else { return }
             reveal(ref.accountId, ref.messageId, nil, nil) {}
         }
+        // Today's tasks (Tasks/BoardTodayTasksBlock.swift): a row, or
+        // "Tasks ›", shows the Tasks view's Today group.
+        calendarStrip.tasksBlock.onOpen = { [weak self] task in
+            self?.mainWindow?.tasksPage.revealToday(task)
+        }
     }
 
     private var mainWindow: MainWindowController? {
@@ -137,6 +142,7 @@ final class BoardTodayViewController: NSViewController, BoardStyleContent, NSTab
         }
         mw.startCalendar()
         calendarStrip.attach(mw.calendarController.source)
+        calendarStrip.tasksBlock.attach(mw.tasksPage)
         if refresh {
             calendarStrip.refresh()
         }

@@ -22,6 +22,7 @@ colours of elements built in code (Resources/Surfaces.xaml), the board's colours
                 <ResourceDictionary Source="ms-appx:///Resources/Surfaces.xaml" />
                 <ResourceDictionary Source="ms-appx:///Boards/BoardStyles.xaml" />
                 <ResourceDictionary Source="ms-appx:///Calendars/CalendarStyles.xaml" />
+                <ResourceDictionary Source="ms-appx:///Tasks/TaskStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

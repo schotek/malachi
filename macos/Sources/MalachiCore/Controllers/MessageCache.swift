@@ -126,6 +126,32 @@ public final class MessageCache {
         cache.remove(id)
     }
 
+    /// The draft whose row a message id is (`MailModel.pendingDraft`), set by
+    /// the application: what the entry of such a row holds.
+    public var pendingDraft: (@MainActor (MessageID) -> Draft?)?
+
+    /// Forgets the entries of pending drafts' rows: a listing brought the
+    /// drafts anew (pending_drafts.go `pendingListed`).
+    public func evictPendingDrafts() {
+        for id in cache.entries.keys where PendingDraft.isRow(id) {
+            cache.remove(id)
+        }
+    }
+
+    /// The entry of a pending draft's row (pending_drafts.go `fillPending`):
+    /// the draft's headers and plain text as they are now. The daemon has no
+    /// message of that id, so nothing is ever asked for; a row whose draft is
+    /// gone shows what the row says.
+    private func fillPending(_ s: MessageSummary) -> LoadedMessage {
+        let draft = pendingDraft?(s.id)
+            ?? Draft(id: PendingDraft.draftID(s.id), accountId: s.accountId, subject: s.subject, textBody: s.snippet)
+        let lm = LoadedMessage()
+        lm.accountId = s.accountId
+        (lm.msg, lm.body) = PendingDraft.content(draft, s)
+        cache.store(s.id, lm)
+        return lm
+    }
+
     /// Forgets every entry of the account's messages (notify.messagesChanged:
     /// the daemon rebuilt them in place, keeping their ids — a Jira pass
     /// with other rendering settings, an edited or re-attributed comment, a
@@ -173,6 +199,10 @@ public final class MessageCache {
     /// every view showing the message hears about it (`onLoaded`).
     public func fetch(_ s: MessageSummary, quoted: Bool? = nil, _ then: @escaping Waiter) {
         let id = s.id
+        if PendingDraft.isRow(id) {
+            then(fillPending(s))
+            return
+        }
         let lm = cache.loadedFor(id)
         lm.accountId = s.accountId
         switchQuoted(id, lm, quoted)
@@ -252,6 +282,10 @@ public final class MessageCache {
     /// card of the conversation view whose message has no attachments needs
     /// nothing message.get adds to its summary.
     public func fetchBody(_ s: MessageSummary, quoted: Bool? = nil, _ then: @escaping Waiter) {
+        if PendingDraft.isRow(s.id) {
+            then(fillPending(s))
+            return
+        }
         let lm = cache.loadedFor(s.id)
         lm.accountId = s.accountId
         switchQuoted(s.id, lm, quoted)

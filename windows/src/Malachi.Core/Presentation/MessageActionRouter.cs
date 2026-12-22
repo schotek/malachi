@@ -139,7 +139,7 @@ public sealed class MessageActionRouter
         get
         {
             var f = Flags;
-            return f.On && f.Count <= Print.MaxMessages;
+            return f.On && !f.Pending && f.Count <= Print.MaxMessages;
         }
     }
 
@@ -154,6 +154,10 @@ public sealed class MessageActionRouter
         ArgumentNullException.ThrowIfNull(done);
         list.SelectedIds((rows, _) =>
         {
+            if (rows.Any(r => PendingDraft.Is(r.Message.Id)))
+            {
+                return; // a draft without a copy yet is no message
+            }
             var messages = new List<MessageSummary>();
             foreach (var r in rows)
             {

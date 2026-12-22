@@ -244,7 +244,9 @@ class AccountsPaneViewController: PreferencesPaneViewController, NSTableViewData
     /// The row's editor (`Integrations.rowFor`): a Jira account opens its
     /// settings (`JiraAccountWindowController`), where its token is
     /// replaced too; a CalDAV account the Calendar page; an eWay-CRM
-    /// account its assistant in the edit mode (`EWayWizardWindowController`).
+    /// account its assistant in the edit mode (`EWayWizardWindowController`);
+    /// a web storage account its assistant on the folder page
+    /// (`StorageWizardWindowController`).
     private func editAccount(_ id: AccountID, signIn: Bool = false) {
         guard let window = view.window, let i = index(of: id) else { return }
         let saved: @MainActor (AccountID, AccountConfig) -> Void = { [weak self] _, cfg in
@@ -279,6 +281,17 @@ class AccountsPaneViewController: PreferencesPaneViewController, NSTableViewData
             ) { [weak self] id, cfg in
                 saved(id, cfg)
                 self?.onAccountsChanged?()
+            }
+        case .storage:
+            // A web storage account has no address: the toast names it.
+            StorageWizardWindowController.present(
+                from: window, client: client, editing: accounts[i], confirmTrust: confirmTrust
+            ) { id, cfg in
+                var named = cfg
+                if named.email.isEmpty {
+                    named.email = named.name
+                }
+                saved(id, named)
             }
         case .none, .claudeDesktop, .claudeCode, .chatgpt:
             // The local integrations are not accounts: their rows are the

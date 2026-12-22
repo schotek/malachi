@@ -15,6 +15,10 @@ import MalachiCore
 //   `eway-wizard` opens the eWay-CRM account assistant on the main window,
 //   types an http address (the refusal under the field) and then an https
 //   one, dumps the page and closes it; nothing is sent to a daemon.
+//   `storage-sheet` opens the web storage assistant likewise, types an
+//   http address of a remote host (the refusal under the field) and then
+//   an https one, dumps the server page and closes it; Next is never
+//   pressed, so nothing is sent to a daemon.
 // Each prints `LAYOUT:` lines and `LAYOUT: shot <step> window <n>`.
 @MainActor
 enum DevelopmentCRM {
@@ -22,6 +26,7 @@ enum DevelopmentCRM {
         switch step {
         case "crm-dialog": dialog(main)
         case "eway-wizard": wizard(main)
+        case "storage-sheet": storage(main)
         default: return false
         }
         return true
@@ -111,6 +116,38 @@ enum DevelopmentCRM {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 c.dismiss()
                 say("LAYOUT: eway-wizard closed, sheet left \(w.attachedSheet != nil)")
+            }
+        }
+    }
+
+    private static func storage(_ main: MainWindowController) {
+        guard let w = main.window else { return }
+        StorageWizardWindowController.present(
+            from: w, client: main.state.client, confirmTrust: { _, _ in false }
+        ) { _, _ in }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            guard let sheet = w.attachedSheet, let c = sheet.windowController as? StorageWizardWindowController,
+                  let root = sheet.contentView else {
+                say("LAYOUT: storage-sheet no sheet")
+                return
+            }
+            c.wizard.setServer("http://cloud.example.com")
+            root.layoutSubtreeIfNeeded()
+            say("LAYOUT: storage-sheet http problem '\(c.wizard.state.serverProblem)' canDetect \(c.wizard.state.canDetect)")
+            c.wizard.setServer("https://cloud.example.com")
+            root.layoutSubtreeIfNeeded()
+            say(String(format: "LAYOUT: storage-sheet window %ld frame %@ (540x600)",
+                       sheet.windowNumber, NSStringFromRect(sheet.frame)))
+            for t in all(NSTextField.self, under: root) where !t.isHiddenOrHasHiddenAncestor {
+                say("LAYOUT: storage-sheet text \(r(t)) '\(t.stringValue)' editable \(t.isEditable)")
+            }
+            for b in all(NSButton.self, under: root) where !b.isHiddenOrHasHiddenAncestor && !b.title.isEmpty {
+                say("LAYOUT: storage-sheet button \(r(b)) '\(b.title)' enabled \(b.isEnabled)")
+            }
+            say("LAYOUT: shot storage-sheet window \(w.windowNumber)")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                c.dismiss()
+                say("LAYOUT: storage-sheet closed, sheet left \(w.attachedSheet != nil)")
             }
         }
     }

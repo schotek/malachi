@@ -279,6 +279,10 @@ public static partial class Program
         {
             OnApp(a => a.State?.AnswerInvitation(invitation));
         }
+        if (clicked?.TaskAlert is { } task)
+        {
+            OnApp(a => a.State?.AnswerTaskAlert(task));
+        }
     }
 
     // A notification clicked while the app runs (PlatformServices), on any thread.
@@ -301,6 +305,13 @@ public static partial class Program
             // message's card answers it, without opening the message.
             LogInvitationInvoked(logger, invitation.Response);
             OnApp(a => a.State?.AnswerInvitation(invitation));
+            return;
+        }
+        if (activation.TaskAlert is { } task)
+        {
+            // A task's reminder toast or one of its buttons: the task's
+            // detail, Done or Snooze a Day (TaskAlertNotifier).
+            OnApp(a => a.State?.AnswerTaskAlert(task));
             return;
         }
         LogNotificationInvoked(logger, activation.MessageId is not null);

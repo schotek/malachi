@@ -873,11 +873,17 @@ public readonly record struct AssistantFailureClass(string Value) : IWireEnumera
     /// <summary><c>assistant.sessionStop</c>, the connection closed, the daemon stops.</summary>
     public const string Stopped = "stopped";
 
-    /// <summary>The fifteen classes, in the order of ai.go.</summary>
+    /// <summary>
+    /// The server cut the request to the model's context window without
+    /// saying so (Ollama's num_ctx); <see cref="AssistantFailure.ContextWindow"/> when known.
+    /// </summary>
+    public const string PromptTruncated = "promptTruncated";
+
+    /// <summary>The sixteen classes, in the order of ai.go.</summary>
     public static IReadOnlyList<AssistantFailureClass> All { get; } =
     [
         Auth, Permission, RateLimit, Overloaded, Quota, Model, InvalidRequest, ToolsUnsupported,
-        Network, Protocol, ContextFull, Bridge, Timeout, Limit, Stopped,
+        Network, Protocol, ContextFull, Bridge, Timeout, Limit, Stopped, PromptTruncated,
     ];
 
     /// <summary>The value of a wire string.</summary>
@@ -911,8 +917,9 @@ public sealed record AssistantResult
 
 /// <summary>
 /// api.AssistantFailure: the class of a failure, <see cref="RetryAfter"/>
-/// seconds when the provider said so, and the daemon's technical message
-/// (never shown).
+/// seconds when the provider said so, <see cref="ContextWindow"/> the
+/// model's context window in tokens (promptTruncated) when the server
+/// reported it, and the daemon's technical message (never shown).
 /// </summary>
 public sealed record AssistantFailure
 {
@@ -924,6 +931,11 @@ public sealed record AssistantFailure
     [JsonPropertyName("retryAfter")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int RetryAfter { get; init; }
+
+    /// <summary>The model's context window in tokens; 0 (written as absent) when unknown.</summary>
+    [JsonPropertyName("contextWindow")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ContextWindow { get; init; }
 
     /// <summary>The daemon's technical message, never shown; null for none.</summary>
     [JsonPropertyName("message")]

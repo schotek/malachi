@@ -59,6 +59,9 @@ type Window struct {
 	// assistantPanel the panel it may show (assistant_panel.go).
 	assist         *Assistant
 	assistantPanel *assistantPanel
+	// syncGroup is the application's sync group (syncgroup.go): its bar,
+	// its sheets, Preferences → Sync and the shared settings.
+	syncGroup *syncGroup
 	// findingDrafts are the drafts the panel's Open Draft looks up
 	// (openSavedDraft).
 	findingDrafts map[api.DraftID]bool
@@ -213,6 +216,13 @@ type Window struct {
 	// statusNote is the note at the end of the status bar (status.go
 	// statusTexts).
 	statusNote *gtk.Label
+	// waitingButton with waitingLabel is the status bar's hint that
+	// drafts an assistant wrote wait (waiting_drafts.go); waitingDrafts
+	// are those drafts, waitingGen guards the answer of their listing.
+	waitingButton *gtk.Button
+	waitingLabel  *gtk.Label
+	waitingDrafts []api.Draft
+	waitingGen    uint64
 
 	refreshButton *gtk.Button
 	searchButton  *gtk.ToggleButton
@@ -644,6 +654,10 @@ func New(app *adw.Application, c *client.Client, log *slog.Logger, s *settings.S
 	})
 	w.refreshSyncLabel()
 
+	// The sync group: its bar over every mode (syncgroup.go); asked once
+	// connected.
+	w.startSyncGroup(b.GetObject("sync_group_banner").Cast().(*adw.Banner))
+
 	// Client callbacks arrive on a background goroutine; hop to the main loop.
 	c.OnStateChange = func(s client.State, err error) {
 		glib.IdleAdd(func() { w.showConnectionState(s, err) })
@@ -817,7 +831,7 @@ func (w *Window) decideStart(timedOut bool) {
 		ms.unwatch = nil
 	}
 	if mode != board.ModeMail && w.mode == board.ModeMail {
-		w.setMode(mode)
+		w.startMode(mode)
 	}
 }
 
@@ -1115,6 +1129,7 @@ func (w *Window) showConnectionState(s client.State, err error) {
 		go w.fetchSystemInfo()
 		w.loadAccounts()
 		w.loadSyncStatus()
+		w.syncGroup.connected()
 		w.rulesRefresh()
 		if w.assist != nil {
 			w.assist.AccountsChanged()

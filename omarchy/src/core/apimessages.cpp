@@ -206,6 +206,7 @@ void MessageSummary::read(JsonReader &r, MessageSummary *v) {
     optional(r, "bulk", &v->bulk);
     optional(r, "invitation", &v->invitation);
     v->crmSaved = r.boolean("crmSaved");
+    v->hasTask = r.boolean("hasTask");
     optional(r, "signature", &v->signature);
 }
 
@@ -222,6 +223,7 @@ bool MessageListResult::fromJson(const QJsonValue &value, MessageListResult *out
     MessageListResult v;
     v.messages = r.list<MessageSummary>("messages");
     r.nested("page", &v.page);
+    v.drafts = r.array("drafts");
     return finish(r, v, out, problem);
 }
 
@@ -243,6 +245,7 @@ bool ThreadSummary::fromJson(const QJsonValue &value, ThreadSummary *out, QStrin
     optional(r, "issue", &v.issue);
     v.sentCount = count(r.integer("sentCount"));
     v.draftCount = count(r.integer("draftCount"));
+    v.taskCount = count(r.integer("taskCount"));
     return finish(r, v, out, problem);
 }
 
@@ -252,6 +255,7 @@ bool ThreadListResult::fromJson(const QJsonValue &value, ThreadListResult *out, 
     ThreadListResult v;
     v.threads = r.list<ThreadSummary>("threads");
     r.nested("page", &v.page);
+    v.drafts = r.array("drafts");
     return finish(r, v, out, problem);
 }
 
@@ -461,6 +465,7 @@ bool DraftsChangedNotification::fromJson(const QJsonValue &value, DraftsChangedN
     DraftsChangedNotification v;
     v.accountId = r.requiredString("accountId");
     v.threadIds = r.strings("threadIds");
+    v.listOnly = r.boolean("listOnly");
     return finish(r, v, out, problem);
 }
 

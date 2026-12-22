@@ -28,6 +28,8 @@
 #include <QSet>
 #include <QString>
 
+#include <memory>
+
 namespace malachi {
 namespace convview {
 
@@ -167,6 +169,28 @@ bool compactDates(double pane);
 // document. before and now are compared as objects, so the same answer
 // held twice (one pointer) is no arrival.
 bool picturesArrived(const MessageBody *before, const MessageBody *now);
+
+// The reloads of the documents of a conversation's cards and bubbles
+// (conversation_card.go renderBody, conversation_chat_row.go setHTML): the
+// body each message showed last, and how often its pictures arrived since
+// (picturesArrived). The page of a body whose pictures were downloaded is
+// the same text as before, so its view is told by the revision, not by the
+// page.
+class PictureReloads {
+public:
+    // The body message id shows now (none: the one before is kept); true
+    // when its pictures arrived (the revision grew).
+    bool note(const QString &id, const std::shared_ptr<const MessageBody> &now);
+    // The revision of message id: 0 until its pictures first arrive.
+    int revision(const QString &id) const { return m_revisions.value(id, 0); }
+    // Another conversation: the bodies go. The revisions only grow, so that
+    // a view still showing an old one never misses the next.
+    void clearBodies() { m_bodies.clear(); }
+
+private:
+    QHash<QString, std::shared_ptr<const MessageBody>> m_bodies;
+    QHash<QString, int> m_revisions;
+};
 
 // conversation_rows.go clampText: s cut to n characters (code points), for
 // the status label of a link (content of the mail).

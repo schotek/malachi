@@ -26,7 +26,13 @@
 // sessions of the daemon's assistant as decoded (Swift addAssistantEvent),
 // notify.assistantUsageChanged with its payload (addAssistantUsageChanged),
 // notify.eventProposalChanged with its payload to the application's
-// EventProposalStore (addEventProposalChanged).
+// EventProposalStore (addEventProposalChanged). Windows-first: the tasks'
+// notify.tasksChanged and notify.taskAlert go to one handler kind as
+// decoded (AddTasks, for the tasks' sources; Go tasksdata.Handle), and
+// notify.taskProposalChanged with its payload to the application's
+// TaskProposalStore (AddTaskProposalChanged). The sync group's
+// notify.syncGroupState goes with its status (AddSyncGroupState) and
+// notify.syncSettingsChanged with its keys (AddSyncSettingsChanged).
 
 using System;
 using System.Collections.Generic;
@@ -68,6 +74,10 @@ public sealed partial class NotificationHub : IDisposable
     private readonly HandlerList<DaemonNotification> assistantEvent;
     private readonly HandlerList<AssistantUsageChangedNotification> assistantUsageChanged;
     private readonly HandlerList<EventProposalChangedNotification> eventProposalChanged;
+    private readonly HandlerList<DaemonNotification> tasks;
+    private readonly HandlerList<TaskProposalChangedNotification> taskProposalChanged;
+    private readonly HandlerList<SyncGroupStatus> syncGroupState;
+    private readonly HandlerList<IReadOnlyList<string>> syncSettingsChanged;
     private readonly HandlerList<ConnectionState> connection;
     private ConnectionController? attached;
 
@@ -94,6 +104,10 @@ public sealed partial class NotificationHub : IDisposable
         assistantEvent = new HandlerList<DaemonNotification>(Pending);
         assistantUsageChanged = new HandlerList<AssistantUsageChangedNotification>(Pending);
         eventProposalChanged = new HandlerList<EventProposalChangedNotification>(Pending);
+        tasks = new HandlerList<DaemonNotification>(Pending);
+        taskProposalChanged = new HandlerList<TaskProposalChangedNotification>(Pending);
+        syncGroupState = new HandlerList<SyncGroupStatus>(Pending);
+        syncSettingsChanged = new HandlerList<IReadOnlyList<string>>(Pending);
         connection = new HandlerList<ConnectionState>(Pending);
     }
 
@@ -180,6 +194,49 @@ public sealed partial class NotificationHub : IDisposable
     {
         ArgumentNullException.ThrowIfNull(handler);
         return eventProposalChanged.Add(handler);
+    }
+
+    /// <summary>
+    /// Fires on every <c>notify.tasksChanged</c> and <c>notify.taskAlert</c>
+    /// as decoded (<see cref="DaemonNotification.TasksChanged"/>,
+    /// <see cref="DaemonNotification.TaskAlert"/>): the tasks' sources take
+    /// them (<c>DaemonTaskSource.Handle</c>; Go tasksdata.IsTasksNotification).
+    /// </summary>
+    public IDisposable AddTasks(Action<DaemonNotification> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        return tasks.Add(handler);
+    }
+
+    /// <summary>
+    /// Fires on every <c>notify.taskProposalChanged</c>: the application's
+    /// <see cref="TaskProposalStore"/> reads that proposal again.
+    /// </summary>
+    public IDisposable AddTaskProposalChanged(Action<TaskProposalChangedNotification> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        return taskProposalChanged.Add(handler);
+    }
+
+    /// <summary>
+    /// Fires on every <c>notify.syncGroupState</c> with its status (docs/api.md
+    /// §4.25; Go syncctl.Controller.HandleStatus): the sync group's controller
+    /// and the main window's bar take it.
+    /// </summary>
+    public IDisposable AddSyncGroupState(Action<SyncGroupStatus> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        return syncGroupState.Add(handler);
+    }
+
+    /// <summary>
+    /// Fires on every <c>notify.syncSettingsChanged</c> with its keys (Go
+    /// settingsync.Syncer.Notify): the settings syncer reads them and stores them.
+    /// </summary>
+    public IDisposable AddSyncSettingsChanged(Action<IReadOnlyList<string>> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        return syncSettingsChanged.Add(handler);
     }
 
     /// <summary>
@@ -318,6 +375,18 @@ public sealed partial class NotificationHub : IDisposable
                 break;
             case DaemonNotification.EventProposalChanged p:
                 eventProposalChanged.Fire(p.Payload);
+                break;
+            case DaemonNotification.TasksChanged or DaemonNotification.TaskAlert:
+                tasks.Fire(n);
+                break;
+            case DaemonNotification.TaskProposalChanged t:
+                taskProposalChanged.Fire(t.Payload);
+                break;
+            case DaemonNotification.SyncGroupState g:
+                syncGroupState.Fire(g.Status);
+                break;
+            case DaemonNotification.SyncSettingsChanged k:
+                syncSettingsChanged.Fire(k.Keys);
                 break;
             case DaemonNotification.Unknown u:
                 LogUnknown(logger, u.Method);

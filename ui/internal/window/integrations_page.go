@@ -51,7 +51,7 @@ func (d *PreferencesDialog) bindIntegrations(c *client.Client) (unbind func()) {
 	d.integrationList.empty.SetTitle(tx.EmptyTitle)
 	d.integrationList.empty.SetSubtitle(tx.EmptySubtitle)
 	d.integrationsServices.SetTitle(glib.MarkupEscapeText(tx.AvailableTitle))
-	for _, s := range integrations.Catalog(i18n.Tr) {
+	for _, s := range integrations.CatalogWithStorage(i18n.Tr) {
 		// Claude Desktop for Linux is a preview this client does not
 		// support (supportedTarget): it is never offered; a registration
 		// made earlier still shows as its row, so it can be
@@ -117,6 +117,8 @@ func (d *PreferencesDialog) addService(c *client.Client, s integrations.Service)
 		d.addEwayAccount(c)
 	case s.Kind == api.AccountAI:
 		d.addAIAccount(c, s.Provider)
+	case s.Kind == api.AccountStorage:
+		d.addStorageAccount(c)
 	}
 }
 
@@ -409,4 +411,30 @@ func (d *PreferencesDialog) refreshCalendarPage() {
 	if p := d.calendarPage; p != nil && !p.closed {
 		p.src.Refresh()
 	}
+}
+
+// addStorageAccount opens the web storage assistant from the catalogue
+// (accountwizard.StorageWizard); both account pages reload once it added
+// the account.
+func (d *PreferencesDialog) addStorageAccount(c *client.Client) {
+	wz := accountwizard.NewStorage(c, d.log)
+	wz.OnDone = func(api.AccountID, api.AccountConfig) {
+		if !d.closed {
+			d.loadAccounts(c)
+		}
+	}
+	wz.Present(d)
+}
+
+// editStorageAccount opens the web storage assistant in its edit mode on
+// account a (the row's Edit): its folder, name and Sign In Again; the
+// pages reload once it saved.
+func (d *PreferencesDialog) editStorageAccount(c *client.Client, a api.Account) {
+	wz := accountwizard.NewStorageEdit(c, d.log, a)
+	wz.OnDone = func(api.AccountID, api.AccountConfig) {
+		if !d.closed {
+			d.loadAccounts(c)
+		}
+	}
+	wz.Present(d)
 }

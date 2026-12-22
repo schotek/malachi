@@ -39,6 +39,7 @@ const Named Names[] = {
     {ItemId::CrmEditLinks, "crmEditLinks"},
     {ItemId::CrmRemove, "crmRemove"},
     {ItemId::CreateRule, "createRule"},
+    {ItemId::CreateTask, "createTask"},
     {ItemId::CheckMail, "checkMail"},
     {ItemId::MarkAllRead, "markAllRead"},
     {ItemId::EmptyFolder, "empty"},
@@ -110,6 +111,9 @@ QList<QList<Item>> messageItems(MessageState s) {
     mark.append({ItemId::ToggleFlag, s.toggleFlag});
     if (s.changeStatus && !several)
         mark.append({ItemId::ChangeStatus, true});
+    QList<Item> task;
+    if (s.offerTask && !several && !s.outbox && !s.draft)
+        task = {{ItemId::CreateTask, true}};
     QList<Item> move;
     if (s.offerArchive)
         move.append({ItemId::Archive, s.archive});
@@ -125,7 +129,7 @@ QList<QList<Item>> messageItems(MessageState s) {
     QList<Item> assistant;
     if (s.assistant)
         assistant = {{ItemId::Assistant, true}};
-    return groups({opening, answer, crmItems, mark, move, rule, assistant});
+    return groups({opening, answer, crmItems, mark, task, move, rule, assistant});
 }
 
 QList<QList<Item>> folderItems(const FolderState &f) {
@@ -260,6 +264,9 @@ QString label(const Catalog &tr, ItemId id, const Labels &l) {
         // rules.CreateFromMessageLabel (ui/internal/rules/text.go), through
         // rulesLabel of rules.go.
         return tr.t(QStringLiteral("Create Rule from Message…"));
+    case ItemId::CreateTask:
+        // tasks.CreateTaskFromMessage (ui/internal/tasks/text.go).
+        return tr.t(QStringLiteral("Create Task…"));
     case ItemId::ApplyRules:
         // rules.ApplyLabel (ui/internal/rules/text.go).
         return tr.t(QStringLiteral("Apply Rules…"));

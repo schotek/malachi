@@ -324,6 +324,8 @@ func (d *PreferencesDialog) editAccount(c *client.Client, row *accountRow) {
 		d.editEwayAccount(c, row.account)
 	case integrations.EditorAI:
 		d.editAIAccount(c, row.account)
+	case integrations.EditorStorage:
+		d.editStorageAccount(c, row.account)
 	}
 }
 
@@ -399,6 +401,8 @@ const (
 	editorEway
 	// editorAI: an AI provider account's dialog (ui/internal/aiaccount).
 	editorAI
+	// editorStorage: the web storage assistant in its edit mode.
+	editorStorage
 )
 
 // accountEditor is the editorKind of account a, by its kind.
@@ -410,6 +414,8 @@ func accountEditor(a api.Account) editorKind {
 		return editorEway
 	case a.Config.Protocol() == api.AccountAI:
 		return editorAI
+	case a.Config.Protocol() == api.AccountStorage:
+		return editorStorage
 	}
 	return editorMailWizard
 }

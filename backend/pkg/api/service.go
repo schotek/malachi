@@ -130,6 +130,7 @@ type BoardService interface {
 	DiscardDraft(ctx context.Context, p BoardDiscardDraftParams) (*BoardDiscardDraftResult, error)
 	SetDraft(ctx context.Context, p BoardSetDraftParams) (*BoardSetDraftResult, error)
 	LinkEvent(ctx context.Context, p BoardLinkEventParams) (*BoardLinkEventResult, error)
+	LinkTask(ctx context.Context, p BoardLinkTaskParams) (*BoardLinkTaskResult, error)
 	Queue(ctx context.Context, p BoardQueueParams) (*BoardQueueResult, error)
 	Annotate(ctx context.Context, p BoardAnnotateParams) (*BoardAnnotateResult, error)
 	Commit(ctx context.Context, p BoardCommitParams) (*BoardCommitResult, error)
@@ -194,6 +195,9 @@ type AssistantService interface {
 	EventPropose(ctx context.Context, p AssistantEventProposeParams) (*AssistantEventProposeResult, error)
 	EventProposalGet(ctx context.Context, p AssistantEventProposalGetParams) (*AssistantEventProposalGetResult, error)
 	EventProposalResolve(ctx context.Context, p AssistantEventProposalResolveParams) (*AssistantEventProposalResolveResult, error)
+	TaskPropose(ctx context.Context, p AssistantTaskProposeParams) (*AssistantTaskProposeResult, error)
+	TaskProposalGet(ctx context.Context, p AssistantTaskProposalGetParams) (*AssistantTaskProposalGetResult, error)
+	TaskProposalResolve(ctx context.Context, p AssistantTaskProposalResolveParams) (*AssistantTaskProposalResolveResult, error)
 	Prompt(ctx context.Context, p AssistantPromptParams) (*PromptResult, error)
 	SessionStart(ctx context.Context, p AssistantSessionStartParams) (*AssistantSessionStartResult, error)
 	SessionSend(ctx context.Context, p AssistantSessionSendParams) (*AssistantSessionSendResult, error)
@@ -268,6 +272,9 @@ type Backend interface {
 	Rules() RulesService
 	Signatures() SignatureService
 	PGP() PGPService
+	Tasks() TaskService
+	Storage() StorageService
+	SyncGroup() SyncGroupService
 }
 
 // Notifier is how backend components push events to connected clients.
@@ -353,4 +360,46 @@ type RulesNotifier interface {
 // BoardNotifier.
 type SignatureNotifier interface {
 	SignaturesChanged(n SignaturesChangedNotification)
+}
+
+// SyncGroupNotifier is the optional extension of Notifier for
+// notify.syncGroupState (docs/api.md §4.25), asserted like BoardNotifier.
+type SyncGroupNotifier interface {
+	SyncGroupState(n SyncGroupStateNotification)
+}
+
+// SyncSettingsNotifier is the optional extension of Notifier for
+// notify.syncSettingsChanged (docs/api.md §4.25).
+type SyncSettingsNotifier interface {
+	SyncSettingsChanged(n SyncSettingsChangedNotification)
+}
+
+// SyncGroupService is the sync of instances (docs/api.md §4.25).
+type SyncGroupService interface {
+	Status(ctx context.Context, p SyncGroupStatusParams) (*SyncGroupStatus, error)
+	Probe(ctx context.Context, p SyncGroupProbeParams) (*SyncGroupProbeResult, error)
+	Create(ctx context.Context, p SyncGroupCreateParams) (*SyncGroupStatus, error)
+	Join(ctx context.Context, p SyncGroupJoinParams) (*SyncGroupStatus, error)
+	Unlock(ctx context.Context, p SyncGroupUnlockParams) (*SyncGroupStatus, error)
+	Lock(ctx context.Context, p SyncGroupLockParams) (*SyncGroupStatus, error)
+	Leave(ctx context.Context, p SyncGroupLeaveParams) (*SyncGroupLeaveResult, error)
+	ChangePassword(ctx context.Context, p SyncGroupChangePasswordParams) (*SyncGroupStatus, error)
+	Now(ctx context.Context, p SyncGroupNowParams) (*SyncGroupStatus, error)
+	Conflicts(ctx context.Context, p SyncGroupConflictsParams) (*SyncGroupConflictsResult, error)
+	Resolve(ctx context.Context, p SyncGroupResolveParams) (*SyncGroupStatus, error)
+	RemoveDevice(ctx context.Context, p SyncGroupRemoveDeviceParams) (*SyncGroupStatus, error)
+	SetScopes(ctx context.Context, p SyncGroupSetScopesParams) (*SyncGroupStatus, error)
+	SettingsGet(ctx context.Context, p SyncGroupSettingsGetParams) (*SyncGroupSettingsGetResult, error)
+	SettingsPut(ctx context.Context, p SyncGroupSettingsPutParams) (*SyncGroupSettingsPutResult, error)
+}
+
+// StorageService is web storage (docs/api.md §4.24).
+type StorageService interface {
+	Detect(ctx context.Context, p StorageDetectParams) (*StorageDetectResult, error)
+	LoginStart(ctx context.Context, p StorageLoginStartParams) (*StorageLoginStartResult, error)
+	LoginWait(ctx context.Context, p StorageLoginWaitParams) (*StorageLoginWaitResult, error)
+	LoginCancel(ctx context.Context, p StorageLoginCancelParams) (*StorageLoginCancelResult, error)
+	Browse(ctx context.Context, p StorageBrowseParams) (*StorageBrowseResult, error)
+	CreateFolder(ctx context.Context, p StorageCreateFolderParams) (*StorageCreateFolderResult, error)
+	Test(ctx context.Context, p StorageTestParams) (*StorageTestResult, error)
 }

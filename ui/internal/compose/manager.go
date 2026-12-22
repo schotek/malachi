@@ -45,6 +45,10 @@ type Manager struct {
 	// (window.PreviewDraftAttachment). Called on the main loop; say puts a
 	// toast in the pane. Nil leaves the tiles without a click.
 	PreviewAttachment func(parent *gtk.Window, name, contentType string, data []byte, say func(string))
+	// WritePrivateFile writes a picture pasted into an editor to a private
+	// file the daemon imports (window.WriteOpenFile). Nil: a pasted
+	// picture is not inserted.
+	WritePrivateFile func(name string, data []byte) (string, error)
 
 	inline   []*Pane
 	windows  []*Window

@@ -228,6 +228,12 @@ const (
 	// and clients never show it in Mail. Its only capability is
 	// CapabilityAssistant (docs/api.md §4.18).
 	AccountAI AccountKind = "ai"
+	// AccountStorage is one folder of a web storage (StorageConfig; the
+	// password is Credentials.Password). It has no mail, like a caldav
+	// account: folder.list answers no folders, message methods
+	// invalidArgument, and clients never show it in Mail. Its only
+	// capability is CapabilityStorage (docs/api.md §4.24).
+	AccountStorage AccountKind = "storage"
 )
 
 // GraphSource says who holds the OAuth2 session of a Graph account.
@@ -370,25 +376,29 @@ type StatusRef struct {
 //
 // IMAP and SMTP are set for AccountIMAP only, Graph for AccountGraph only,
 // Jira for AccountJira only, CalDAV for AccountCalDAV only, Eway for
-// AccountEway only, AI for AccountAI only; Calendar only for AccountGraph
+// AccountEway only, AI for AccountAI only, Storage for AccountStorage only; Calendar only for AccountGraph
 // and AccountCalDAV.
 type AccountConfig struct {
-	Name        string        `json:"name"`  // display name of the account
-	Email       string        `json:"email"` // primary address
-	DisplayName string        `json:"displayName,omitempty"`
-	Kind        AccountKind   `json:"kind,omitempty"` // "" = AccountIMAP
-	IMAP        *ServerConfig `json:"imap,omitempty"`
-	SMTP        *ServerConfig `json:"smtp,omitempty"`
-	OAuth2      *OAuth2Config `json:"oauth2,omitempty"`
-	Graph       *GraphConfig  `json:"graph,omitempty"`
-	Jira        *JiraConfig   `json:"jira,omitempty"`
-	CalDAV      *CalDAVConfig `json:"caldav,omitempty"`
-	Eway        *EwayConfig   `json:"eway,omitempty"`
-	AI          *AIConfig     `json:"ai,omitempty"`
+	Name        string         `json:"name"`  // display name of the account
+	Email       string         `json:"email"` // primary address
+	DisplayName string         `json:"displayName,omitempty"`
+	Kind        AccountKind    `json:"kind,omitempty"` // "" = AccountIMAP
+	IMAP        *ServerConfig  `json:"imap,omitempty"`
+	SMTP        *ServerConfig  `json:"smtp,omitempty"`
+	OAuth2      *OAuth2Config  `json:"oauth2,omitempty"`
+	Graph       *GraphConfig   `json:"graph,omitempty"`
+	Jira        *JiraConfig    `json:"jira,omitempty"`
+	CalDAV      *CalDAVConfig  `json:"caldav,omitempty"`
+	Eway        *EwayConfig    `json:"eway,omitempty"`
+	AI          *AIConfig      `json:"ai,omitempty"`
+	Storage     *StorageConfig `json:"storage,omitempty"`
 	// Calendar is the calendar part of a graph or caldav account
 	// (docs/api.md §4.14); nil on a graph account = calendar sync off.
-	Calendar     *CalendarConfig `json:"calendar,omitempty"`
-	SyncInterval int             `json:"syncIntervalSeconds,omitempty"` // 0 = default
+	Calendar *CalendarConfig `json:"calendar,omitempty"`
+	// Tasks is the tasks part of a graph or caldav account (docs/api.md
+	// §4.23); TasksConfig.TasksOn resolves nil.
+	Tasks        *TasksConfig `json:"tasks,omitempty"`
+	SyncInterval int          `json:"syncIntervalSeconds,omitempty"` // 0 = default
 }
 
 // Protocol returns Kind with the empty default resolved.
@@ -415,6 +425,11 @@ type Credentials struct {
 	// client must be the account's; a re-sign-in session (oauthStart with
 	// accountId) serves only that account's update and test.
 	OAuthSession string `json:"oauthSession,omitempty"`
+	// StorageSession is the id of a complete storage.loginStart session
+	// (StorageLoginWaitResult): its app password stays in the backend and
+	// stands for Password. account.add and account.update consume it;
+	// storage.browse, storage.createFolder and storage.test only read it.
+	StorageSession string `json:"storageSession,omitempty"`
 }
 
 // AccountCapability is something a client may offer for an account's
@@ -444,6 +459,9 @@ const (
 	// account (assistant.session*, docs/api.md §4.18). An ai account has
 	// exactly this one.
 	CapabilityAssistant AccountCapability = "assistant"
+	// CapabilityStorage: the account is a folder of a web storage
+	// (AccountStorage, docs/api.md §4.24).
+	CapabilityStorage AccountCapability = "storage"
 )
 
 // MailCapabilities is what a mail account (imap, graph) can do, and what a
@@ -618,6 +636,9 @@ type AccountOAuthStartParams struct {
 	// Contacts also asks for the contacts scope (Microsoft
 	// Contacts.ReadWrite); only a sign-in made for the contacts sets it.
 	Contacts bool `json:"contacts,omitempty"`
+	// Tasks also asks for the tasks scope (Microsoft Tasks.ReadWrite);
+	// only a sign-in made for the tasks sets it.
+	Tasks bool `json:"tasks,omitempty"`
 }
 
 // AccountOAuthStartResult: the UI opens AuthURL in the user's browser; the
@@ -702,6 +723,8 @@ type AccountTestResult struct {
 	CalDAV *EndpointTestResult `json:"caldav,omitempty"`
 	Eway   *EndpointTestResult `json:"eway,omitempty"`
 	AI     *AITestResult       `json:"ai,omitempty"`
+	// Storage: the folder test of storage.test (docs/api.md §4.24).
+	Storage *EndpointTestResult `json:"storage,omitempty"`
 }
 
 // AccountDetectSiteParams asks what kind of issue-tracker site a URL
@@ -918,6 +941,10 @@ type MessageSummary struct {
 	// same Message-ID) is saved in an enabled CRM account (§4.17); a
 	// display cache, the CRM is the truth. Absent otherwise.
 	CrmSaved bool `json:"crmSaved,omitempty"`
+	// HasTask: an open task (not done or cancelled) is linked to the
+	// message, by its Message-ID and account, so every copy has it
+	// (§4.23). Absent otherwise.
+	HasTask bool `json:"hasTask,omitempty"`
 	// Signature is the verdict of the message's signature (§4.22): kind
 	// and status, for the list's icon. Absent for a message without a
 	// signature of the whole message and while the verdict is pending.
@@ -1118,6 +1145,17 @@ func (p MessageListParams) EffectiveFilter() MessageFilter {
 type MessageListResult struct {
 	Messages []MessageSummary `json:"messages"`
 	Page     PageInfo         `json:"page"`
+	// Drafts are the account's drafts that belong to the listed Drafts
+	// folder and have no row in it yet: saved a moment ago (by any
+	// client, the MCP bridge too) and not uploaded, or uploaded and not
+	// read back. As draft.list lists them, newest updatedAt first, at most
+	// MaxPendingDrafts; never local drafts. Only for a folder of role
+	// "drafts", on the first page (no cursor) and with the filter "all";
+	// absent otherwise and when there are none. They are not messages: a
+	// client shows each as a row at its updatedAt and opens it with
+	// draft.get. Once the copy is a row of the folder the draft leaves
+	// this list. notify.draftsChanged says when to ask again.
+	Drafts []Draft `json:"drafts,omitempty"`
 }
 
 type MessageGetParams struct {
@@ -1416,6 +1454,12 @@ const (
 	// MaxThreadDrafts is the most drafts thread.get returns (the newest);
 	// ThreadSummary.DraftCount still counts them all.
 	MaxThreadDrafts = 20
+	// MaxPendingDrafts is the most drafts the listing of a Drafts folder
+	// returns beside its rows (the newest).
+	MaxPendingDrafts = 50
+	// MaxAssistantDrafts is the most drafts draft.list returns with
+	// assistant (the newest).
+	MaxAssistantDrafts = 20
 )
 
 type ThreadSummary struct {
@@ -1456,6 +1500,9 @@ type ThreadSummary struct {
 	// folder (a draft's copy is a member there) and the outbox, and in the
 	// account-wide scope of thread.get.
 	DraftCount int `json:"draftCount"`
+	// TaskCount is how many members of the thread in scope have an open
+	// linked task (MessageSummary.HasTask; §4.23). Absent when 0.
+	TaskCount int `json:"taskCount,omitempty"`
 }
 
 type ThreadListParams struct {
@@ -1477,6 +1524,10 @@ type ThreadListParams struct {
 type ThreadListResult struct {
 	Threads []ThreadSummary `json:"threads"`
 	Page    PageInfo        `json:"page"`
+	// Drafts are the drafts of the listed Drafts folder that have no row
+	// in it yet, exactly as MessageListResult.Drafts; each is a row of its
+	// own, never part of a conversation's row.
+	Drafts []Draft `json:"drafts,omitempty"`
 }
 
 type ThreadGetParams struct {
@@ -1738,6 +1789,12 @@ type DraftAttachment struct {
 
 type DraftSaveParams struct {
 	Draft Draft `json:"draft"`
+	// Assistant says that an assistant wrote the draft for the user (the
+	// MCP bridge sets it): the daemon lists it with draft.list assistant
+	// until the user opened it, so that a client can say that a draft
+	// waits. A save without it of a draft that exists is the user's own
+	// edit and takes the draft off that list.
+	Assistant bool `json:"assistant,omitempty"`
 }
 
 // DraftSaveResult echoes what the backend stored, which is what will be
@@ -1755,6 +1812,13 @@ type DraftSaveResult struct {
 type DraftListParams struct {
 	AccountID AccountID `json:"accountId"`
 	Page      Page      `json:"page"`
+	// Assistant lists, instead of the account's drafts, the drafts an
+	// assistant saved (DraftSaveParams.Assistant) that the user has not
+	// opened since: of AccountID, or of every account when it is empty;
+	// newest updatedAt first, at most MaxAssistantDrafts, on one page
+	// (Page is ignored). Never a local draft. The daemon keeps the list
+	// in memory: a restart empties it.
+	Assistant bool `json:"assistant,omitempty"`
 }
 
 type DraftListResult struct {
@@ -2308,8 +2372,15 @@ type MessagesChangedNotification struct {
 // (the MCP bridge too): what ThreadSummary.DraftCount and thread.get's
 // drafts return for ThreadIDs may differ now. ThreadIDs empty = any
 // thread of the account. Clients showing one of those threads ask
-// thread.get again.
+// thread.get again. The drafts a listing of the account's Drafts folder
+// returns (MessageListResult.Drafts) may differ after every one: a client
+// showing that folder lists it again.
 type DraftsChangedNotification struct {
 	AccountID AccountID  `json:"accountId"`
 	ThreadIDs []ThreadID `json:"threadIds,omitempty"`
+	// ListOnly: no thread's drafts changed (a new message or a forward
+	// was saved, deleted or sent), only what the Drafts folder lists;
+	// ThreadIDs is empty and a client showing a conversation need not ask
+	// again. A client that does not know the field reads "any thread".
+	ListOnly bool `json:"listOnly,omitempty"`
 }

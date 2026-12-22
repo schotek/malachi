@@ -25,7 +25,8 @@
 // - its activation (Core's WindowActivation): the window that is active
 //   now, none while another application has the foreground (GTK's
 //   w.IsActive(), macOS isKeyWindow), and the one that was active last,
-//   which gets the application's toasts and owns their dialogs;
+//   which gets the application's toasts and owns their dialogs; every
+//   activation is told (WindowActivated: the sync group asks for a round);
 // - its toasts: the router's presenter while it is the last active window;
 // - its life: a secondary window counts for the GApplication rule
 //   (WindowLifetime) until it closes, and LastWindowClosed tells the app
@@ -72,6 +73,9 @@ public sealed partial class WindowTracker : IDisposable
 
     /// <summary>Another tracked window became the last active one, or the last active one closed.</summary>
     public event EventHandler? ActiveWindowChanged;
+
+    /// <summary>A tracked window became active (every activation, also of the window that was active last).</summary>
+    public event EventHandler? WindowActivated;
 
     /// <summary>The alerts, for the About command and to keep keys away from an open dialog.</summary>
     internal IAlerts? Alerts { get; set; }
@@ -127,12 +131,14 @@ public sealed partial class WindowTracker : IDisposable
             if (e.WindowActivationState == WindowActivationState.Deactivated)
             {
                 activation.Deactivated(tracked);
+                return;
             }
-            else if (activation.Activated(tracked))
+            if (activation.Activated(tracked))
             {
                 toasts.Presenter = tracked.Toasts;
                 ActiveWindowChanged?.Invoke(this, EventArgs.Empty);
             }
+            WindowActivated?.Invoke(this, EventArgs.Empty);
         };
         window.Closed += (_, _) => Forget(tracked);
         if (kind != WindowKind.Main)

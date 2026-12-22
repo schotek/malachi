@@ -150,6 +150,12 @@ public:
     // pasteRequested): the daemon converts it (draft.markdown), and the
     // answer goes back to the editor, once.
     Q_INVOKABLE void pasted(QObject *editor, int id, const QString &text);
+    // A picture was pasted into the editor (its pasteImageRequested): the
+    // clipboard's picture is written to the private directory and goes in
+    // as the Picture button's does (ComposeSession::insertImage), so that
+    // it is an inline part of the message and not a data: picture, which
+    // the daemon takes out of a draft.
+    Q_INVOKABLE void pastedImage();
 
     // The assistant's row (write.go) and rewrite (rewrite.go); each goes
     // to the Go archive with this window's id. assistantQuick is the
@@ -244,6 +250,10 @@ public:
         // The Assistant (assistantbridge.h), for the windows' writing row
         // and rewrite; null or none: no row.
         std::function<AssistantBridge *()> assistant;
+        // The private directory a pasted picture is written to before the
+        // daemon imports it (the reader's for opened attachments); none:
+        // a pasted picture is not inserted.
+        std::function<QString()> pasteDirectory;
     };
 
     explicit ComposeManager(const Wiring &wiring, QObject *parent = nullptr);

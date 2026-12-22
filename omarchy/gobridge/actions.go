@@ -12,6 +12,7 @@ import (
 
 	"github.com/schotek/malachi/backend/pkg/api"
 	"github.com/schotek/malachi/ui/internal/calendar"
+	"github.com/schotek/malachi/ui/internal/tasks"
 )
 
 // What the user does on the page (the GTK page's handlers, its sidebar's,
@@ -120,6 +121,14 @@ type Args struct {
 	// buttons' AccountID and MessageID above.
 	Action string   `json:"action"`
 	Target []string `json:"target"`
+
+	// The tasks' (tasks.go): Scope a scope's key ("group:today",
+	// "list:…"), Task a task's id, List a task list's id, Field the
+	// editor's field to open at ("due").
+	Scope string `json:"scope"`
+	Task  string `json:"task"`
+	List  string `json:"list"`
+	Field string `json:"field"`
 }
 
 // looseString is a JSON string, number or boolean read as its text (a
@@ -185,6 +194,9 @@ func (b *Bridge) Action(name string, raw []byte) bool {
 	if taken, ok := b.notifAction(name, a); ok {
 		return taken
 	}
+	if taken, ok := b.tasksAction(name, a); ok {
+		return taken
+	}
 	if taken, ok := b.cardAction(name, a); ok {
 		return taken
 	}
@@ -210,6 +222,15 @@ func (b *Bridge) Action(name string, raw []byte) bool {
 		b.changed()
 		b.detailChanged()
 		b.editorChanged()
+		b.tasksTick(b.now())
+		return true
+	case "today", "previous", "next":
+		if b.tasks.shown {
+			// Not in the Tasks view (W1: no days to step through).
+			return false
+		}
+	}
+	switch name {
 	case "today":
 		c.Today()
 	case "previous":
@@ -217,11 +238,15 @@ func (b *Bridge) Action(name string, raw []byte) bool {
 	case "next":
 		c.Step(1)
 	case "setView":
+		if a.View == tasks.ViewNick {
+			b.showTasks()
+			return true
+		}
 		v, ok := calendar.ParseView(a.View)
 		if !ok {
 			return false
 		}
-		c.SetView(v)
+		b.setCalendarView(v)
 	case "goTo":
 		day, ok := b.day(a.Date)
 		if !ok {
@@ -238,8 +263,16 @@ func (b *Bridge) Action(name string, raw []byte) bool {
 		}
 		c.SetVisible(api.CalendarID(a.Calendar), a.Visible)
 	case "search":
+		if b.tasks.shown {
+			b.setTaskSearch(a.Text)
+			return true
+		}
 		c.SetSearch(a.Text)
 	case "clearSearch":
+		if b.tasks.shown {
+			b.clearTaskSearch()
+			return true
+		}
 		c.ClearSearch()
 	case "showUnanswered":
 		c.ShowUnanswered()
@@ -273,6 +306,9 @@ func (b *Bridge) Action(name string, raw []byte) bool {
 		p, ok := press(a)
 		if !ok {
 			return false
+		}
+		if taken, handled := b.tasksKey(p, a); handled {
+			return taken
 		}
 		return c.HandleKey(p, a.InText, a.PopoverOpen)
 	default:
@@ -350,6 +386,7 @@ func (b *Bridge) show(a Args) bool {
 		}
 		day = d
 	}
+	b.hideTasks()
 	b.pendingDetail = a.Key
 	b.ctl.Show(day, calendar.ViewDay, a.Key)
 	b.openPendingDetail()
@@ -375,6 +412,8 @@ func press(a Args) (calendar.Press, bool) {
 		p.Special = calendar.SpecialDelete
 	case "escape":
 		p.Special = calendar.SpecialEscape
+	case "space":
+		p.Rune = ' '
 	case "":
 		r := []rune(a.Char)
 		if len(r) != 1 {

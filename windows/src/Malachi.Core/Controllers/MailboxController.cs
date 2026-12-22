@@ -1328,6 +1328,23 @@ public sealed partial class MailboxController : ObservableObject, IDisposable, I
     }
 
     /// <summary>
+    /// Selects the account's Drafts folder, as a click on its row in the
+    /// account's tree would (waiting_drafts.go <c>openWaitingDrafts</c>: the
+    /// status bar's hint of several drafts). False when the account has none
+    /// (it is paused, or its folders are not known).
+    /// </summary>
+    public bool ShowDrafts(AccountId acc)
+    {
+        Scope.VerifyAccess();
+        if (Model.Account(acc) is not { Enabled: true } || Model.FolderByRole(acc, FolderRole.Drafts) is not { } f)
+        {
+            return false;
+        }
+        SelectFolder(new FolderKey(acc, f.Id), fav: false);
+        return true;
+    }
+
+    /// <summary>
     /// The connection state changed (window.go <c>showConnectionState</c>,
     /// the data side): the status line learns it first (it names the
     /// connection while there is none, and forgets what sync.status said); on

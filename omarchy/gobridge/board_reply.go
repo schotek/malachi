@@ -10,6 +10,7 @@ import (
 	"github.com/schotek/malachi/ui/internal/board"
 	"github.com/schotek/malachi/ui/internal/calendar"
 	"github.com/schotek/malachi/ui/internal/jira"
+	"github.com/schotek/malachi/ui/internal/tasks"
 	"github.com/schotek/malachi/ui/internal/toolbar"
 )
 
@@ -72,6 +73,14 @@ type BoardDeadline struct {
 	Add            string `json:"add"`
 	InCalendarText string `json:"inCalendarText"`
 	Show           string `json:"show"`
+	// ToTasks: To Tasks… is offered (AddTask its text); InTasks the mark
+	// of the task made of the deadline ("" none; board_tasks.go), Task
+	// and TaskDone that task (the mark's click, showCaseTask).
+	ToTasks  bool   `json:"toTasks"`
+	AddTask  string `json:"addTask"`
+	InTasks  string `json:"inTasks"`
+	Task     string `json:"task"`
+	TaskDone bool   `json:"taskDone"`
 }
 
 // caseComments reports whether a reply on d's account is a comment on an
@@ -131,9 +140,12 @@ func (b *BoardBridge) suggestedOf(d board.Detail) BoardSuggested {
 // deadlineOf is the line after d's deadline.
 func (b *BoardBridge) deadlineOf(d board.Detail) BoardDeadline {
 	tr := b.tr()
+	m := b.caseDueMark(d.ID)
 	return BoardDeadline{
 		Offered: d.DueEvent == "" && d.DueOffered && b.canAddToCalendar(d.ID), InCalendar: d.DueEvent != "",
 		Add: board.AddToCalendar(tr), InCalendarText: board.InCalendar(tr), Show: calendar.ShowInCalendar(tr),
+		ToTasks: b.canAddDueTask(d.ID), AddTask: tasks.DeadlineToTasks(tr), InTasks: tasks.MarkText(m, tr),
+		Task: string(m.Task), TaskDone: m.Done,
 	}
 }
 

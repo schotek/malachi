@@ -141,6 +141,16 @@ public readonly record struct AccountKind(string Value) : IWireEnumeration<Accou
     /// </summary>
     public const string Ai = "ai";
 
+    /// <summary>
+    /// One folder of a web storage, a Nextcloud or another WebDAV server (the
+    /// account's <c>storage</c> block, <see cref="StorageConfig"/>; the
+    /// password is <see cref="Credentials.Password"/> or a browser sign-in's
+    /// <see cref="Credentials.StorageSession"/>): no mail, no folders, never
+    /// in Mail, only on Preferences → Integrations. Its only capability is
+    /// <see cref="Capability.Storage"/> (docs/api.md §4.24).
+    /// </summary>
+    public const string Storage = "storage";
+
     /// <summary>The value of a wire string.</summary>
     public static implicit operator AccountKind(string value) => new(value);
 
@@ -600,6 +610,19 @@ public readonly record struct Capability(string Value) : IWireEnumeration<Capabi
     /// exactly this one.
     /// </summary>
     public const string Assistant = "assistant";
+
+    /// <summary>
+    /// The account can have task lists (a graph account signed in by the
+    /// daemon, a caldav account with a VTODO collection; docs/api.md §4.23,
+    /// tasks.go); it does not change with consent or sync state.
+    /// </summary>
+    public const string Tasks = "tasks";
+
+    /// <summary>
+    /// The account is a folder of a web storage (<see cref="AccountKind.Storage"/>,
+    /// docs/api.md §4.24). A storage account has exactly this one.
+    /// </summary>
+    public const string Storage = "storage";
 
     /// <summary>The value of a wire string.</summary>
     public static implicit operator Capability(string value) => new(value);

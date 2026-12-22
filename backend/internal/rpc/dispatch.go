@@ -149,6 +149,46 @@ func (s *Server) registerBackend(b api.Backend) {
 	s.registerUpdate(b)
 	s.registerRules(b)
 	s.registerSignatures(b)
+	s.registerTasks(b)
+	s.registerStorage(b)
+	s.registerSyncGroup(b)
+}
+
+// registerTasks binds the task methods (docs/api.md §4.23), board.linkTask
+// (§4.13) and the task proposals of the assistant (§4.18).
+func (s *Server) registerTasks(b api.Backend) {
+	t := b.Tasks()
+	s.handlers[api.MethodTaskListList] = wrap(t.ListLists)
+	s.handlers[api.MethodTaskListSet] = wrap(t.SetList)
+	s.handlers[api.MethodTaskList] = wrap(t.ListTasks)
+	s.handlers[api.MethodTaskGet] = wrap(t.GetTask)
+	s.handlers[api.MethodTaskCreate] = wrap(t.CreateTask)
+	s.handlers[api.MethodTaskUpdate] = wrap(t.UpdateTask)
+	s.handlers[api.MethodTaskComplete] = wrap(t.CompleteTask)
+	s.handlers[api.MethodTaskDelete] = wrap(t.DeleteTask)
+	s.handlers[api.MethodTaskSearch] = wrap(t.SearchTasks)
+	s.handlers[api.MethodTaskSnoozeAlert] = wrap(t.SnoozeAlert)
+	s.handlers[api.MethodTaskDismissAlert] = wrap(t.DismissAlert)
+	s.handlers[api.MethodBoardLinkTask] = wrap(b.Board().LinkTask)
+	as := b.Assistant()
+	s.handlers[api.MethodAssistantTaskPropose] = wrap(as.TaskPropose)
+	s.handlers[api.MethodAssistantTaskProposalGet] = wrap(as.TaskProposalGet)
+	s.handlers[api.MethodAssistantTaskProposalResolve] = wrap(as.TaskProposalResolve)
+}
+
+// Server also implements the optional api.TasksNotifier.
+var _ api.TasksNotifier = (*Server)(nil)
+
+func (s *Server) TasksChanged(n api.TasksChangedNotification) {
+	s.broadcast(api.NotifyTasksChanged, n)
+}
+
+func (s *Server) TaskAlert(n api.TaskAlertNotification) {
+	s.broadcast(api.NotifyTaskAlert, n)
+}
+
+func (s *Server) TaskProposalChanged(n api.TaskProposalChangedNotification) {
+	s.broadcast(api.NotifyTaskProposalChanged, n)
 }
 
 // registerRules binds the mail rules (docs/api.md §4.21).
@@ -245,6 +285,48 @@ func (s *Server) registerAssistant(b api.Backend) {
 	s.handlers[api.MethodAssistantSessionStop] = wrap(as.SessionStop)
 	s.handlers[api.MethodAssistantProviderModels] = wrap(as.ProviderModels)
 	s.handlers[api.MethodAssistantUsage] = wrap(as.Usage)
+}
+
+// registerStorage binds the web storage methods (docs/api.md §4.24).
+func (s *Server) registerStorage(b api.Backend) {
+	st := b.Storage()
+	s.handlers[api.MethodStorageDetect] = wrap(st.Detect)
+	s.handlers[api.MethodStorageLoginStart] = wrap(st.LoginStart)
+	s.handlers[api.MethodStorageLoginWait] = wrap(st.LoginWait)
+	s.handlers[api.MethodStorageLoginCancel] = wrap(st.LoginCancel)
+	s.handlers[api.MethodStorageBrowse] = wrap(st.Browse)
+	s.handlers[api.MethodStorageCreateFolder] = wrap(st.CreateFolder)
+	s.handlers[api.MethodStorageTest] = wrap(st.Test)
+}
+
+// registerSyncGroup binds the sync of instances (docs/api.md §4.25).
+func (s *Server) registerSyncGroup(b api.Backend) {
+	g := b.SyncGroup()
+	s.handlers[api.MethodSyncGroupStatus] = wrap(g.Status)
+	s.handlers[api.MethodSyncGroupProbe] = wrap(g.Probe)
+	s.handlers[api.MethodSyncGroupCreate] = wrap(g.Create)
+	s.handlers[api.MethodSyncGroupJoin] = wrap(g.Join)
+	s.handlers[api.MethodSyncGroupUnlock] = wrap(g.Unlock)
+	s.handlers[api.MethodSyncGroupLock] = wrap(g.Lock)
+	s.handlers[api.MethodSyncGroupLeave] = wrap(g.Leave)
+	s.handlers[api.MethodSyncGroupChangePassword] = wrap(g.ChangePassword)
+	s.handlers[api.MethodSyncGroupNow] = wrap(g.Now)
+	s.handlers[api.MethodSyncGroupConflicts] = wrap(g.Conflicts)
+	s.handlers[api.MethodSyncGroupResolve] = wrap(g.Resolve)
+	s.handlers[api.MethodSyncGroupRemoveDevice] = wrap(g.RemoveDevice)
+	s.handlers[api.MethodSyncGroupSetScopes] = wrap(g.SetScopes)
+	s.handlers[api.MethodSyncGroupSettingsGet] = wrap(g.SettingsGet)
+	s.handlers[api.MethodSyncGroupSettingsPut] = wrap(g.SettingsPut)
+}
+
+// SyncGroupState sends notify.syncGroupState to every client.
+func (s *Server) SyncGroupState(n api.SyncGroupStateNotification) {
+	s.broadcast(api.NotifySyncGroupState, n)
+}
+
+// SyncSettingsChanged sends notify.syncSettingsChanged to every client.
+func (s *Server) SyncSettingsChanged(n api.SyncSettingsChangedNotification) {
+	s.broadcast(api.NotifySyncSettingsChanged, n)
 }
 
 // registerCrm binds the CRM methods (docs/api.md §4.1, §4.17).

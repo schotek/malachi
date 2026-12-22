@@ -77,6 +77,12 @@ type Options struct {
 	// trusts with the password: a home set on another host the user
 	// confirmed. The server's own origin is always trusted.
 	Origins []string
+	// PathPrefix confines the client to a subtree of the server (a web
+	// storage folder, internal/webstore): when set, every request URL and
+	// every redirect followed must have a path at or under it, with no
+	// dot segments (ErrOutsidePrefix). It is a decoded absolute path
+	// ("/remote.php/dav/files/alice/Backups"); "" = no confinement.
+	PathPrefix string
 	// HTTP carries the requests (tests: caldavtest's client). Nil = a
 	// transport of the client's own with the TLS policy of the server
 	// (and the pin). Redirects are followed by the client itself and
@@ -97,6 +103,7 @@ type Options struct {
 type Client struct {
 	base      *url.URL // normalised server URL, no trailing slash
 	origins   []*url.URL
+	prefix    string // Options.PathPrefix without a trailing slash; "" = none
 	username  string
 	password  func(ctx context.Context) (string, error)
 	http      *http.Client
@@ -136,6 +143,13 @@ func NewClient(opts Options) (*Client, error) {
 		sleep:     opts.Sleep,
 		userAgent: opts.UserAgent,
 		sem:       make(chan struct{}, MaxConcurrent),
+	}
+	if opts.PathPrefix != "" {
+		p := strings.TrimRight(opts.PathPrefix, "/")
+		if !strings.HasPrefix(opts.PathPrefix, "/") || hasDotSegment(p) {
+			return nil, api.NewError(api.CodeInvalidArgument, "caldav: unusable path prefix")
+		}
+		c.prefix = p
 	}
 	c.origins = append(c.origins, originOf(base))
 	for _, o := range opts.Origins {
@@ -353,6 +367,9 @@ func (c *Client) do(ctx context.Context, rq request) (*answer, error) {
 	if !rq.anonymous && !c.trusted(rq.url) {
 		return nil, ErrOtherOrigin
 	}
+	if !c.confined(rq.url) {
+		return nil, ErrOutsidePrefix
+	}
 	select {
 	case c.sem <- struct{}{}:
 	case <-ctx.Done():
@@ -458,6 +475,9 @@ func (c *Client) send(ctx context.Context, rq request, auth string) (*answer, er
 			}
 			if !sameOrigin(next, first) {
 				return nil, api.NewError(api.CodeServerError, "caldav: redirect to another server refused")
+			}
+			if !c.confined(next) {
+				return nil, ErrOutsidePrefix
 			}
 			next.Fragment, next.RawFragment = "", ""
 			u = next

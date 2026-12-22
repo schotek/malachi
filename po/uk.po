@@ -1538,6 +1538,7 @@ msgstr "Асистент пропонує запам'ятати:"
 #. TRANSLATORS: A button of a suggested profile note: add it to the profile.
 #: ui/internal/assistant/profile.go:101 ui/internal/calendar/editor.go:227
 #: ui/internal/calendar/editor.go:459
+#: ui/internal/tasks/editor.go:435
 msgid "Save"
 msgstr "Зберегти"
 
@@ -2429,6 +2430,7 @@ msgstr "Нагадати…"
 #: ui/internal/toolbar/text.go:186 ui/internal/board/text.go:917
 #: ui/internal/calendar/detail.go:272 ui/internal/calendar/detail.go:313
 #: ui/internal/contacts/text.go:146
+#: ui/internal/tasks/editor.go:444
 msgid "Delete"
 msgstr "Видалити"
 
@@ -3922,6 +3924,7 @@ msgstr "Обіцяне"
 #. TRANSLATORS: spoken by the screen reader; %s is a deadline's day,
 #. such as "Tomorrow" or "20 Oct".
 #: ui/internal/board/text.go:537
+#: ui/internal/tasks/notifications.go:58
 #, c-format
 msgid "Due %s"
 msgstr "Термін: %s"
@@ -4033,6 +4036,7 @@ msgstr "Новий контакт"
 #. TRANSLATORS: an address book with its account, e.g. "Contacts
 #. (jana@example.org)"; also a brand with an address.
 #: ui/internal/board/text.go:634 ui/internal/contacts/model.go:96
+#: ui/internal/tasks/text.go:104
 #, c-format
 msgid "%s (%s)"
 msgstr "%s (%s)"
@@ -4052,6 +4056,7 @@ msgstr "%s · %s"
 #. TRANSLATORS: a day and a time of day, such as "Thu at 18:00",
 #. "Tomorrow at 09:00" or "20 Oct at 09:00".
 #: ui/internal/board/text.go:654
+#: ui/internal/tasks/detail.go:137
 #, c-format
 msgid "%s at %s"
 msgstr "%s о %s"
@@ -4148,6 +4153,7 @@ msgid "Assistant: %s"
 msgstr "Асистент: %s"
 
 #: ui/internal/board/text.go:781
+#: ui/internal/tasks/text.go:187
 msgid "Show in Mail"
 msgstr "Показати в Пошті"
 
@@ -4956,6 +4962,7 @@ msgid "Turn on Sync This Account’s Calendars for a Microsoft 365 account in Pr
 msgstr "Увімкніть «Синхронізувати календарі цього облікового запису» для облікового запису Microsoft 365 у Налаштування → Календар."
 
 #: ui/internal/calendar/text.go:190
+#: ui/internal/tasks/text.go:393
 msgid "The Malachi Mail backend is not running."
 msgstr "Бекенд Malachi Mail не запущено."
 
@@ -5634,6 +5641,7 @@ msgid "The event must end after it starts."
 msgstr "Подія має закінчуватися після початку."
 
 #: ui/internal/calendar/editor.go:170
+#: ui/internal/tasks/editor.go:270
 msgid "The title is too long."
 msgstr "Назва задовга."
 
@@ -5642,6 +5650,7 @@ msgid "The location is too long."
 msgstr "Місце задовге."
 
 #: ui/internal/calendar/editor.go:174
+#: ui/internal/tasks/editor.go:272
 msgid "The notes are too long."
 msgstr "Нотатки задовгі."
 
@@ -5817,12 +5826,14 @@ msgid "Save the Changes to This Event?"
 msgstr "Зберегти зміни в цій події?"
 
 #: ui/internal/calendar/editor.go:458
+#: ui/internal/tasks/editor.go:434
 msgid "If you don’t save, your changes are lost."
 msgstr "Якщо не зберегти, зміни буде втрачено."
 
 #. TRANSLATORS: the button that drops the unsaved changes of a
 #. contact.
 #: ui/internal/calendar/editor.go:460 ui/internal/contacts/text.go:271
+#: ui/internal/tasks/editor.go:435
 msgid "Discard"
 msgstr "Відкинути"
 
@@ -6661,6 +6672,727 @@ msgstr "Не додано: %s"
 #: ui/internal/calendar/proposal.go:264
 msgid "The calendar server refused it."
 msgstr "Сервер календаря це відхилив."
+
+#. TRANSLATORS: the Calendar's fifth view beside Day, Week, Month and
+#. Agenda, and its sidebar group: the to-dos of the task lists.
+#: ui/internal/tasks/text.go:23
+msgctxt "tasks"
+msgid "Tasks"
+msgstr ""
+
+#. TRANSLATORS: the Calendar sidebar's heading over the task lists.
+#: ui/internal/tasks/text.go:29
+msgid "Task Lists"
+msgstr ""
+
+#. TRANSLATORS: the name of the one task list that lives only on this
+#. computer.
+#: ui/internal/tasks/text.go:37
+msgid "My Tasks"
+msgstr ""
+
+#. TRANSLATORS: Preferences → Calendar: the group of the task list kept
+#. only on this computer, after the accounts' groups.
+#: ui/internal/tasks/text.go:45
+msgid "This Computer"
+msgstr ""
+
+#: ui/internal/tasks/text.go:50
+msgid "Only on this computer, never sent anywhere."
+msgstr ""
+
+#. TRANSLATORS: Microsoft To Do's built-in list of the messages flagged
+#. in Outlook.
+#: ui/internal/tasks/text.go:58
+msgid "Flagged E-mails"
+msgstr ""
+
+#: ui/internal/tasks/text.go:62
+msgid "Untitled List"
+msgstr ""
+
+#. TRANSLATORS: the capsule beside the task list kept only on this
+#. computer; short, upper case like the other capsules (M365, CALDAV).
+#: ui/internal/tasks/text.go:86
+msgid "LOCAL"
+msgstr ""
+
+#. TRANSLATORS: a task without a title.
+#: ui/internal/tasks/text.go:110
+msgid "Untitled Task"
+msgstr ""
+
+#: ui/internal/tasks/text.go:128
+msgid "New Task"
+msgstr ""
+
+#: ui/internal/tasks/text.go:131
+msgid "Edit Task"
+msgstr ""
+
+#. TRANSLATORS: the placeholder of the field under the task list: type
+#. a title and press Enter.
+#: ui/internal/tasks/text.go:138
+msgid "New Task…"
+msgstr ""
+
+#. TRANSLATORS: an item of a message's menu: opens New Task with the
+#. message's subject.
+#: ui/internal/tasks/text.go:145
+msgid "Create Task…"
+msgstr ""
+
+#. TRANSLATORS: the button beside a to-do the assistant noted on a board
+#. case: opens New Task with it.
+#: ui/internal/tasks/text.go:153
+msgid "Add to Tasks…"
+msgstr ""
+
+#. TRANSLATORS: the button beside a deadline on the board, next to "Add
+#. to Calendar…": opens New Task with the deadline.
+#: ui/internal/tasks/text.go:161
+msgid "To Tasks…"
+msgstr ""
+
+#. TRANSLATORS: next to a to-do or deadline on the board: the user made
+#. a task of it.
+#: ui/internal/tasks/text.go:168
+msgid "In Tasks"
+msgstr ""
+
+#. TRANSLATORS: next to a to-do or deadline on the board: the user made
+#. a task of it and the task is done.
+#: ui/internal/tasks/text.go:175
+msgid "In Tasks, done"
+msgstr ""
+
+#. TRANSLATORS: the pill in the message list of a message that has an
+#. open task.
+#: ui/internal/tasks/text.go:183
+msgctxt "message list"
+msgid "Task"
+msgstr ""
+
+#: ui/internal/tasks/text.go:202
+msgid "The task no longer exists."
+msgstr ""
+
+#: ui/internal/tasks/text.go:204
+msgid "The task list no longer exists."
+msgstr ""
+
+#: ui/internal/tasks/text.go:208 ui/internal/tasks/text.go:337
+msgid "Tasks need a new permission from Microsoft."
+msgstr ""
+
+#: ui/internal/tasks/text.go:214
+msgid "The task could not be saved: the server is not reachable."
+msgstr ""
+
+#: ui/internal/tasks/text.go:221
+msgid "The task was changed elsewhere meanwhile."
+msgstr ""
+
+#. TRANSLATORS: the button after a task was changed elsewhere: show the
+#. task as the server has it (the editor keeps what the user changed).
+#: ui/internal/tasks/text.go:228
+msgctxt "tasks"
+msgid "Reload"
+msgstr ""
+
+#. TRANSLATORS: a task's check mark was refused because the
+#. server cannot be reached; the client unchecked it again.
+#: ui/internal/tasks/text.go:239
+msgid "The task could not be saved: the server is not reachable. The check mark was put back."
+msgstr ""
+
+#. TRANSLATORS: a task's check mark was refused; the client unchecked it
+#. again.
+#: ui/internal/tasks/text.go:249
+msgid "The task could not be saved. The check mark was put back."
+msgstr ""
+
+#: ui/internal/tasks/text.go:273
+msgid "This task list cannot be changed."
+msgstr ""
+
+#: ui/internal/tasks/text.go:275
+msgid "Repeating tasks can only be read in Malachi Mail for now. Change or complete them where they were made."
+msgstr ""
+
+#: ui/internal/tasks/text.go:277
+msgid "Someone else assigned this task; it can be changed only where it was assigned."
+msgstr ""
+
+#: ui/internal/tasks/text.go:279
+msgid "This task was cancelled."
+msgstr ""
+
+#: ui/internal/tasks/text.go:281
+msgid "Flagged e-mails can only be read here; change them in Outlook."
+msgstr ""
+
+#: ui/internal/tasks/text.go:283
+msgid "This task cannot be changed."
+msgstr ""
+
+#. TRANSLATORS: Preferences → Calendar: the switch of an account that
+#. synchronizes its task lists.
+#: ui/internal/tasks/text.go:290
+msgid "Synchronize Tasks"
+msgstr ""
+
+#. TRANSLATORS: Preferences → Calendar: beside the task list new tasks
+#. go to.
+#: ui/internal/tasks/text.go:297
+msgctxt "task list"
+msgid "default"
+msgstr ""
+
+#. TRANSLATORS: the Tasks view's banner; %s is an account's address.
+#: ui/internal/tasks/text.go:309
+#, c-format
+msgid "The tasks of the account %s need a new permission from Microsoft."
+msgstr ""
+
+#: ui/internal/tasks/text.go:314
+msgid "Allow Tasks…"
+msgstr ""
+
+#: ui/internal/tasks/text.go:319
+msgid "Allow task access in the account’s own sign-in settings."
+msgstr ""
+
+#: ui/internal/tasks/text.go:325
+msgid "Tasks are not available for this account."
+msgstr ""
+
+#: ui/internal/tasks/text.go:333
+msgid "Tasks are offline."
+msgstr ""
+
+#: ui/internal/tasks/text.go:335
+msgid "Tasks need a new sign-in."
+msgstr ""
+
+#: ui/internal/tasks/text.go:341
+msgid "The tasks could not be synchronised."
+msgstr ""
+
+#: ui/internal/tasks/text.go:365
+msgid "Loading Tasks…"
+msgstr ""
+
+#: ui/internal/tasks/text.go:367
+msgid "Tasks Unavailable"
+msgstr ""
+
+#: ui/internal/tasks/text.go:369
+msgid "This List Is Hidden"
+msgstr ""
+
+#: ui/internal/tasks/text.go:372
+msgid "No Tasks in This List"
+msgstr ""
+
+#: ui/internal/tasks/text.go:376
+msgid "Nothing Upcoming"
+msgstr ""
+
+#: ui/internal/tasks/text.go:378
+msgid "No Tasks without a Date"
+msgstr ""
+
+#: ui/internal/tasks/text.go:380
+msgid "No Done Tasks"
+msgstr ""
+
+#. TRANSLATORS: the Tasks view's empty state of the Today group.
+#: ui/internal/tasks/text.go:383
+msgid "Nothing for Today"
+msgstr ""
+
+#: ui/internal/tasks/text.go:395
+msgid "Show it with its checkbox in the sidebar."
+msgstr ""
+
+#: ui/internal/tasks/text.go:398
+msgid "New tasks go to the default list."
+msgstr ""
+
+#. TRANSLATORS: the Tasks view's empty state; %s is a key, e.g. "n".
+#: ui/internal/tasks/text.go:401
+#, c-format
+msgid "%s adds a task to the default list."
+msgstr ""
+
+#. TRANSLATORS: the placeholder of the Tasks view's search field (Ctrl+F); it searches the titles and notes of the tasks.
+#: ui/internal/tasks/text.go:408
+msgid "Search Tasks"
+msgstr "Шукати завдання"
+
+#. TRANSLATORS: the Tasks view's empty state when the search found no task.
+#: ui/internal/tasks/text.go:416
+msgid "No tasks match the search."
+msgstr "Жодне завдання не відповідає пошуку."
+
+#. TRANSLATORS: strftime format for a short date with the weekday and
+#. without the year, e.g. "Fri 11 Dec" (a task's due date).
+#: ui/internal/tasks/due.go:108
+#, no-c-format
+msgid "%a %-d %b"
+msgstr ""
+
+#. TRANSLATORS: strftime format for a short date with the weekday and
+#. the year, e.g. "Fri 18 Dec 2026" (a task's due date).
+#: ui/internal/tasks/due.go:117
+#, no-c-format
+msgid "%a %-d %b %Y"
+msgstr ""
+
+#. TRANSLATORS: a task's due date: today.
+#: ui/internal/tasks/due.go:127 ui/internal/tasks/due.go:174
+msgctxt "due"
+msgid "today"
+msgstr ""
+
+#. TRANSLATORS: a task's due date: tomorrow.
+#: ui/internal/tasks/due.go:130
+msgctxt "due"
+msgid "tomorrow"
+msgstr ""
+
+#. TRANSLATORS: a task's due date: yesterday.
+#: ui/internal/tasks/due.go:133
+msgctxt "due"
+msgid "yesterday"
+msgstr ""
+
+#. TRANSLATORS: after a task's due date in its detail: the date has
+#. passed and the task is not done.
+#: ui/internal/tasks/due.go:172
+msgid "overdue"
+msgstr ""
+
+#. TRANSLATORS: a task's Due field: the task has no due date.
+#: ui/internal/tasks/due.go:182
+msgid "No due date"
+msgstr ""
+
+#. TRANSLATORS: a smart group of the tasks: due after today.
+#: ui/internal/tasks/list.go:65
+msgctxt "tasks"
+msgid "Upcoming"
+msgstr ""
+
+#. TRANSLATORS: a smart group and a section of the tasks: without a
+#. due date.
+#: ui/internal/tasks/list.go:69
+msgctxt "tasks"
+msgid "No Date"
+msgstr ""
+
+#. TRANSLATORS: a smart group and a section of the tasks: the
+#. finished ones.
+#: ui/internal/tasks/list.go:73
+msgctxt "tasks"
+msgid "Done"
+msgstr ""
+
+#. TRANSLATORS: a smart group: every task of the visible lists.
+#: ui/internal/tasks/list.go:78
+msgctxt "tasks"
+msgid "All Tasks"
+msgstr ""
+
+#. TRANSLATORS: a smart group and a section of the tasks: due today
+#. (and the overdue ones in the group).
+#: ui/internal/tasks/list.go:82
+msgctxt "tasks"
+msgid "Today"
+msgstr ""
+
+#. TRANSLATORS: a section of the tasks: due before today and not done.
+#: ui/internal/tasks/list.go:122
+msgctxt "tasks"
+msgid "Overdue"
+msgstr ""
+
+#. TRANSLATORS: a section of the tasks: due later this week.
+#: ui/internal/tasks/list.go:127
+msgctxt "tasks"
+msgid "This Week"
+msgstr ""
+
+#. TRANSLATORS: a section of the tasks: due after this week.
+#: ui/internal/tasks/list.go:130
+msgctxt "tasks"
+msgid "Later"
+msgstr ""
+
+#. TRANSLATORS: a section of the tasks: finished today.
+#: ui/internal/tasks/list.go:135
+msgctxt "tasks"
+msgid "Done Today"
+msgstr ""
+
+#. TRANSLATORS: a small label in a task's row: the task was made from
+#. a board case.
+#: ui/internal/tasks/list.go:165
+msgctxt "task chip"
+msgid "case"
+msgstr ""
+
+#. TRANSLATORS: a small label in a task's row: the task repeats.
+#: ui/internal/tasks/list.go:168
+msgctxt "task chip"
+msgid "repeats"
+msgstr ""
+
+#. TRANSLATORS: a small label in a task's row: the task was made from a
+#. message.
+#: ui/internal/tasks/list.go:172
+msgctxt "task chip"
+msgid "message"
+msgstr ""
+
+#: ui/internal/tasks/list.go:417
+#, c-format
+msgid "%d subtask"
+msgid_plural "%d subtasks"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: after the one task shown on a day of the week: how many
+#. more tasks are due that day.
+#: ui/internal/tasks/calendar_rows.go:114
+#, c-format
+msgid "+%d task"
+msgid_plural "+%d tasks"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: ui/internal/tasks/calendar_rows.go:119
+#, c-format
+msgid "%d task"
+msgid_plural "%d tasks"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: Preferences → Calendar: show the tasks with a due date in
+#. the Week and Month views.
+#: ui/internal/tasks/calendar_rows.go:126
+msgid "Tasks in Week and Month"
+msgstr ""
+
+#. TRANSLATORS: Preferences → Calendar: a done task disappears from its
+#. list after some days (the choices follow: "After 7 days", "Never").
+#: ui/internal/tasks/calendar_rows.go:133
+msgid "Hide Done Tasks"
+msgstr ""
+
+#. TRANSLATORS: the choice of "Hide Done Tasks" that keeps them.
+#: ui/internal/tasks/calendar_rows.go:140
+msgctxt "hide done tasks"
+msgid "Never"
+msgstr ""
+
+#. TRANSLATORS: a choice of "Hide Done Tasks": a done task disappears
+#. from its list this many days after it was done.
+#: ui/internal/tasks/calendar_rows.go:144
+#, c-format
+msgid "After %d day"
+msgid_plural "After %d days"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: a field of the task editor: the task's title.
+#: ui/internal/tasks/detail.go:44
+msgctxt "task field"
+msgid "Title"
+msgstr ""
+
+#. TRANSLATORS: a field of a task: the task list it is in.
+#: ui/internal/tasks/detail.go:47
+msgctxt "task field"
+msgid "List"
+msgstr ""
+
+#. TRANSLATORS: a field of a task: its due date.
+#: ui/internal/tasks/detail.go:50
+msgctxt "task field"
+msgid "Due"
+msgstr ""
+
+#. TRANSLATORS: a field of a task: when to remind the user.
+#: ui/internal/tasks/detail.go:53
+msgctxt "task field"
+msgid "Remind"
+msgstr ""
+
+#. TRANSLATORS: a field of a task: how it repeats.
+#: ui/internal/tasks/detail.go:56
+msgctxt "task field"
+msgid "Repeat"
+msgstr ""
+
+#. TRANSLATORS: a field of a task: low, normal or high.
+#: ui/internal/tasks/detail.go:59
+msgctxt "task field"
+msgid "Importance"
+msgstr ""
+
+#. TRANSLATORS: a field of a task: its notes, plain text.
+#: ui/internal/tasks/detail.go:62
+msgctxt "task field"
+msgid "Notes"
+msgstr ""
+
+#. TRANSLATORS: a field of a task: the message it was made from.
+#: ui/internal/tasks/detail.go:65
+msgctxt "task field"
+msgid "From Message"
+msgstr ""
+
+#. TRANSLATORS: a field of a task: the board case it was made from.
+#: ui/internal/tasks/detail.go:68
+msgctxt "task field"
+msgid "Board Case"
+msgstr ""
+
+#. TRANSLATORS: a task's importance.
+#: ui/internal/tasks/detail.go:76
+msgctxt "importance"
+msgid "Low"
+msgstr ""
+
+#. TRANSLATORS: a task's importance.
+#: ui/internal/tasks/detail.go:79
+msgctxt "importance"
+msgid "High"
+msgstr ""
+
+#. TRANSLATORS: a task's importance.
+#: ui/internal/tasks/detail.go:82
+msgctxt "importance"
+msgid "Normal"
+msgstr ""
+
+#. TRANSLATORS: a task's Repeat field: it does not repeat.
+#: ui/internal/tasks/detail.go:91
+msgid "Does not repeat"
+msgstr ""
+
+#. TRANSLATORS: a task's Remind field: no reminder.
+#: ui/internal/tasks/detail.go:112
+msgctxt "reminder"
+msgid "None"
+msgstr ""
+
+#. TRANSLATORS: a task's reminder; %s is a time, e.g. "9:00".
+#: ui/internal/tasks/detail.go:129 ui/internal/tasks/editor.go:182
+#, c-format
+msgid "On the due day at %s"
+msgstr ""
+
+#. TRANSLATORS: a task's reminder; %s is a time, e.g. "9:00".
+#: ui/internal/tasks/detail.go:132 ui/internal/tasks/editor.go:184
+#, c-format
+msgid "The day before at %s"
+msgstr ""
+
+#. TRANSLATORS: a choice of a task's Remind field: at its due time.
+#: ui/internal/tasks/editor.go:187
+msgid "At the due time"
+msgstr ""
+
+#. TRANSLATORS: a choice of a task's Remind field; %s is a time.
+#: ui/internal/tasks/editor.go:190
+#, c-format
+msgid "Tomorrow at %s"
+msgstr ""
+
+#: ui/internal/tasks/editor.go:274
+msgid "The due date is not valid."
+msgstr ""
+
+#: ui/internal/tasks/editor.go:276
+msgid "The due time is not valid."
+msgstr ""
+
+#: ui/internal/tasks/editor.go:278
+msgid "This list keeps only the due day, not a time."
+msgstr ""
+
+#: ui/internal/tasks/editor.go:280
+msgid "Choose a task list that can be changed."
+msgstr ""
+
+#: ui/internal/tasks/editor.go:282
+msgid "Enter a title."
+msgstr ""
+
+#: ui/internal/tasks/editor.go:424
+msgid "Repetition can be set only where the task list lives."
+msgstr ""
+
+#: ui/internal/tasks/editor.go:430
+msgid "Save the New Task?"
+msgstr ""
+
+#: ui/internal/tasks/editor.go:432
+msgid "Save the Changes to This Task?"
+msgstr ""
+
+#. TRANSLATORS: the question before a task is deleted; %s is its title.
+#: ui/internal/tasks/editor.go:443
+#, c-format
+msgid "Delete “%s”?"
+msgstr ""
+
+#. TRANSLATORS: the question before a task is deleted; %s is its list,
+#. e.g. "Tasks (M365)".
+#: ui/internal/tasks/editor.go:449
+#, c-format
+msgid "The task will be deleted from %s for every app that shows it."
+msgstr ""
+
+#: ui/internal/tasks/editor.go:451
+msgid "The task will be deleted from this computer."
+msgstr ""
+
+#: ui/internal/tasks/keys.go:71
+msgctxt "key hint"
+msgid "new"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:72
+msgid "Mark Task Done or Not Done"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:72
+msgctxt "key hint"
+msgid "done"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:73
+msgid "Show Task Details"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:73
+msgctxt "key hint"
+msgid "detail"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:74
+msgctxt "key hint"
+msgid "edit"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:75
+msgid "Change Due Date"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:75
+msgctxt "key hint"
+msgid "due date"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:76
+msgid "Delete Task"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:76
+msgctxt "key hint"
+msgid "delete"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:77
+msgctxt "key hint"
+msgid "in Mail"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:78
+msgctxt "key hint"
+msgid "this view"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:79 ui/internal/tasks/keys.go:80
+msgid "Select Previous Task"
+msgstr ""
+
+#: ui/internal/tasks/keys.go:81 ui/internal/tasks/keys.go:82
+msgid "Select Next Task"
+msgstr ""
+
+#. TRANSLATORS: the space bar's name in the Tasks view's key bar.
+#: ui/internal/tasks/keys.go:94
+msgctxt "key"
+msgid "Space"
+msgstr ""
+
+#. TRANSLATORS: the Return key's name in the Tasks view's key bar.
+#: ui/internal/tasks/keys.go:97
+msgctxt "key"
+msgid "Enter"
+msgstr ""
+
+#. TRANSLATORS: the Delete key's name in the Tasks view's key bar.
+#: ui/internal/tasks/keys.go:100
+msgctxt "key"
+msgid "Delete"
+msgstr ""
+
+#. TRANSLATORS: the board's line of today's tasks: how many tasks are
+#. overdue; the arrow opens the Tasks view.
+#: ui/internal/tasks/today.go:73
+#, c-format
+msgid "%d overdue ›"
+msgid_plural "%d overdue ›"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. TRANSLATORS: the board's Today page: the heading of the line of the
+#. tasks due today.
+#: ui/internal/tasks/today.go:82
+msgid "Tasks Today"
+msgstr ""
+
+#. TRANSLATORS: the title of a task's reminder; %s is the task's title.
+#: ui/internal/tasks/notifications.go:29
+#, c-format
+msgid "Task: %s"
+msgstr ""
+
+#: ui/internal/tasks/notifications.go:50
+msgid "Due today"
+msgstr ""
+
+#: ui/internal/tasks/notifications.go:52
+msgid "Due tomorrow"
+msgstr ""
+
+#. TRANSLATORS: a task's reminder; %s is a past date, e.g. "Fri 11 Dec".
+#: ui/internal/tasks/notifications.go:55
+#, c-format
+msgid "Was due %s"
+msgstr ""
+
+#. TRANSLATORS: a button of a task's reminder: mark the task done.
+#: ui/internal/tasks/notifications.go:79
+msgctxt "task alert"
+msgid "Done"
+msgstr ""
+
+#. TRANSLATORS: a button of a task's reminder.
+#: ui/internal/tasks/notifications.go:85
+msgid "Snooze a Day"
+msgstr ""
 
 #. TRANSLATORS: the Contacts window's sidebar row that lists the
 #. contacts of every address book.
@@ -10982,6 +11714,30 @@ msgstr "Пропозиції календаря й контактів, які к
 #: data/io.github.schotek.Malachi.gschema.xml:360
 msgid "An account id and calendar or contacts, joined by a colon, for each offer to sync answered with Not Now; the Calendar and the Contacts window no longer show it."
 msgstr "Ідентифікатор облікового запису та calendar або contacts, з’єднані двокрапкою, для кожної пропозиції синхронізації, на яку відповіли «Не зараз»; Календар і вікно Контактів її більше не показують."
+
+#: data/io.github.schotek.Malachi.gschema.xml:364
+msgid "Show tasks in the Week and Month views"
+msgstr ""
+
+#: data/io.github.schotek.Malachi.gschema.xml:365
+msgid "Whether the Calendar's Week, Day and Month views show the tasks due on each day under the all-day events."
+msgstr ""
+
+#: data/io.github.schotek.Malachi.gschema.xml:370
+msgid "Days after which done tasks are hidden"
+msgstr ""
+
+#: data/io.github.schotek.Malachi.gschema.xml:371
+msgid "A done task disappears from its list this many days after it was done; 0 keeps done tasks."
+msgstr ""
+
+#: data/io.github.schotek.Malachi.gschema.xml:375
+msgid "The Tasks view was shown last"
+msgstr ""
+
+#: data/io.github.schotek.Malachi.gschema.xml:376
+msgid "Whether the window showed the Tasks view when the application was last used; it opens there again."
+msgstr ""
 
 #: data/io.github.schotek.Malachi.desktop.in:3
 msgid "Email Client"

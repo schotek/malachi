@@ -5,6 +5,8 @@ package accountwizard
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -190,4 +192,32 @@ func certificateDetails(c api.CertificateInfo, previous string) *gtk.Grid {
 // Calendar sheet, window/calendar_caldav.go).
 func CertificateDetails(c api.CertificateInfo, previous string) *gtk.Grid {
 	return certificateDetails(c, previous)
+}
+
+// ConfirmServerTrust is this assistant's "Trust This Certificate?" for
+// the assistants of one server (the Add CalDAV Calendar sheet, the web
+// storage assistant): the servers named in the body, the fingerprint
+// first in the details, an explicit destructive confirmation. changed: a
+// pinned certificate changed (previous is the fingerprint trusted before,
+// "" unknown). Only the confirmation answers; Cancel pins nothing.
+func ConfirmServerTrust(parent gtk.Widgetter, p certtrust.Problem, servers []string, changed bool, previous string, answer func(bool)) {
+	if p.Cert == nil {
+		return
+	}
+	names := strings.Join(slices.DeleteFunc(slices.Clone(servers), func(s string) bool { return s == "" }), ", ")
+	if !changed || previous == "" {
+		previous = ""
+	} else {
+		previous = certtrust.FormatFingerprint(previous)
+	}
+	var heading, body string
+	if changed {
+		heading = i18n.T("Trust the New Certificate?")
+		body = fmt.Sprintf(i18n.T("The certificate of %s has changed since you trusted it. If you did not renew it yourself, someone may be intercepting the connection. Trust the new certificate only if you know why it changed."), names)
+	} else {
+		heading = i18n.T("Trust This Certificate?")
+		body = fmt.Sprintf(i18n.T("Only trust a certificate you expect, for example the one of a mail bridge on your own computer. Malachi Mail will then accept exactly this certificate for %s and no other, even if it is self-signed, issued for another name or expired."), names)
+	}
+	widget.ConfirmDestructiveExtra(parent, heading, body, i18n.T("_Trust"),
+		certificateDetails(*p.Cert, previous), func() { answer(true) })
 }

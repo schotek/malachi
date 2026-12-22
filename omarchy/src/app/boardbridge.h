@@ -276,7 +276,9 @@
 // assistant's prompts.
 //
 // More signals: consent(heading, body, allow) (the question before mail
-// goes to the assistant: Allow / Cancel, answered with consent); openUrl
+// goes to the assistant: Allow / Cancel, answered with consent);
+// alert(heading, body) (a manual triage whose request did not fit the
+// model's context window: the window's sheet with Close); openUrl
 // (Get Claude Code…); editAccount(accountId, replaceKey) (Set Up in
 // Integrations… while the assistant runs on an AI provider account: its
 // dialog, on its key field when the provider refused it); pane(op) (boardreplies.h: {op ("open" with case,
@@ -363,6 +365,9 @@ signals:
                const QString &person);
     // Part 4 (above).
     void consent(const QString &heading, const QString &body, const QString &allow);
+    // A failure the window shows as a sheet with one answer, Close: a
+    // manual triage whose request did not fit the model's context window.
+    void alert(const QString &heading, const QString &body);
     void openUrl(const QString &url);
     void editAccount(const QString &accountId, bool replaceKey);
     void pane(const QVariantMap &op);

@@ -13,6 +13,7 @@ import (
 	"github.com/schotek/malachi/ui/internal/board"
 	"github.com/schotek/malachi/ui/internal/calendar"
 	"github.com/schotek/malachi/ui/internal/i18n"
+	"github.com/schotek/malachi/ui/internal/tasks"
 )
 
 // A deadline the assistant found in a case, put into the calendar on the
@@ -26,6 +27,7 @@ import (
 // registerBoardDeadlineActions adds win.board-add-to-calendar and
 // win.board-show-deadline-event, acting on the selected case.
 func (w *Window) registerBoardDeadlineActions() {
+	w.registerBoardTaskActions()
 	w.addAction("board-add-to-calendar", true, func() {
 		if p := w.boardPage; p != nil {
 			if id := p.ctl.State().Selection; id != "" {
@@ -200,17 +202,21 @@ func (t *boardToday) dueRow(item board.DueItem, btn *gtk.Button) gtk.Widgetter {
 
 // deadlineMenu is the deadline's section of the case's context menu: Add
 // Deadline to Calendar… while it offers that, Show in Calendar once its
-// event exists; nil without a deadline.
+// event exists, then Add Deadline to Tasks… while offered; nil for none.
 func (p *boardPage) deadlineMenu(d board.Detail) *gio.Menu {
+	m := gio.NewMenu()
 	switch {
 	case d.DueOffered && p.canAddToCalendar(d.ID):
-		m := gio.NewMenu()
 		m.Append(board.AddDeadlineToCalendar(i18n.Tr), "win.board-add-to-calendar")
-		return m
 	case d.DueEvent != "":
-		m := gio.NewMenu()
 		m.Append(calendar.ShowInCalendar(i18n.Tr), "win.board-show-deadline-event")
-		return m
 	}
-	return nil
+	// Add Deadline to Tasks… beside the calendar's (board_tasks.go).
+	if p.canAddDueTask(d.ID) {
+		m.Append(tasks.DeadlineToTasksMenu(i18n.Tr), "win."+boardAddDueTaskAction)
+	}
+	if m.NItems() == 0 {
+		return nil
+	}
+	return m
 }

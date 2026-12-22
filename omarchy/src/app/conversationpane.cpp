@@ -142,7 +142,9 @@ ConversationPane::ConversationPane(const Wiring &wiring, QObject *parent)
                              {QStringLiteral("discardLabel"), QString()},
                              {QStringLiteral("invitation"), QVariantMap()},
                              {QStringLiteral("signature"), QVariantMap()},
-                             {QStringLiteral("bulk"), QVariantMap()}}),
+                             {QStringLiteral("bulk"), QVariantMap()},
+                             {QStringLiteral("pictures"), QVariantMap()},
+                             {QStringLiteral("revision"), 0}}),
       m_chat(QVariantMap{{QStringLiteral("kind"), QString()},
                              {QStringLiteral("messageId"), QString()},
                              {QStringLiteral("side"), QString()},
@@ -159,7 +161,8 @@ ConversationPane::ConversationPane(const Wiring &wiring, QObject *parent)
                              {QStringLiteral("shortened"), false},
                              {QStringLiteral("attachments"), 0},
                              {QStringLiteral("meta"), QString()},
-                             {QStringLiteral("accessible"), QString()}}) {
+                             {QStringLiteral("accessible"), QString()},
+                             {QStringLiteral("revision"), 0}}) {
     m_host = std::make_unique<convview::ListConversationHost>(m_w.list, m_w.client, m_w.cache);
     m_ctrl = std::make_unique<ConversationController>(m_host.get(), m_w.catalog);
     m_host->attach(m_ctrl.get());
@@ -299,6 +302,10 @@ QString ConversationPane::loadingLabel() const {
     return tr().t(QStringLiteral("Loading…"));
 }
 
+QString ConversationPane::downloadPicturesLabel() const {
+    return reading::downloadPicturesLabel(tr());
+}
+
 QString ConversationPane::account() const {
     return m_ctrl->account();
 }
@@ -344,6 +351,7 @@ void ConversationPane::onChange(ConversationController::Change change) {
         m_chatNear.clear();
         m_governors.clear();
         m_documents.clear();
+        m_reloads.clearBodies();
         m_markReadTimer.stop();
         m_markReadIds.clear();
         resetPictures();
@@ -373,6 +381,7 @@ void ConversationPane::armMarkRead(const QStringList &ids) {
 
 void ConversationPane::rebuild() {
     convview::chatExpandedScope(&m_expanded, &m_expandedScope, m_ctrl->thread());
+    notePictures();
     rebuildTimeline();
     rebuildChat();
 }
@@ -476,6 +485,15 @@ QVariantMap ConversationPane::cardRow(const conversation::Item &it, const convvi
     r.insert(QStringLiteral("quoted"), quoted);
     r.insert(QStringLiteral("quotedTip"), quotedTip);
     r.insert(QStringLiteral("quotedShown"), offer == reading::QuotedOffer::Hide);
+    r.insert(QStringLiteral("revision"), m_reloads.revision(s.id));
+    // The bar of the pictures kept on the mail server only
+    // (conversation_card.go makePicturesBar, renderPicturesBar): its
+    // sentence, and whether the download runs (the button waits).
+    const reading::PicturesBarState pictures = reading::picturesBarStateFor(lm.get());
+    r.insert(QStringLiteral("pictures"),
+             pictures.visible ? QVariantMap{{QStringLiteral("text"), reading::picturesBarText(pictures, tr())},
+                                            {QStringLiteral("loading"), pictures.loading}}
+                              : QVariantMap());
 
     // The invitation card under the header row (conversation_card.go
     // renderInvitation): what ConversationCard.qml opens through the
@@ -734,6 +752,7 @@ QVariantMap ConversationPane::chatRow(const conversation::ChatRow &row) const {
                   : QString());
     r.insert(QStringLiteral("prefix"), s.accountId + QLatin1Char('/') + s.id + QLatin1Char('/'));
     r.insert(QStringLiteral("web"), web);
+    r.insert(QStringLiteral("revision"), m_reloads.revision(s.id));
     r.insert(QStringLiteral("shortened"),
              convview::chatRowShortened(m_w.settings->conversationChatTruncateMine(),
                                         m_w.settings->conversationChatTruncateOthers(), m_expanded, row));
@@ -786,6 +805,87 @@ void ConversationPane::toggleRecipients(const QString &id) {
     // The whole message tells the Cc.
     m_ctrl->needsBody(id, true);
     rebuild();
+}
+
+// remote.go downloadPictures, for a card: the reader's download (one per
+// message, the chips wait with it), then the body in the variant and under
+// the policy the card shows. The reader's own reload after a download
+// stays away meanwhile (reloadAfterDownload: loadingPictures).
+void ConversationPane::downloadPictures(const QString &id) {
+    const std::optional<MessageSummary> s = m_ctrl->member(id);
+    const reading::LoadedPtr lm = m_ctrl->loaded(id);
+    if (!s || !lm || lm->loadingPictures || !m_w.client)
+        return;
+    const QString acc = s->accountId;
+    lm->loadingPictures = true;
+    rebuild();
+    QPointer<ConversationPane> self(this);
+    const auto failedWith = [self, lm](const CallError &error) {
+        lm->loadingPictures = false;
+        if (!self)
+            return;
+        if (self->m_w.toast)
+            self->m_w.toast(reading::rpcErrorText(self->tr().t(QStringLiteral("Downloading the pictures")), error, self->tr()));
+        self->rebuild();
+    };
+    const auto bodyAgain = [self, acc, id, lm, failedWith] {
+        if (!self || !self->m_w.client) {
+            lm->loadingPictures = false;
+            return;
+        }
+        const bool quoted = lm->quotedShown;
+        self->m_w.client->call(
+            self, QString::fromLatin1(method::MessageBody), reading::bodyParams(acc, id, quoted, reading::picturesPolicy(*lm)),
+            [self, id, lm, quoted, failedWith](const CallResult &r) {
+                MessageBody body;
+                if (!r.ok || !MessageBody::fromJson(r.result, &body)) {
+                    CallError error = r.error;
+                    if (r.ok)
+                        error.kind = CallError::Kind::Protocol;
+                    failedWith(error);
+                    return;
+                }
+                lm->loadingPictures = false;
+                lm->store(std::make_shared<const MessageBody>(body), quoted, true);
+                if (self)
+                    self->messageRefreshed(id);
+            },
+            reading::RemoteTimeoutMs);
+    };
+    if (!m_w.download) {
+        failedWith(CallError{});
+        return;
+    }
+    m_w.download(acc, id, [bodyAgain, failedWith](const CallError &error) {
+        if (error.kind != CallError::Kind::None) {
+            failedWith(error);
+            return;
+        }
+        bodyAgain();
+    });
+}
+
+void ConversationPane::notePictures() {
+    const conversation::Model *m = m_ctrl->model();
+    if (!m)
+        return;
+    for (const conversation::Item &it : m->items) {
+        if (it.kind != conversation::ItemKind::Message)
+            continue;
+        const reading::LoadedPtr lm = m_ctrl->loaded(it.message.id);
+        if (lm && m_reloads.note(it.message.id, lm->body))
+            dropFailedPictures(it.message.accountId, it.message.id);
+    }
+}
+
+void ConversationPane::dropFailedPictures(const QString &accountId, const QString &id) {
+    const QString prefix = accountId + QLatin1Char('/') + id + QLatin1Char('/');
+    for (auto it = m_pictureAnswers.begin(); it != m_pictureAnswers.end();) {
+        if (!it->ok && it.key().startsWith(prefix))
+            it = m_pictureAnswers.erase(it);
+        else
+            ++it;
+    }
 }
 
 void ConversationPane::messageRefreshed(const QString &id) {

@@ -145,6 +145,14 @@ public sealed record DraftSaveParams
     /// <summary>The draft to store.</summary>
     [JsonPropertyName("draft")]
     public required Draft Draft { get; init; }
+
+    /// <summary>
+    /// An assistant wrote the draft for the user (the MCP bridge sets it,
+    /// this client never does): the daemon lists it with
+    /// <see cref="DraftListParams.Assistant"/> until the user opened it.
+    /// </summary>
+    [JsonPropertyName("assistant")]
+    public bool? Assistant { get; init; }
 }
 
 /// <summary>api.DraftSaveResult: what the daemon stored, which is what will be sent.</summary>
@@ -179,14 +187,24 @@ public sealed record DraftSaveResult
 /// <summary>api.DraftListParams.</summary>
 public sealed record DraftListParams
 {
-    /// <summary>The account.</summary>
+    /// <summary>The account; empty only with <see cref="Assistant"/>: every account.</summary>
     [JsonPropertyName("accountId")]
-    public required AccountId AccountId { get; init; }
+    [JsonRequired]
+    public AccountId AccountId { get; init; } = new("");
 
     /// <summary>Which page.</summary>
     [JsonPropertyName("page")]
     [JsonRequired]
     public Page Page { get; init; } = new();
+
+    /// <summary>
+    /// True: instead of the account's drafts those an assistant saved that
+    /// the user has not opened since, newest <c>updatedAt</c> first, at most
+    /// <see cref="API.Limits.MaxAssistantDrafts"/> on one page (the page is
+    /// ignored). Left out when null.
+    /// </summary>
+    [JsonPropertyName("assistant")]
+    public bool? Assistant { get; init; }
 }
 
 /// <summary>api.DraftListResult: newest <c>updatedAt</c> first, full bodies.</summary>

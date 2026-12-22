@@ -623,5 +623,192 @@ Item {
                 }
             }
         }
+
+        // --- tasks the assistant proposed: the daemon's proposal
+        // (assistant_tasks.go; docs/plans/tasks.md U17). Nothing is in a
+        // list before Add, or Save in the editor Edit… opens.
+        Rectangle {
+            id: taskCard
+            objectName: "assistantTaskCard"
+            readonly property var card: root.kind === "task" && root.row.task ? root.row.task : ({})
+            readonly property bool ready: taskCard.card.phase === "ready"
+            visible: root.kind === "task"
+            Layout.fillWidth: true
+            implicitHeight: taskColumn.implicitHeight + root.px(20)
+            radius: theme.radius
+            color: "transparent"
+            border.width: 1
+            border.color: look.line
+
+            function pickList() {
+                const items = []
+                const lists = taskCard.card.lists || []
+                for (let i = 0; i < lists.length; i++)
+                    items.push({ id: lists[i].id, label: (lists[i].id === taskCard.card.list ? "● " : "") + lists[i].title,
+                                 detail: "", enabled: true, section: "", depth: 0 })
+                root.pickRequested("assistantTaskList:" + taskCard.card.id, taskCard.card.listLabel || "", items)
+            }
+
+            ColumnLayout {
+                id: taskColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: root.px(10)
+                spacing: root.px(8)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: root.px(8)
+                    Txt {
+                        visible: actionStyle.iconFamily !== ""
+                        text: actionStyle.glyph("assistantAddTask")
+                        font.family: actionStyle.iconFamily
+                        color: look.dim
+                    }
+                    Txt {
+                        objectName: "assistantTaskTitle"
+                        Layout.fillWidth: true
+                        text: taskCard.card.title || ""
+                        color: look.dim
+                        wrapMode: Text.Wrap
+                    }
+                }
+                Txt {
+                    visible: taskCard.ready && text !== ""
+                    Layout.fillWidth: true
+                    text: taskCard.card.note || ""
+                    color: look.dim
+                    font.pixelSize: root.px(12)
+                    wrapMode: Text.Wrap
+                }
+                // The tasks.
+                Repeater {
+                    model: taskCard.ready ? taskCard.card.items || [] : []
+                    delegate: ColumnLayout {
+                        id: taskItem
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: root.px(2)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: root.px(6)
+                            Txt {
+                                objectName: "assistantTaskItem" + taskItem.modelData.index
+                                Layout.fillWidth: true
+                                text: taskItem.modelData.title || ""
+                                color: look.bright
+                                font.bold: true
+                                wrapMode: Text.Wrap
+                            }
+                            KeyHint {
+                                objectName: "assistantTaskEdit"
+                                visible: taskItem.modelData.canEdit === true
+                                Layout.alignment: Qt.AlignTop
+                                button: true
+                                icon: "assistantEdit"
+                                label: taskCard.card.edit || ""
+                                onActivated: assistant.action("panelTaskEdit", { id: taskCard.card.id, index: taskItem.modelData.index })
+                            }
+                        }
+                        Repeater {
+                            model: [taskItem.modelData.due, taskItem.modelData.quote, taskItem.modelData.importance]
+                                .filter(function (l) { return !!l })
+                            delegate: Txt {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                text: modelData
+                                color: theme.foreground
+                                font.pixelSize: root.px(12)
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        Txt {
+                            visible: text !== ""
+                            Layout.fillWidth: true
+                            text: taskItem.modelData.state || ""
+                            color: taskItem.modelData.failed === true ? look.danger : look.dim
+                            font.pixelSize: root.px(12)
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+                // The list the tasks go to: a menu while it may change.
+                RowLayout {
+                    visible: taskCard.ready && (taskCard.card.lists || []).length > 0
+                    Layout.fillWidth: true
+                    spacing: root.px(6)
+                    Txt {
+                        text: taskCard.card.listLabel || ""
+                        color: theme.foreground
+                        font.pixelSize: root.px(12)
+                    }
+                    KeyHint {
+                        objectName: "assistantTaskList"
+                        button: true
+                        icon: "assistantTaskList"
+                        label: taskCard.card.listTitle || taskCard.card.list || ""
+                        enabled_: taskCard.card.listEnabled === true
+                        onActivated: if (enabled_) taskCard.pickList()
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                Txt {
+                    objectName: "assistantTaskStatus"
+                    visible: taskCard.ready && text !== ""
+                    Layout.fillWidth: true
+                    text: taskCard.card.status || ""
+                    color: look.dim
+                    font.pixelSize: root.px(12)
+                    wrapMode: Text.Wrap
+                }
+                // Add, Dismiss (a spinner while tasks are added), then Show
+                // in Tasks.
+                Flow {
+                    visible: taskCard.ready && (taskCard.card.showAdd === true || taskCard.card.showDismiss === true
+                                                || taskCard.card.busy === true || (taskCard.card.showInTasks || "") !== "")
+                    Layout.fillWidth: true
+                    spacing: root.px(actionStyle.icons ? 6 : 16)
+                    KeyHint {
+                        objectName: "assistantTaskAdd"
+                        visible: taskCard.card.showAdd === true
+                        button: true
+                        primary: true
+                        icon: "assistantAddTask"
+                        label: taskCard.card.add || ""
+                        enabled_: taskCard.card.canAdd === true
+                        onActivated: if (enabled_) assistant.action("panelTaskAdd", { id: taskCard.card.id })
+                    }
+                    KeyHint {
+                        objectName: "assistantTaskDismiss"
+                        visible: taskCard.card.showDismiss === true
+                        button: true
+                        icon: "assistantDismiss"
+                        label: taskCard.card.dismiss || ""
+                        enabled_: taskCard.card.canDismiss === true
+                        onActivated: if (enabled_) assistant.action("panelTaskDismiss", { id: taskCard.card.id })
+                    }
+                    Txt {
+                        visible: taskCard.card.busy === true
+                        text: "◐"
+                        color: look.dim
+                        RotationAnimator on rotation {
+                            running: taskCard.card.busy === true && root.visible
+                            from: 0
+                            to: 360
+                            duration: 900
+                            loops: Animation.Infinite
+                        }
+                    }
+                    KeyHint {
+                        objectName: "assistantTaskShow"
+                        visible: (taskCard.card.showInTasks || "") !== ""
+                        button: true
+                        icon: "assistantShowInTasks"
+                        label: taskCard.card.showInTasks || ""
+                        onActivated: assistant.action("panelTaskShow", { id: taskCard.card.id })
+                    }
+                }
+            }
+        }
     }
 }

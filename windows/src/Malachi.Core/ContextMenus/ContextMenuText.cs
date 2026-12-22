@@ -3,7 +3,8 @@
 
 // Port of macos/Sources/MalachiCore/ContextMenu/ContextMenuText.swift; GTK:
 // ui/internal/contextmenu/text.go (Labels, Label, Question, EmptyQuestion,
-// MovingText, MarkingReadText, EmptyingText).
+// MovingText, MarkingReadText, EmptyingText) and rules.go, tasks.go (the
+// labels of the rules' and the tasks' items, the rules' and the tasks' own).
 //
 // The texts of the context menus. Go's Translator is L10n here: every text
 // goes through it with the GTK msgid. Some labels carry the GTK mnemonic
@@ -13,6 +14,7 @@
 using Malachi.Core.Crm;
 using Malachi.Core.I18n;
 using Malachi.Core.Rules;
+using Malachi.Core.Tasks;
 
 namespace Malachi.Core.ContextMenus;
 
@@ -73,6 +75,7 @@ public static partial class ContextMenu
         ItemId.CrmEditLinks => CrmText.MenuLabel(CrmMenuId.EditLinks),
         ItemId.CrmRemove => CrmText.MenuLabel(CrmMenuId.Remove),
         ItemId.CreateRule => RulesText.CreateFromMessageLabel,
+        ItemId.CreateTask => Tsk.CreateTaskFromMessage,
         ItemId.ApplyRules => RulesText.ApplyLabel,
         ItemId.CheckMail => L10n.T("Check for New Mail"),
         // TRANSLATORS: In the menu of a folder in the sidebar.

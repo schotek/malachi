@@ -21,6 +21,9 @@ Item {
     property string messageId: ""
     property string html: ""
     property string prefix: ""
+    // Grows when the same page is to be loaded again (the message's
+    // pictures downloaded since): the slot's view loads it anew.
+    property int revision: 0
     // The core wants a live view here (liveCards / chatLive).
     property bool wantWeb: false
     // A bubble's: transparent, the bubble's colour shows.

@@ -130,6 +130,8 @@ func (w *Window) setupMailToolbar(b *gtk.Builder) {
 	if m, ok := b.GetObject("message_menu_model").Cast().(*gio.Menu); ok {
 		t.more.AppendSection("", m)
 	}
+	// Create Task… after them, while it is offered (tasks_links.go).
+	w.setupCreateTask(t.more)
 	w.messageMenu.SetMenuModel(t.more)
 	w.messageMenu.SetCreatePopupFunc(func(*gtk.MenuButton) { w.fillMoreActions() })
 

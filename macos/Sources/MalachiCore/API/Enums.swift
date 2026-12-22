@@ -78,6 +78,10 @@ public struct AccountKind: WireEnum {
     /// API key is `Credentials.password`): no mail, no folders; never
     /// shown in Mail, only on Settings → Integrations (docs/api.md §4.18).
     public static let ai: AccountKind = "ai"
+    /// One folder of a web storage server, Nextcloud or another WebDAV
+    /// server (the `storage` block; docs/api.md §4.24): no mail, no
+    /// folders; never shown in Mail, only on Settings → Integrations.
+    public static let storage: AccountKind = "storage"
 }
 
 /// api.GraphSource: who holds the OAuth2 session of a Graph account.
@@ -319,6 +323,9 @@ public struct Capability: WireEnum {
     /// (assistant.session*, docs/api.md §4.18). An ai account has exactly
     /// this one.
     public static let assistant: Capability = "assistant"
+    /// The account is a folder of a web storage server (docs/api.md
+    /// §4.24). A storage account has exactly this one.
+    public static let storage: Capability = "storage"
 }
 
 /// api.JiraDeployment: where a Jira site runs.

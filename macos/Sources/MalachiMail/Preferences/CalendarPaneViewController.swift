@@ -8,8 +8,9 @@ import MalachiCore
 /// ui/internal/calendar/preferences.go `PreferencesLayout`), one scrolling
 /// pane: the group Display (the daemon's calendar.preferences through
 /// `CalendarPreferencesController`), a section per account with the
-/// calendar capability (`CalendarAccountGroups`), or the empty state, and
-/// Add CalDAV Calendar… at the bottom. Everything works over the settings
+/// calendar capability (`CalendarAccountGroups`), or the empty state, the
+/// tasks' sections (`TaskPreferenceSections`, over the settings window's
+/// task source) and Add CalDAV Calendar… at the bottom. Everything works over the settings
 /// window's calendar source (`AppState.startedCalendarSource`), bound when
 /// the page first comes up; the sections follow its snapshot.
 @MainActor
@@ -49,6 +50,10 @@ final class CalendarPaneViewController: PreferencesPaneViewController {
     var onAccountsChanged: (() -> Void)?
     /// Kept only when the application gives no source.
     private var ownSource: DaemonCalendarSource?
+    /// The tasks' part (docs/plans/tasks.md W5), once bound.
+    private(set) var tasks: TaskPreferenceSections?
+    private let tasksHost = prefsColumn(spacing: 24)
+    private var ownTaskSource: DaemonTaskSource?
     private var token: CalendarObserverToken?
 
     /// The window closed: everything stops, late replies are dropped.
@@ -61,6 +66,8 @@ final class CalendarPaneViewController: PreferencesPaneViewController {
             sections.forEach { $0.stop() }
             sections = []
             (source as? DaemonCalendarSource)?.stop()
+            tasks?.stop()
+            (tasks?.controller.source as? DaemonTaskSource)?.stop()
         }
     }
 
@@ -86,6 +93,7 @@ final class CalendarPaneViewController: PreferencesPaneViewController {
         prefsAddFilling(sectionsHost, to: contentStack)
         emptyGroup.isHidden = true
         addGroup(emptyGroup)
+        prefsAddFilling(tasksHost, to: contentStack)
         let add = NSButton(title: Cal.Prefs.addCalDAV, target: self, action: #selector(addCalDAVClicked(_:)))
         add.bezelStyle = .rounded
         let bar = NSStackView()
@@ -148,7 +156,35 @@ final class CalendarPaneViewController: PreferencesPaneViewController {
             guard change == .snapshot else { return }
             self?.snapshotChanged()
         }
+        bindTasks(wc)
         snapshotChanged()
+    }
+
+    /// The tasks' part over the settings window's task source (the
+    /// samples' with MALACHI_TASKS_SAMPLES=1 or MALACHI_CALENDAR_SAMPLES=1).
+    private func bindTasks(_ wc: NSWindowController?) {
+        guard tasks == nil else { return }
+        let ts: any TaskDataSource
+        var options = TasksOptions()
+        if let state = AppState.current, let wc {
+            ts = state.tasks.source(for: wc)
+            state.tasks.start(ts)
+            options.use(state.settings)
+        } else {
+            let own = DaemonTaskSource(client: client)
+            own.start()
+            ownTaskSource = own
+            ts = own
+        }
+        let c = TaskPreferencesController(source: ts, options: options)
+        c.onError = { [weak self] m in
+            if !m.text.isEmpty { self?.toast(m.text) }
+        }
+        c.onSignIn = { [weak self] id in self?.signIn(id, calendar: false, tasks: true) }
+        let part = TaskPreferenceSections(controller: c)
+        tasks = part
+        prefsAddFilling(part.host, to: tasksHost)
+        part.start()
     }
 
     private func snapshotChanged() {
@@ -178,7 +214,7 @@ final class CalendarPaneViewController: PreferencesPaneViewController {
         for id in ids {
             guard let account = snap.account(id) else { continue }
             let g = CalendarAccountGroups(source: source, account: account) { [weak self] in self?.view.window }
-            g.onSignIn = { [weak self] id in self?.signInForCalendar(id) }
+            g.onSignIn = { [weak self] id in self?.signIn(id, calendar: true, tasks: false) }
             g.onRemove = { [weak self] a in self?.removeAccount(a) }
             let section = prefsColumn(spacing: 12)
             for v in g.views {
@@ -232,18 +268,21 @@ final class CalendarPaneViewController: PreferencesPaneViewController {
         }
     }
 
-    /// The consent's Sign In…: the browser sign-in of the account again,
-    /// asking for the calendar scopes too (account.oauthStart `calendar:
+    /// The consent's Sign In… (Allow Tasks… of the tasks' part): the
+    /// browser sign-in of the account again, asking for the calendar
+    /// scopes too (account.oauthStart `calendar: true`, the tasks' `tasks:
     /// true`); the daemon finishes it by itself and the account's state
-    /// follows notify.calendarState. Only an https page is opened.
-    private func signInForCalendar(_ id: AccountID) {
+    /// follows notify.calendarState (notify.tasksChanged). Only an https
+    /// page is opened.
+    private func signIn(_ id: AccountID, calendar: Bool, tasks: Bool) {
         let client = client
         Task { [weak self] in
             var url = ""
             var failure: (any Error)?
             do {
                 url = try await client.call(
-                    API.AccountOAuthStart.self, AccountOAuthStartParams(accountId: id, browserPage: browserPage(), calendar: true),
+                    API.AccountOAuthStart.self, AccountOAuthStartParams(
+                        accountId: id, browserPage: browserPage(), calendar: calendar ? true : nil, tasks: tasks ? true : nil),
                     timeout: RPCTimeouts.oauthStart
                 ).authUrl
             } catch {

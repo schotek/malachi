@@ -14,7 +14,9 @@ the window, so that it stays in sight with the sidebar folded away. The line and
 (SyncController.Line, StatusPopover); account names and the backend's
 details are plain text. At the end, Report an Issue (window.blp's button
 after the status line, app.report-issue; macOS reportButton) opens the
-website's report form, About's link (AppLinks.ReportIssue).
+website's report form, About's link (AppLinks.ReportIssue). Before it, the
+hint of the drafts an assistant left (window.blp status_drafts,
+window/waiting_drafts.go), shown while one waits.
 -->
 <UserControl
     x:Class="Malachi.App.Main.StatusBarView"
@@ -24,21 +26,50 @@ website's report form, About's link (AppLinks.ReportIssue).
     xmlns:main="using:Malachi.App.Main"
     xmlns:p="using:Malachi.Core.Presentation"
     xmlns:res="using:Malachi.App.Resources"
-    IsTabStop="False">
+    IsTabStop="False"
+    SizeChanged="OnSizeChanged">
     <Grid Height="26">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <!-- The top line between the panes and the bar. -->
         <Rectangle
-            Grid.ColumnSpan="2"
+            Grid.ColumnSpan="3"
             Height="1"
             VerticalAlignment="Top"
             Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+        <!-- window.blp status_drafts: the drafts an assistant wrote that wait for the user. -->
+        <Button
+            x:Name="WaitingButton"
+            Grid.Column="1"
+            Margin="0,1,0,0"
+            Padding="6,0"
+            VerticalAlignment="Stretch"
+            AutomationProperties.AutomationId="WaitingDrafts"
+            Click="OnWaitingClick"
+            Style="{StaticResource SubtleButtonStyle}"
+            Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon
+                    x:Name="WaitingIcon"
+                    AutomationProperties.AccessibilityView="Raw"
+                    FontSize="14"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock
+                    x:Name="WaitingLabel"
+                    MaxWidth="360"
+                    VerticalAlignment="Center"
+                    MaxLines="1"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="NoWrap" />
+            </StackPanel>
+        </Button>
         <Button
             x:Name="ReportButton"
-            Grid.Column="1"
+            Grid.Column="2"
             Margin="0,1,6,0"
             Padding="6,0"
             VerticalAlignment="Stretch"

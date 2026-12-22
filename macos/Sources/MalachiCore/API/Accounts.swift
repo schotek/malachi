@@ -148,9 +148,14 @@ public struct AccountConfig: Codable, Sendable, Equatable {
     public var eway: EwayConfig?
     /// Kind `ai` only (docs/api.md §4.1, §4.18).
     public var ai: AIConfig?
+    /// Kind `storage` only (docs/api.md §4.24).
+    public var storage: StorageConfig?
     /// The calendar part of a graph or caldav account; nil on a graph
     /// account = calendar sync off.
     public var calendar: CalendarConfig?
+    /// The tasks part of a graph or caldav account (docs/api.md §4.23);
+    /// `tasksOn(_:)` resolves nil.
+    public var tasks: TasksConfig?
     /// nil = the daemon's default.
     public var syncIntervalSeconds: Int?
 
@@ -158,7 +163,8 @@ public struct AccountConfig: Codable, Sendable, Equatable {
         name: String, email: String, displayName: String? = nil, kind: AccountKind? = nil,
         imap: ServerConfig? = nil, smtp: ServerConfig? = nil, oauth2: OAuth2Config? = nil,
         graph: GraphConfig? = nil, jira: JiraConfig? = nil, caldav: CalDAVConfig? = nil,
-        eway: EwayConfig? = nil, ai: AIConfig? = nil, calendar: CalendarConfig? = nil, syncIntervalSeconds: Int? = nil
+        eway: EwayConfig? = nil, ai: AIConfig? = nil, calendar: CalendarConfig? = nil, tasks: TasksConfig? = nil,
+        syncIntervalSeconds: Int? = nil, storage: StorageConfig? = nil
     ) {
         self.name = name
         self.email = email
@@ -173,7 +179,9 @@ public struct AccountConfig: Codable, Sendable, Equatable {
         self.eway = eway
         self.ai = ai
         self.calendar = calendar
+        self.tasks = tasks
         self.syncIntervalSeconds = syncIntervalSeconds
+        self.storage = storage
     }
 
     /// api.AccountConfig.Protocol: `kind` with the empty default resolved.
@@ -191,14 +199,22 @@ public struct Credentials: Codable, Sendable, Equatable, CustomStringConvertible
     /// Consumed by `account.add` / `account.update`; `account.test` only
     /// reads it.
     public var oauthSession: String?
+    /// The id of a complete `storage.loginStart` session (docs/api.md
+    /// §4.24): the app password it got stays in the daemon. Consumed by
+    /// `account.add` / `account.update`; the `storage.*` calls only read it.
+    public var storageSession: String?
 
-    public init(password: String? = nil, oauthSession: String? = nil) {
+    public init(password: String? = nil, oauthSession: String? = nil, storageSession: String? = nil) {
         self.password = password
         self.oauthSession = oauthSession
+        self.storageSession = storageSession
     }
 
     public var description: String {
-        "Credentials(password: \(password == nil ? "nil" : "<redacted>"), oauthSession: \(oauthSession == nil ? "nil" : "<set>"))"
+        let base = "password: \(password == nil ? "nil" : "<redacted>"), oauthSession: \(oauthSession == nil ? "nil" : "<set>")"
+        // The storage session is named only when there is one, so the
+        // older lines read as before.
+        return storageSession == nil ? "Credentials(\(base))" : "Credentials(\(base), storageSession: <set>)"
     }
 
     public var debugDescription: String { description }
@@ -404,16 +420,20 @@ public struct AccountOAuthStartParams: Codable, Sendable, Equatable {
     /// Also asks for the contacts scope (Microsoft Contacts.ReadWrite);
     /// only a sign-in made for the contacts sets it (docs/api.md §4.19).
     public var contacts: Bool?
+    /// Also asks for the tasks scope (Microsoft Tasks.ReadWrite); only a
+    /// sign-in made for the tasks sets it (docs/api.md §4.23).
+    public var tasks: Bool?
 
     public init(
         accountId: AccountID? = nil, config: AccountConfig? = nil, browserPage: OAuthBrowserPage? = nil,
-        calendar: Bool? = nil, contacts: Bool? = nil
+        calendar: Bool? = nil, contacts: Bool? = nil, tasks: Bool? = nil
     ) {
         self.accountId = accountId
         self.config = config
         self.browserPage = browserPage
         self.calendar = calendar
         self.contacts = contacts
+        self.tasks = tasks
     }
 }
 
@@ -522,12 +542,15 @@ public struct AccountTestResult: Codable, Sendable, Equatable {
     public var caldav: EndpointTestResult?
     public var eway: EndpointTestResult?
     public var ai: AITestResult?
+    /// Kind `storage`: the web storage server and its folder.
+    public var storage: EndpointTestResult?
 
     public init(
         imap: EndpointTestResult? = nil, smtp: EndpointTestResult? = nil, graph: EndpointTestResult? = nil,
         jira: EndpointTestResult? = nil, caldav: EndpointTestResult? = nil, eway: EndpointTestResult? = nil,
-        ai: AITestResult? = nil
+        ai: AITestResult? = nil, storage: EndpointTestResult? = nil
     ) {
+        self.storage = storage
         self.caldav = caldav
         self.eway = eway
         self.ai = ai

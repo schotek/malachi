@@ -891,6 +891,11 @@ final class ComposePane: NSViewController, NSTextFieldDelegate {
                 answer(await markdownPaste(text, client: client))
             }
         }
+        // A pasted picture goes in as Insert Image puts one (an inline
+        // cid: part); WebKit's own paste would be lost on saving.
+        editor.onPasteImage = { [weak self] in
+            self?.pasteImage()
+        }
         if options.layout == .inline {
             editor.onHeight = { [weak self] h in
                 self?.editorReported(h)

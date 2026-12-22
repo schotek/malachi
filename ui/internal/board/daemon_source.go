@@ -1012,7 +1012,7 @@ func convertAnnotation(a *api.BoardAnnotation) *Annotation {
 	}
 	out := &Annotation{
 		Title: a.Title, Summary: a.Summary, Why: a.Why, Tasks: a.Tasks, Source: a.Source, At: a.At.UTC(),
-		Stale: a.Stale,
+		Stale: a.Stale, TaskLinks: a.TaskLinks,
 	}
 	if a.State != nil {
 		if s, ok := StateFromAPI(*a.State); ok {
@@ -1027,6 +1027,7 @@ func convertAnnotation(a *api.BoardAnnotation) *Annotation {
 		out.DueAllDay = a.Due.AllDay
 		out.DueStarts = a.Due.Starts && !a.Due.AllDay
 		out.DueEvent = a.Due.EventID
+		out.DueTask, out.DueTaskDone = a.Due.TaskID, a.Due.TaskDone
 	}
 	return out
 }

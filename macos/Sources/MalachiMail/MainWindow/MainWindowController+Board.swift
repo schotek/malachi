@@ -233,6 +233,9 @@ extension MainWindowController {
         actions.onShowInMail = { [weak self] c in
             self?.showInMail(c)
         }
+        // The tasks (Tasks/BoardTaskLinks.swift): Add to Tasks… and To
+        // Tasks… open New Task over the window's tasks.
+        actions.tasksPage = { [weak self] in self?.tasksPage }
         if boardSource != nil {
             // Add to Calendar… of a deadline: New Event filled from it, in a
             // calendar of the case's account; once saved, the case links

@@ -57,6 +57,11 @@ type Editor struct {
 	// and must call answer once, on the main loop, with the HTML to insert
 	// in its place or "" for the text as it is. Unset: the text is pasted.
 	OnPaste func(text string, answer func(html string))
+	// OnPasteImage fires when a picture on the clipboard was pasted
+	// (bridgeJS "pasteImage"): the page left it out, the receiver reads
+	// the clipboard and inserts it. Unset (a read-only document): nothing
+	// goes in.
+	OnPasteImage func()
 	// OnHeight is the sized mode (compose's inline layout): the document's
 	// height in CSS pixels, on input, paste and resize. Unset: the page
 	// still measures and posts it, but nothing reads the message.
@@ -150,6 +155,7 @@ func New(log *slog.Logger) *Editor {
 // editor is dead afterwards.
 func (e *Editor) Close() {
 	e.OnCrashed, e.OnChanged, e.OnState, e.OnReady, e.OnDropFiles, e.OnPaste, e.OnHeight = nil, nil, nil, nil, nil, nil, nil
+	e.OnPasteImage = nil
 	e.ready = false
 	e.waiters = nil
 	e.StopLoading()
@@ -338,6 +344,10 @@ func (e *Editor) onMessage(v *javascriptcore.Value) {
 		e.answerRewrites(RewriteTarget{Selected: msg.Selected, Text: msg.Text})
 	case "paste":
 		e.paste(msg.ID, msg.Text)
+	case "pasteImage":
+		if e.ready && !e.ReadOnly && e.OnPasteImage != nil {
+			e.OnPasteImage()
+		}
 	case "height":
 		if e.OnHeight != nil {
 			if css, ok := validHeight(msg.H); ok {

@@ -108,6 +108,9 @@ signals:
     // answerPaste(id, …) must follow, once. Without a receiver the text is
     // pasted as it is.
     void pasteRequested(int id, const QString &text);
+    // A picture was pasted (a screenshot on the clipboard); the page left
+    // it out, the host reads the clipboard and inserts it.
+    void pasteImageRequested();
 
 private:
     void handle(const BridgeMessage &message);

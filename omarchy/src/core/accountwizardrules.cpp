@@ -366,6 +366,8 @@ Editor accountEditor(const Account &a) {
         return Editor::Eway;
     case AccountKind::Ai:
         return Editor::AI;
+    case AccountKind::Storage:
+        return Editor::Storage;
     default:
         return Editor::MailWizard;
     }

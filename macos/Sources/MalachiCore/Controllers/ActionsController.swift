@@ -189,7 +189,7 @@ public final class ActionsController {
         var key: FolderKey?
         var folderOf: [MessageID: FolderKey] = [:]
         for id in ids {
-            guard let s = summary(id), hasFlag(s.flags, .seen) != seen, !mailbox.model.inOutbox(s) else {
+            guard let s = summary(id), hasFlag(s.flags, .seen) != seen, mailbox.model.isMail(s) else {
                 continue // accelerators bypass the disabled actions
             }
             todo.append(id)
@@ -266,7 +266,7 @@ public final class ActionsController {
         var todo: [MessageID] = []
         var account: AccountID?
         for id in ids {
-            guard let s = summary(id), hasFlag(s.flags, .flagged) != on, !mailbox.model.inOutbox(s) else {
+            guard let s = summary(id), hasFlag(s.flags, .flagged) != on, mailbox.model.isMail(s) else {
                 continue // accelerators bypass the disabled actions
             }
             todo.append(id)
@@ -318,8 +318,17 @@ public final class ActionsController {
     /// confirmation shown over `parent`, with `subject` as its body
     /// (actions.go `trashIDs`). For a single outbox message it cancels the
     /// send instead (`cancelSend`), for several queued ones the sending of
-    /// them all after one question (`cancelSends`).
+    /// them all after one question (`cancelSends`). A pending draft's row is
+    /// the draft, no message: one is discarded after the question of a draft
+    /// card's Discard, several do nothing (the action is off;
+    /// pending_drafts.go `discardPending`).
     public func trash(_ ids: [MessageID], subject: String, parent: AnyObject? = nil) {
+        if ids.contains(where: PendingDraft.isRow) {
+            if ids.count == 1, let d = mailbox.model.pendingDraft(ids[0]) {
+                discardThreadDraft(d, parent: parent)
+            }
+            return
+        }
         if ids.count == 1, let s = summary(ids[0]), mailbox.model.inOutbox(s) {
             cancelSend(ids[0], parent: parent)
             return
@@ -462,10 +471,12 @@ public final class ActionsController {
         // Rows of accounts without a Junk folder are left out; none left
         // is the toast (in the All Inboxes list another account may have
         // one).
-        let msgs = summaries(ids).filter { mailbox.model.folderByRole($0.accountId, .junk) != nil }
+        let msgs = summaries(ids).filter {
+            !PendingDraft.isRow($0.id) && mailbox.model.folderByRole($0.accountId, .junk) != nil
+        }
         let missing = L10n.T("This account has no junk folder")
         guard !msgs.isEmpty else {
-            if !ids.isEmpty {
+            if ids.contains(where: { !PendingDraft.isRow($0) }) {
                 toast(missing)
             }
             return
@@ -523,10 +534,10 @@ public final class ActionsController {
         move(movable(ids), to: folder, kind: .move, what: ContextMenu.movingText)
     }
 
-    /// The summaries of `ids` a move takes: not the outbox's (accelerators
-    /// and menus bypass the disabled actions).
+    /// The summaries of `ids` a move takes: not the outbox's nor a pending
+    /// draft's row (accelerators and menus bypass the disabled actions).
     private func movable(_ ids: [MessageID]) -> [MessageSummary] {
-        summaries(ids).filter { !mailbox.model.inOutbox($0) }
+        summaries(ids).filter { mailbox.model.isMail($0) }
     }
 
     /// The move itself (actions.go `moveListTo`): the rows go at once and
@@ -697,7 +708,7 @@ public final class ActionsController {
     /// wait from the click on, a request already running is left alone, a
     /// failure is a toast with the bar back as it was).
     public func loadImages(_ id: MessageID) {
-        guard let s = summary(id) else { return }
+        guard !PendingDraft.isRow(id), let s = summary(id) else { return }
         cache.loadImages(s) { _ in }
     }
 
@@ -708,7 +719,7 @@ public final class ActionsController {
     /// a toast through `toast`, or the controller's own when nil, with the
     /// bar back as it was).
     public func downloadPictures(_ id: MessageID, toast: (@MainActor (String) -> Void)? = nil) {
-        guard let s = summary(id) else { return }
+        guard !PendingDraft.isRow(id), let s = summary(id) else { return }
         cache.downloadPictures(s, toast: toast ?? self.toast) { _ in }
     }
 
@@ -719,7 +730,7 @@ public final class ActionsController {
     /// `trustSender`). The bar shows the wait from the click on, through
     /// all three calls.
     public func trustSender(_ id: MessageID) {
-        guard let s = summary(id), let first = s.from.first else { return }
+        guard !PendingDraft.isRow(id), let s = summary(id), let first = s.from.first else { return }
         let address = first.address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !address.isEmpty else { return }
         guard let lm = cache.beginLoadingImages(id) else { return }
@@ -816,7 +827,7 @@ public final class ActionsController {
         _ kind: ComposeKind, _ id: MessageID, from parent: AnyObject?, ownHTML: String,
         opened: (@MainActor () -> Void)?
     ) {
-        guard let s = summary(id), !composing.contains(id) else { return }
+        guard !PendingDraft.isRow(id), let s = summary(id), !composing.contains(id) else { return }
         composing.insert(id)
         if kind == .reply, mailbox.model.account(s.accountId)?.can(.comment) == true {
             createDraft(kind, s, ownHTML: ownHTML, opened: opened)
@@ -872,7 +883,7 @@ public final class ActionsController {
     /// failure), then `done` runs on the main actor; at once otherwise, and
     /// for an unknown message.
     public func prepareReply(_ id: MessageID, done: @escaping @MainActor () -> Void) {
-        guard let s = summary(id), replyNeedsDownload(cache.loaded(id)) else {
+        guard !PendingDraft.isRow(id), let s = summary(id), replyNeedsDownload(cache.loaded(id)) else {
             done()
             return
         }
@@ -978,7 +989,7 @@ public final class ActionsController {
     /// account for an issue tracker's (`forwardAccount`). One request at a
     /// time.
     public func forwardMessages(_ ids: [MessageID]) {
-        guard ids.count >= 2, !forwardingMany, let s = summary(ids[0]) else { return }
+        guard ids.count >= 2, !forwardingMany, !ids.contains(where: PendingDraft.isRow), let s = summary(ids[0]) else { return }
         var from = s.accountId
         var messageAccount: AccountID?
         if let own = mailbox.model.account(s.accountId), !own.can(.compose) {
@@ -1093,7 +1104,7 @@ public final class ActionsController {
     /// `openMessage`): a message of a Drafts folder in the compose window,
     /// any other in a window of its own.
     public func openMessage(_ s: MessageSummary) {
-        if mailbox.model.inDrafts(s) {
+        if PendingDraft.isRow(s.id) || mailbox.model.inDrafts(s) {
             openDraft(s.id)
         } else {
             openMessageWindow?(s)
@@ -1103,8 +1114,16 @@ public final class ActionsController {
     /// Opens message `id` of a Drafts folder in the compose window, or
     /// raises the window already editing it (drafts.go `openDraft`). A
     /// second request while the first is on its way does nothing; a daemon
-    /// without draft.open shows the message instead.
+    /// without draft.open shows the message instead. The row of a draft that
+    /// has no copy in the folder yet opens as a draft card's Edit does
+    /// (pending_drafts.go `editPending`).
     public func openDraft(_ id: MessageID) {
+        if PendingDraft.isRow(id) {
+            if let d = mailbox.model.pendingDraft(id) {
+                editThreadDraft(d)
+            }
+            return
+        }
         guard let s = summary(id), !composing.contains(id) else { return }
         composing.insert(id)
         let params = DraftOpenParams(accountId: s.accountId, messageId: id)

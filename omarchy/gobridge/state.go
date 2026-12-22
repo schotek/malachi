@@ -19,6 +19,7 @@ import (
 	"github.com/schotek/malachi/ui/internal/crm"
 	"github.com/schotek/malachi/ui/internal/jira"
 	"github.com/schotek/malachi/ui/internal/signin"
+	"github.com/schotek/malachi/ui/internal/tasks"
 )
 
 // The state the window draws, written after every change of the
@@ -234,6 +235,9 @@ type AllDayState struct {
 	Lanes      int      `json:"lanes"`
 	TotalLanes int      `json:"totalLanes"`
 	Bars       []AllDay `json:"bars"`
+	// Tasks are the days' lines of tasks under the bars, one per day (a
+	// day without tasks null); nil none (tasks.go).
+	Tasks []*TaskLine `json:"tasks"`
 }
 
 // AllDay is a bar of the all-day row.
@@ -323,6 +327,8 @@ type MonthCell struct {
 	More     int         `json:"more"`
 	MoreText string      `json:"moreText"`
 	All      []MonthPill `json:"all"`
+	// Task is the day's line of tasks under its pills (nil none).
+	Task *TaskLine `json:"task"`
 }
 
 // MonthBar is a bar across days of a week row.
@@ -396,6 +402,24 @@ func (b *Bridge) State() State {
 	}
 	for _, v := range calendar.Views {
 		s.Views = append(s.Views, ViewEntry{Nick: v.Nick(), Title: calendar.ViewTitle(v, tr)})
+	}
+	// The Tasks view is not one of the calendar's views in the window: the
+	// window's bar shows it beside Calendar (Main.qml).
+	if b.tasks.shown {
+		// The Tasks view: its own list, heading and search; the
+		// calendar's sidebar stays.
+		tc := b.ensureTasks()
+		// The bar as the Board's: the view's name, under it the
+		// scope and its open tasks ("Today · 4 tasks").
+		s.View, s.Page, s.Title = tasks.ViewNick, tasks.ViewNick, tasks.ViewTitle(tr)
+		s.Subtitle = tc.Title() + " · " + tasks.TaskCount(b.openTasksShown(), tr)
+		s.Loading, s.Selection, s.Filter = false, "", filterName(calendarctl.FilterNone)
+		s.Search = SearchState{Text: b.tasks.search, Active: b.tasks.search != "", Pending: b.tasks.search != "" && !b.tasks.hasFound,
+			Total: len(b.tasks.found)}
+		s.Banner = b.banner()
+		s.Sidebar = b.sidebar(colors)
+		s.Agenda, s.Results = ListState{Entries: []ListEntry{}}, ListState{Entries: []ListEntry{}}
+		return s
 	}
 	s.Banner = b.banner()
 	s.Empty = b.empty()
@@ -680,7 +704,8 @@ func (b *Bridge) grid(day bool, colors colorTable, now time.Time) *GridState {
 	}
 
 	bars, lanes := calendar.AllDayLanes(occ, days, loc, declined)
-	g.AllDay = AllDayState{Caption: calendar.AllDay(tr), Lanes: min(lanes, allDayMaxLanes), TotalLanes: lanes, Bars: []AllDay{}}
+	g.AllDay = AllDayState{Caption: calendar.AllDay(tr), Lanes: min(lanes, allDayMaxLanes), TotalLanes: lanes, Bars: []AllDay{},
+		Tasks: b.weekTaskLines(days)}
 	for _, bar := range bars {
 		// Bars in further lanes are not drawn; the Agenda and the Month
 		// list them.
@@ -753,6 +778,10 @@ func (b *Bridge) month(colors colorTable, now time.Time) *MonthState {
 	occ := c.Occurrences()
 	declined := c.ShowDeclined()
 	height := b.monthRowHeight
+	var byDay map[api.Date][]api.Task
+	if len(grid.Cells) > 0 {
+		byDay = b.rangeTaskDays(grid.Cells[0].Day, calendar.AddDays(grid.Cells[len(grid.Cells)-1].Day, 1))
+	}
 
 	m := &MonthState{Title: calendar.MonthYearText(grid.Month, env), Headers: calendar.WeekdayHeaders(weekStart, env),
 		RowHeight: height, Rows: []MonthRow{}}
@@ -777,14 +806,26 @@ func (b *Bridge) month(colors colorTable, now time.Time) *MonthState {
 				Visible: height <= 0 || monthNumberLine+(s.Lane+1)*monthPillLine <= height})
 		}
 		row.Filled = height > 0
+		var lines [7]*TaskLine
+		withTasks := false
+		for col := range 7 {
+			if c, ok := tasks.MonthCell(byDay[calendar.DateOf(days[col], loc)], b.taskSnapshotLists(), now, b.taskEnv()); ok {
+				lines[col], withTasks = b.taskLine(c), true
+			}
+		}
 		if row.Filled {
 			row.Capacity = calendar.CellCapacity(float64(height-monthNumberLine), monthPillLine, row.Lanes, monthPillLine)
+			if withTasks {
+				// The line of tasks takes a pill's place.
+				row.Capacity = max(0, row.Capacity-1)
+			}
 		}
 		for col := range 7 {
 			cell := grid.Cells[r*7+col]
 			mc := MonthCell{Date: dateText(cell.Day), Number: calendar.DayText(cell.Day, env),
 				Label: calendar.LongDateText(cell.Day, env), Heading: calendar.WeekdayDateText(cell.Day, env),
-				Today: cell.Today, InMonth: cell.InMonth, Weekend: cell.Weekend, Pills: []MonthPill{}, All: []MonthPill{}}
+				Today: cell.Today, InMonth: cell.InMonth, Weekend: cell.Weekend, Pills: []MonthPill{}, All: []MonthPill{},
+				Task: lines[col]}
 			if row.Filled {
 				shown, more := calendar.CellItems(occ, cell.Day, row.Capacity, loc, declined)
 				for _, p := range shown {

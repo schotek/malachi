@@ -38,7 +38,7 @@ using Malachi.Core.Toolbars;
 namespace Malachi.Core.Settings;
 
 /// <summary>The typed settings facade.</summary>
-public sealed class SettingsStore : IDisposable
+public sealed partial class SettingsStore : IDisposable
 {
     /// <summary>The largest mark-read delay in seconds; the gschema's range.</summary>
     public const int MarkReadDelayMax = 60;
@@ -48,6 +48,9 @@ public sealed class SettingsStore : IDisposable
 
     /// <summary>The largest text zoom in percent; the gschema's range.</summary>
     public const int TextZoomMax = 200;
+
+    /// <summary>The largest "Hide Done Tasks" in days; tasks-hide-done-days' range (Go TasksHideDoneDaysMax).</summary>
+    public const int TasksHideDoneDaysMax = 365;
 
     /// <summary>The step of the text zoom control.</summary>
     public const int TextZoomStep = 10;
@@ -115,6 +118,9 @@ public sealed class SettingsStore : IDisposable
         new(SettingsKey.CalendarView, "calendar-view", "s", "week", choices: Nicks<Cal.View>.All),
         new(SettingsKey.ContactsSuggestScope, "contacts-suggest-scope", "s", "account", choices: ContactBook.ScopeNicks),
         new(SettingsKey.AccountServicesDismissed, "account-services-dismissed", "as", Array.Empty<string>()),
+        new(SettingsKey.TasksInCalendar, "tasks-in-calendar", "b", true),
+        new(SettingsKey.TasksHideDoneDays, "tasks-hide-done-days", "i", 7, minimum: 0, maximum: TasksHideDoneDaysMax),
+        new(SettingsKey.CalendarTasksView, "calendar-tasks-view", "b", false),
         new(SettingsKey.ToolbarMail, "toolbar-mail", "as", Array.Empty<string>()),
         new(SettingsKey.ToolbarBoardList, "toolbar-board-list", "as", Array.Empty<string>()),
         new(SettingsKey.ToolbarBoardFlow, "toolbar-board-flow", "as", Array.Empty<string>()),
@@ -657,6 +663,46 @@ public sealed class SettingsStore : IDisposable
     {
         get => GetStringList(SettingsKey.AccountServicesDismissed);
         set => SetStringList(SettingsKey.AccountServicesDismissed, value);
+    }
+
+    // The tasks' display settings (Preferences → Calendar → Tasks; Go
+    // settings.Store TasksInCalendar, TasksHideDoneDays).
+
+    /// <summary>"Tasks in Week and Month" (<c>tasks-in-calendar</c>); written only when it changed.</summary>
+    public bool TasksInCalendar
+    {
+        get => GetBoolean(SettingsKey.TasksInCalendar);
+        set => SetBoolean(SettingsKey.TasksInCalendar, value);
+    }
+
+    /// <summary>
+    /// "Hide Done Tasks" in days, 0 keeps them (<c>tasks-hide-done-days</c>);
+    /// written only when it changed, a value outside the gschema's range
+    /// ignored (not clamped, as Go's SetTasksHideDoneDays).
+    /// </summary>
+    public int TasksHideDoneDays
+    {
+        get => GetInt32(SettingsKey.TasksHideDoneDays);
+        set
+        {
+            if (value is >= 0 and <= TasksHideDoneDaysMax)
+            {
+                SetInt32(SettingsKey.TasksHideDoneDays, value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The Tasks view was shown last (<c>calendar-tasks-view</c>; macOS
+    /// Settings.calendarTasksView, Omarchy's keyTasksView): true when the
+    /// view shows, false when the user goes from it to the calendar; a window
+    /// that opens in the Calendar opens the Tasks view while it is true
+    /// (<see cref="Malachi.Core.Tasks.Tsk.OpensTasksView"/>). Written only when it changed.
+    /// </summary>
+    public bool CalendarTasksView
+    {
+        get => GetBoolean(SettingsKey.CalendarTasksView);
+        set => SetBoolean(SettingsKey.CalendarTasksView, value);
     }
 
     // Toolbars (ui/internal/toolbar, docs/plans/toolbar-customization.md §17)

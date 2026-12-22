@@ -230,7 +230,8 @@ SignInRoute signInRoute(const Account *account, signin::Kind kind, ErrorCode rea
         // preferences like a mail account's.
         if (account->config.kind == AccountKind::Jira && editsPassword(kind, reason))
             return SignInRoute::JiraToken;
-        if (account->config.kind == AccountKind::Eway)
+        // eWay-CRM's and a web storage's sign-in is their assistant's.
+        if (account->config.kind == AccountKind::Eway || account->config.kind == AccountKind::Storage)
             return SignInRoute::EwayEditor;
         if (account->config.kind == AccountKind::Ai)
             return SignInRoute::AIKey;

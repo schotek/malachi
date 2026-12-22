@@ -9,7 +9,7 @@
 // message_window.go; compose.blp's compose.send and compose.save; the
 // window.close of the Escape shortcut controllers; accounts_reorder.go's
 // Ctrl+Up/Down; the primary menu's F10, GtkWindow's own key; the
-// calendar's keys.go ShowCalendarKey and New Event; win.undo of
+// calendar's keys.go ShowCalendarKey and New Event; macOS's newTask:; win.undo of
 // window/undo.go; Print, macOS's ⌘P), plus the Windows keys
 // for Reply, Reply All and Forward (macOS's reply:, replyAll:, forward:).
 
@@ -48,6 +48,12 @@ public enum ShortcutCommand
     /// Board.Allows says whether it runs.
     /// </summary>
     NewEvent,
+
+    /// <summary>
+    /// New Task (Ctrl+Shift+T, macOS's ⌃⌘N File ▸ New Task): the main
+    /// window in every mode.
+    /// </summary>
+    NewTask,
 
     /// <summary>Opens the primary menu (window.blp's MenuButton with primary: true, F10).</summary>
     MainMenu,

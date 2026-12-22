@@ -19,6 +19,7 @@ import (
 
 	"github.com/schotek/malachi/backend/pkg/api"
 	"github.com/schotek/malachi/ui/internal/calendar"
+	"github.com/schotek/malachi/ui/internal/tasks"
 )
 
 // The Week and Day views (docs/calendar.md §5.3, §6.5 G11) in the page's
@@ -111,6 +112,8 @@ type weekInput struct {
 	showDeclined bool
 	colors       map[api.CalendarID]int
 	today        time.Time
+	// taskLines are the days' lines of tasks (calendar_tasks.go).
+	taskLines []*tasks.CellLine
 }
 
 // weekBlock is one block of the grid.
@@ -343,6 +346,7 @@ func (v *calendarWeek) update() {
 	v.now = time.Now()
 	in := &weekInput{days: c.Range().Days(), occurrences: c.Occurrences(), showDeclined: c.ShowDeclined(),
 		colors: v.page.colorIndex, today: calendar.StartOfDay(v.now, env.Loc)}
+	in.taskLines = v.page.w.weekTaskLines(in.days)
 	v.scrollMinute = calendar.ScrollMinute(c.Snapshot().Preferences.WorkingHours)
 	if v.input == nil || !reflect.DeepEqual(*v.input, *in) {
 		if v.input == nil || !sameDays(v.input.days, in.days) {
@@ -390,7 +394,7 @@ func (v *calendarWeek) build(env calendar.Env, selection string) {
 		}
 		l.SetText(calendar.TimeText(time.Date(d.Year(), d.Month(), d.Day(), i+1, 0, 0, 0, env.Loc), env))
 	}
-	v.allDay.set(v.days, in.occurrences, in.showDeclined, selection)
+	v.allDay.set(v.days, in.occurrences, in.showDeclined, selection, in.taskLines)
 
 	for _, b := range v.blocks {
 		v.removeOverlay(b.button)

@@ -11,7 +11,8 @@ import MalachiCore
 /// which `MainWindowController` validates and titles as it does in the menu
 /// bar (Comment, Unstar, Cancel Sending, Save N Messages to eWay-CRM…).
 /// Move To lists the account's
-/// folders; Create Rule from Message… opens the rule editor prefilled from
+/// folders; Create Task… opens New Task prefilled from the message
+/// (`MainWindowController.createTask`); Create Rule from Message… opens the rule editor prefilled from
 /// the message (`AppRules.createRule`); Change Status and the Assistant are
 /// the menu bar's submenus,
 /// made afresh (a menu has one supermenu), each kept alive by its item.
@@ -36,6 +37,7 @@ enum MessageContextMenu {
         .crmOpen: Action.crmOpen,
         .crmEditLinks: Action.crmEditLinks,
         .crmRemove: Action.crmRemove,
+        .createTask: Action.createTask,
     ]
 
     /// The menu of the selected rows (one or several; `flags` combined);
@@ -46,7 +48,9 @@ enum MessageContextMenu {
         let transitions = IssueTransitionMenu(state: state) { IssueTransitionMenu.keyWindowSubject() }
         var model = ContextMenu.MessageState(
             flags: flags, draft: mailbox.model.inDrafts(s), changeStatus: rows.count == 1 && transitions.isOffered,
-            assistant: state.assistant.shown)
+            // A draft without a copy in the folder yet is no message: only
+            // Edit and Trash.
+            assistant: state.assistant.shown && !flags.pending)
         // eWay-CRM: the rows' shown messages, as the toolbar's button.
         model.setCrm(state.crm.offer(rows.map(\.message), conversations: Set(rows.filter(\.thread).map(\.message.id))))
         // Mail rules: one row of a mail account outside the outbox, drafts
@@ -56,8 +60,13 @@ enum MessageContextMenu {
             && state.rules.canCreateRule(from: s, role: role, account: mailbox.model.account(s.accountId))
         // Print (docs/plans/toolbar-customization.md §8, P4 as changed):
         // the window's printMail:, at most Printing.maxMessages rows.
+        // Create Task… (docs/plans/tasks.md U15): one message (or a
+        // conversation row's newest member), not a Jira event; the outbox
+        // and drafts are left out by `messageItems`.
+        model.offerTask = rows.count == 1
+            && Tasks.offersFromMessage(s, outbox: flags.outbox, drafts: model.draft)
         model.offerPrint = true
-        model.print = rows.count <= Printing.maxMessages
+        model.print = !flags.pending && rows.count <= Printing.maxMessages
         let labels = ContextMenu.Labels(comment: flags.comment, flagged: flags.flagged, outbox: flags.outbox, count: rows.count)
         // The folder all are in (Move To greys it out); none when they
         // differ (a search).

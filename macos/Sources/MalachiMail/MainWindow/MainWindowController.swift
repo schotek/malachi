@@ -175,6 +175,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The Calendar mode's controller, page and toolbar, made on first use
     /// (MainWindowController+Calendar).
     let calendarExtras = CalendarWindowExtras()
+    /// The Calendar's Tasks view: its controller, toolbar, detail and
+    /// editor, made on first use (Tasks/TasksIntegration).
+    let tasksExtras = TasksWindowExtras()
     /// What had the keyboard in the board when the window went back to
     /// Mail, given it back on the next entry.
     weak var boardResponder: NSResponder?
@@ -338,6 +341,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         w.delegate = self
         modeKeyMonitor = installModeKeys()
+        tasksExtras.keyMonitor = installTasksKeys()
         w.toolbar = mailToolbar
         BoardToolbar.keepSidebarToggle(in: mailToolbar)
         // The GTK sizes are window sizes, header bars included: the frame
@@ -562,8 +566,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// The mode switches of every toolbar, the ones made so far
     /// (MainWindowController+Mode keeps their selection in step).
-    var modeSwitches: [NSToolbarItemGroup] {
-        [toolbarDelegate.modeItem, calendarExtras.toolbar?.modeItem].compactMap { $0 }
+    var modeSwitches: [ModeSwitchItem] {
+        [toolbarDelegate.modeItem, calendarExtras.toolbar?.modeItem, tasksExtras.toolbar?.modeItem].compactMap { $0 }
             + (boardToolbarsMade ? boardToolbars.modeItems : [])
     }
 
@@ -875,13 +879,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         case Action.moveToFolder: return f.move
         case Action.printMail:
             switch mode {
-            case .mail: return f.on && f.count <= Printing.maxMessages
+            case .mail: return f.on && !f.pending && f.count <= Printing.maxMessages
             case .calendar: return messageActions != nil
             case .board: return false
             }
         // A message not in the Outbox, and the chosen Claude app can read
         // the mail (ui/internal/assistant `Pick`, no fallback).
-        case Action.askAssistant: return f.on && !f.outbox && state.assistant.pick(needsBridge: true).ok
+        case Action.askAssistant: return f.on && !f.outbox && !f.pending && state.assistant.pick(needsBridge: true).ok
         case Action.summarizeUnread:
             return (messageActions?.canSummarizeUnread ?? false) && state.assistant.pick(needsBridge: true).ok
         // The List's detail actions: on the selected case.
@@ -890,6 +894,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         case Action.boardTrash: return boardHasDetail && board.view.detail.map { boardActions.canDelete($0.id) } == true
         case Action.boardReply: return boardHasDetail && board.view.detail.map { boardActions.canReply($0.id) } == true
         case Action.boardTriage: return triageClickable
+        // The tasks (Tasks/TasksMailLinks.swift): one message in Mail.
+        case Action.createTask: return taskMessage != nil
         default: return nil
         }
     }
@@ -917,7 +923,7 @@ extension MainWindowController: NSUserInterfaceValidations {
                 let current = state.hooks.messageFilter?() ?? .all
                 menuItem.state = FilterMenu.tag(current) == menuItem.tag ? .on : .off
             case Action.setWindowMode:
-                menuItem.state = mode.rawValue == menuItem.tag ? .on : .off
+                menuItem.state = modeSwitchIndex == menuItem.tag ? .on : .off
             case Action.setBoardStyle:
                 validateBoardStyle(menuItem)
             case Action.askAssistant:

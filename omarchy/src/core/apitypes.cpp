@@ -131,6 +131,8 @@ AccountKind accountKindFromName(const QString &name) {
         return AccountKind::Eway;
     if (name == QLatin1String("ai"))
         return AccountKind::Ai;
+    if (name == QLatin1String("storage"))
+        return AccountKind::Storage;
     return AccountKind::Unknown;
 }
 
@@ -169,6 +171,7 @@ bool Account::showsInMail() const {
     case AccountKind::CalDav:
     case AccountKind::Eway:
     case AccountKind::Ai:
+    case AccountKind::Storage:
         return false;
     case AccountKind::Unknown:
     case AccountKind::Imap:

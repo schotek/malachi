@@ -52,6 +52,15 @@ var AllowedTools = []string{
 	// Events the user adds from a card (EventProposalTool): the panel's
 	// conversation only.
 	EventProposalTool,
+	// The tasks' read-only tools (TaskTools, docs/plans/tasks.md): the
+	// panel's conversation only.
+	"list_task_lists",
+	"list_tasks",
+	"get_task",
+	"search_tasks",
+	// Tasks the user adds from a card (TaskProposalTool): the panel's
+	// conversation only.
+	TaskProposalTool,
 	// The user's profile (ProfileTools): the panel's conversation only.
 	"get_user_profile",
 	"propose_profile_note",
@@ -68,10 +77,25 @@ var CalendarTools = []string{
 	"list_invitations",
 }
 
+// TaskTools are the tasks' read-only bridge tools the panel's
+// conversation may run (they are part of AllowedTools; the board's triage
+// and a suggested reply do not get them).
+var TaskTools = []string{
+	"list_task_lists",
+	"list_tasks",
+	"get_task",
+	"search_tasks",
+}
+
 // EventProposalTool proposes events the user adds from a card in the
 // panel (docs/plans/assistant-event-proposals.md): the panel's
 // conversation only (AllowedTools), never triage or a suggested reply.
 const EventProposalTool = "propose_event"
+
+// TaskProposalTool proposes tasks the user adds from a card in the panel
+// (docs/plans/tasks.md U17): the panel's conversation only (AllowedTools),
+// never triage or a suggested reply.
+const TaskProposalTool = "propose_task"
 
 // ProfileTools are the bridge's profile tools the panel's conversation
 // may use (AllowedTools); never a one-shot request, triage or a suggested

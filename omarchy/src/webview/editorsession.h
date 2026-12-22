@@ -221,6 +221,9 @@ signals:
     // Pasted plain text that looks like Markdown is held back; answer with
     // answerPaste(id, html), once. Without a receiver it is pasted as it is.
     void pasteRequested(int id, const QString &text);
+    // A picture was pasted: the clipboard holds it (pasteImageRequested of
+    // the channel).
+    void pasteImageRequested();
     // The view should take the keyboard.
     void focusRequested();
     // There is no editor: no profile, the document failed to load, or its

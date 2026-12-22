@@ -102,7 +102,7 @@ func main() {
 		mgr.Assistant = assist
 		// A click on an attachment tile of a compose window previews it
 		// as the tiles of a message do.
-		mgr.PreviewAttachment = window.PreviewDraftAttachment(log)
+		mgr.PreviewAttachment, mgr.WritePrivateFile = window.PreviewDraftAttachment(log), window.WriteOpenFile
 		mgr.OnSent = func(text string) {
 			if mainWin != nil {
 				// A short confirmation: the outbox folder and the "sent"

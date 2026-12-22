@@ -5,7 +5,9 @@
 // ui/internal/integrations/integrations.go (ShowsInAccounts,
 // ShowsInIntegrations, Split, Page, FullOrder, MailIcon, JiraIcon,
 // CalDAVIcon, EwayIcon, AIIcon, Section, LocalKind, Service, BadgeTexts,
-// ClientID, Badges, Catalog, CatalogSection, Offered, Editor, Row, RowFor,
+// ClientID, Badges, Catalog, CatalogWithStorage, StorageService,
+// StorageIcon, CatalogSection, Offered, Editor, Row, RowFor,
+// WithoutStorageEditor, storageSubtitle,
 // ClaudeState, ChatGPTState, LocalRow, LocalKinds, LocalConnected,
 // LocalRows, LocalRowFor, ClaudeAppTexts, ClaudeAppText, RegisterSwitch,
 // RegisterSwitchFor, PageTexts, Texts).
@@ -14,8 +16,9 @@
 // which lists the mail accounts (kind imap, the empty kind, and graph),
 // and Integrations, which lists every other account — the services beside
 // the mail, today Jira (kind jira), CalDAV calendars (kind caldav),
-// eWay-CRM (kind eway) and AI provider accounts (kind ai,
-// docs/plans/ai-api.md D3); a kind added later lands there by itself — and
+// eWay-CRM (kind eway), AI provider accounts (kind ai,
+// docs/plans/ai-api.md D3) and web storage (kind storage, docs/api.md
+// §4.24); a kind added later lands there by itself — and
 // the catalogue of services that can be added: one group, the services
 // first and then the AI, which a capsule tells apart (docs/plans/ai-api.md
 // §7.2). The AI section also names three
@@ -70,6 +73,9 @@ public static class Integrations
 
     /// <summary>integrations.EwayIcon: an eWay-CRM account's (CrmRules.Icon; Adwaita has no CRM icon).</summary>
     public const string EwayIcon = Crm.CrmRules.Icon;
+
+    /// <summary>integrations.StorageIcon: a web storage account's (kind storage).</summary>
+    public const string StorageIcon = "folder-remote-symbolic";
 
     /// <summary>
     /// integrations.AIIcon: the icon of an AI provider account and of the
@@ -181,6 +187,14 @@ public static class Integrations
 
         /// <summary>EditorChatGPT: the settings of ChatGPT (Codex): Continue with ChatGPT, where Codex is, the model.</summary>
         ChatGpt,
+
+        /// <summary>
+        /// EditorStorage: a web storage account's assistant in its edit mode
+        /// (StorageWizardController): the folder, Sign In Again. A client
+        /// that does not offer web storage yet shows no Edit button for it
+        /// (<see cref="WithoutStorageEditor"/>).
+        /// </summary>
+        Storage,
     }
 
     /// <summary>
@@ -563,6 +577,29 @@ public static class Integrations
     /// </summary>
     public static IReadOnlyList<Service> Catalog() => [.. Services(), .. AiServices()];
 
+    /// <summary>
+    /// integrations.CatalogWithStorage: <see cref="Catalog"/> with the web
+    /// storage (<see cref="StorageService"/>) as the last of the services
+    /// (docs/plans/web-storage.md W6: Catalog itself has none).
+    /// </summary>
+    public static IReadOnlyList<Service> CatalogWithStorage() => [.. Services(), StorageService(), .. AiServices()];
+
+    /// <summary>
+    /// integrations.StorageService: the catalogue entry of a web storage
+    /// account (kind storage, docs/api.md §4.24): one folder of a Nextcloud
+    /// or another WebDAV server (StorageWizardController).
+    /// </summary>
+    public static Service StorageService() => new()
+    {
+        Section = Section.Services,
+        Kind = AccountKind.Storage,
+        // TRANSLATORS: Preferences → Integrations: the name of the service (a Nextcloud or WebDAV server) in the list of services that can be added.
+        Name = L10n.T("Web Storage"),
+        // TRANSLATORS: Preferences → Integrations: what a web storage account brings: Malachi Mail uses one folder of it.
+        Description = L10n.T("Nextcloud and WebDAV: one folder for Malachi Mail"),
+        Icon = StorageIcon,
+    };
+
     /// <summary>integrations.CatalogSection: the entries of one section of the catalogue, in its order.</summary>
     public static IReadOnlyList<Service> CatalogSection(Section section) =>
         [.. Catalog().Where(s => s.Section == section)];
@@ -745,6 +782,17 @@ public static class Integrations
                 // TRANSLATORS: %s is the AI provider account's name; its API key leaves the keyring with it.
                 removeBody = L10n.T("%s will be removed from Malachi Mail, and its API key with it.", title);
                 break;
+            case AccountKind.Storage:
+                (icon, editor, editLabel) = (StorageIcon, Editor.Storage, L10n.T("Edit Account"));
+                offersSwitch = false;
+                if (title.Length == 0)
+                {
+                    title = host;
+                }
+                subtitle = StorageSubtitle(a, host);
+                // TRANSLATORS: %s is the web storage account's name (or its server's host); the files on the server are not deleted.
+                removeBody = L10n.T("%s will be removed from Malachi Mail. The files on the server stay.", title);
+                break;
             default:
                 (icon, editor, editLabel) = (MailIcon, Editor.None, "");
                 // TRANSLATORS: %s is the account's name.
@@ -764,6 +812,36 @@ public static class Integrations
             EditLabel = editLabel,
             RemoveBody = removeBody,
         };
+    }
+
+    /// <summary>
+    /// integrations.WithoutStorageEditor: <paramref name="r"/> without its
+    /// Edit button when it is a web storage account's
+    /// (<see cref="Editor.Storage"/>): what a client that does not offer web
+    /// storage yet shows, so that an account added by another client can
+    /// still be removed.
+    /// </summary>
+    public static Row WithoutStorageEditor(Row r)
+    {
+        ArgumentNullException.ThrowIfNull(r);
+        return r.Editor == Editor.Storage ? r with { Editor = Editor.None, EditLabel = "" } : r;
+    }
+
+    // integrations.storageSubtitle: "<host> · <folder>" of a web storage
+    // account, the folder "/" for the file root; the host alone without a
+    // configuration.
+    private static string StorageSubtitle(Account a, string host)
+    {
+        if (a.Config.Storage is not { } storage)
+        {
+            return host;
+        }
+        var folder = Jira.Clean(storage.Folder);
+        if (folder.Length == 0)
+        {
+            folder = "/";
+        }
+        return host.Length == 0 ? folder : host + " · " + folder;
     }
 
     /// <summary>integrations.Texts: the Integrations page's texts.</summary>
@@ -1031,6 +1109,12 @@ public static class Integrations
         if (kind == AccountKind.Eway)
         {
             return Crm.CrmRules.ServiceHost(a);
+        }
+        if (kind == AccountKind.Storage)
+        {
+            return a.Config.Storage is { } storage && UrlSyntax.Parse(storage.ServerUrl.Trim()) is { } su
+                ? Jira.Clean(CodePoints.ToLower(UrlSyntax.SplitHostPort(su.Rest.Host).Host))
+                : "";
         }
         if (kind != AccountKind.CalDAV || a.Config.CalDAV is not { } caldav || UrlSyntax.Parse(caldav.ServerUrl.Trim()) is not { } u)
         {

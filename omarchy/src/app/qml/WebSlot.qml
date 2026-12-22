@@ -125,4 +125,12 @@ Item {
         // A picture of a card: the main window's menu of its part.
         onImageMenuRequested: function (url) { mail.showImageMenu(url) }
     }
+    // The same page with the pictures downloaded since (the box's
+    // revision grew): the document does not change, so the view is told
+    // to load it again and ask for its pictures anew.
+    Connections {
+        target: slot.target
+        ignoreUnknownSignals: true
+        function onRevisionChanged() { view.changed() }
+    }
 }

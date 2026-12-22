@@ -81,6 +81,20 @@ const (
 	// expired, the daemon restarted, or it never existed; docs/api.md
 	// §4.18).
 	CodeEventProposalNotFound ErrorCode = 1114
+	// CodeTaskNotFound: no stored task with that id (deleted, its list
+	// gone or its account's tasks switched off; docs/api.md §4.23).
+	CodeTaskNotFound ErrorCode = 1115
+	// CodeTaskListNotFound: no task list with that id (§4.23).
+	CodeTaskListNotFound ErrorCode = 1116
+	// CodeTaskProposalNotFound: no task proposal with that id (it
+	// expired, the daemon restarted, or it never existed; §4.18).
+	CodeTaskProposalNotFound ErrorCode = 1117
+	// CodeRemoteFolderNotFound: the folder of a storage account (or the
+	// path storage.browse got) does not exist on the server (§4.24).
+	CodeRemoteFolderNotFound ErrorCode = 1118
+	// CodeSyncGroupNotFound: the instance is in no sync group, or the
+	// storage folder syncGroup.join names holds none (§4.25).
+	CodeSyncGroupNotFound ErrorCode = 1119
 
 	// 1200–1299: authentication.
 	CodeAuthRequired ErrorCode = 1200 // credentials missing or token expired; see notify.authRequired
@@ -103,6 +117,15 @@ const (
 	// the current consent text (AIConfig.Consent below
 	// AssistantConsentVersion), so no session starts (docs/api.md §4.18).
 	CodeAssistantConsentRequired ErrorCode = 1207
+	// CodeTasksConsentRequired: the account's sign-in does not allow
+	// tasks access; Error.Data is a TasksConsentRequiredData.
+	CodeTasksConsentRequired ErrorCode = 1208
+	// CodeSyncGroupLocked: the instance is in a sync group whose key it
+	// does not know: syncGroup.unlock with the password (§4.25).
+	CodeSyncGroupLocked ErrorCode = 1209
+	// CodeSyncGroupWrongPassword: the password does not open the sync
+	// group (§4.25).
+	CodeSyncGroupWrongPassword ErrorCode = 1210
 
 	// 1300–1399: network and remote servers.
 	CodeOffline      ErrorCode = 1300
@@ -126,6 +149,25 @@ const (
 	// CodeContactConflict: the contact changed on the server since the
 	// revision the write names; Error.Data is a ContactConflictData.
 	CodeContactConflict ErrorCode = 1308
+	// CodeTaskConflict: the task changed on the server since the version
+	// the write names; Error.Data is a TaskConflictData.
+	CodeTaskConflict ErrorCode = 1309
+	// CodeRemoteAccessDenied: the web storage refused the operation for
+	// these credentials (403: no right to read or write there; §4.24).
+	CodeRemoteAccessDenied ErrorCode = 1310
+	// CodeRemoteQuotaExceeded: the web storage is full for this user (507;
+	// §4.24).
+	CodeRemoteQuotaExceeded ErrorCode = 1311
+	// CodeSyncGroupFormatUnsupported: the sync group was made by a newer
+	// Malachi Mail in a format this daemon does not read (§4.25).
+	CodeSyncGroupFormatUnsupported ErrorCode = 1312
+	// CodeSyncGroupExists: syncGroup.create, but the storage folder holds
+	// a group already (join it instead; §4.25).
+	CodeSyncGroupExists ErrorCode = 1313
+	// CodeSyncGroupCorrupt: a file of the sync group does not open or
+	// does not make sense (damaged, written with another key, or rolled
+	// back; §4.25).
+	CodeSyncGroupCorrupt ErrorCode = 1314
 
 	// 1400–1499: local storage.
 	CodeStorageError    ErrorCode = 1400
@@ -178,6 +220,10 @@ const (
 	// tools, which the purpose needs (the provider refused the tool
 	// definitions); the one-shot purposes without tools still work.
 	CodeAssistantToolsUnsupported ErrorCode = 1513
+	// CodeTaskListReadOnly: the task list or the task cannot be changed
+	// by the user (§4.23); Error.Data is a TaskListReadOnlyData with the
+	// reason.
+	CodeTaskListReadOnly ErrorCode = 1514
 )
 
 // String returns the stable symbolic name of the code.
@@ -189,67 +235,82 @@ func (c ErrorCode) String() string {
 }
 
 var codeNames = map[ErrorCode]string{
-	CodeParseError:                "parseError",
-	CodeInvalidRequest:            "invalidRequest",
-	CodeMethodNotFound:            "methodNotFound",
-	CodeInvalidParams:             "invalidParams",
-	CodeInternalError:             "internalError",
-	CodeNotImplemented:            "notImplemented",
-	CodeInvalidArgument:           "invalidArgument",
-	CodeConflict:                  "conflict",
-	CodeCancelled:                 "cancelled",
-	CodeUnavailable:               "unavailable",
-	CodeUnauthenticated:           "unauthenticated",
-	CodeReadOnly:                  "readOnly",
-	CodeInvitationsUnavailable:    "invitationsUnavailable",
-	CodeAccountNotFound:           "accountNotFound",
-	CodeFolderNotFound:            "folderNotFound",
-	CodeMessageNotFound:           "messageNotFound",
-	CodeThreadNotFound:            "threadNotFound",
-	CodeDraftNotFound:             "draftNotFound",
-	CodeAttachmentNotFound:        "attachmentNotFound",
-	CodeCaseNotFound:              "caseNotFound",
-	CodeCalendarNotFound:          "calendarNotFound",
-	CodeEventNotFound:             "eventNotFound",
-	CodeCrmItemNotFound:           "crmItemNotFound",
-	CodeContactNotFound:           "contactNotFound",
-	CodeAddressBookNotFound:       "addressBookNotFound",
-	CodeRuleNotFound:              "ruleNotFound",
-	CodeAuthRequired:              "authRequired",
-	CodeAuthFailed:                "authFailed",
-	CodeKeyringError:              "keyringError",
-	CodeOAuthClientMissing:        "oauthClientMissing",
-	CodeCalendarConsentRequired:   "calendarConsentRequired",
-	CodeCrmSignInUnsupported:      "crmSignInUnsupported",
-	CodeContactsConsentRequired:   "contactsConsentRequired",
-	CodeOffline:                   "offline",
-	CodeNetworkError:              "networkError",
-	CodeServerError:               "serverError",
-	CodeTLSError:                  "tlsError",
-	CodeServerTimeout:             "serverTimeout",
-	CodeMessageGone:               "messageGone",
-	CodeEventGone:                 "eventGone",
-	CodeCrmDuplicate:              "crmDuplicate",
-	CodeContactConflict:           "contactConflict",
-	CodeStorageError:              "storageError",
-	CodeMigrationFailed:           "migrationFailed",
-	CodeMalformedMessage:          "malformedMessage",
-	CodeSanitizeFailed:            "sanitizeFailed",
-	CodeAttachmentTooBig:          "attachmentTooBig",
-	CodePartNotFound:              "partNotFound",
-	CodePartNotDownloaded:         "partNotDownloaded",
-	CodeUnsubscribeFailed:         "unsubscribeFailed",
-	CodeQuoteNotFound:             "quoteNotFound",
-	CodeMalformedCalendar:         "malformedCalendar",
-	CodeRecurrenceUnsupported:     "recurrenceUnsupported",
-	CodeAddressBookReadOnly:       "addressBookReadOnly",
-	CodeRevocationFailed:          "revocationFailed",
-	CodeAssistantSessionNotFound:  "assistantSessionNotFound",
-	CodeEventProposalNotFound:     "eventProposalNotFound",
-	CodeAssistantConsentRequired:  "assistantConsentRequired",
-	CodeAssistantUnavailable:      "assistantUnavailable",
-	CodeAssistantSessionBusy:      "assistantSessionBusy",
-	CodeAssistantToolsUnsupported: "assistantToolsUnsupported",
+	CodeParseError:                 "parseError",
+	CodeInvalidRequest:             "invalidRequest",
+	CodeMethodNotFound:             "methodNotFound",
+	CodeInvalidParams:              "invalidParams",
+	CodeInternalError:              "internalError",
+	CodeNotImplemented:             "notImplemented",
+	CodeInvalidArgument:            "invalidArgument",
+	CodeConflict:                   "conflict",
+	CodeCancelled:                  "cancelled",
+	CodeUnavailable:                "unavailable",
+	CodeUnauthenticated:            "unauthenticated",
+	CodeReadOnly:                   "readOnly",
+	CodeInvitationsUnavailable:     "invitationsUnavailable",
+	CodeAccountNotFound:            "accountNotFound",
+	CodeFolderNotFound:             "folderNotFound",
+	CodeMessageNotFound:            "messageNotFound",
+	CodeThreadNotFound:             "threadNotFound",
+	CodeDraftNotFound:              "draftNotFound",
+	CodeAttachmentNotFound:         "attachmentNotFound",
+	CodeCaseNotFound:               "caseNotFound",
+	CodeCalendarNotFound:           "calendarNotFound",
+	CodeEventNotFound:              "eventNotFound",
+	CodeCrmItemNotFound:            "crmItemNotFound",
+	CodeContactNotFound:            "contactNotFound",
+	CodeAddressBookNotFound:        "addressBookNotFound",
+	CodeRuleNotFound:               "ruleNotFound",
+	CodeAuthRequired:               "authRequired",
+	CodeAuthFailed:                 "authFailed",
+	CodeKeyringError:               "keyringError",
+	CodeOAuthClientMissing:         "oauthClientMissing",
+	CodeCalendarConsentRequired:    "calendarConsentRequired",
+	CodeCrmSignInUnsupported:       "crmSignInUnsupported",
+	CodeContactsConsentRequired:    "contactsConsentRequired",
+	CodeOffline:                    "offline",
+	CodeNetworkError:               "networkError",
+	CodeServerError:                "serverError",
+	CodeTLSError:                   "tlsError",
+	CodeServerTimeout:              "serverTimeout",
+	CodeMessageGone:                "messageGone",
+	CodeEventGone:                  "eventGone",
+	CodeCrmDuplicate:               "crmDuplicate",
+	CodeContactConflict:            "contactConflict",
+	CodeStorageError:               "storageError",
+	CodeMigrationFailed:            "migrationFailed",
+	CodeMalformedMessage:           "malformedMessage",
+	CodeSanitizeFailed:             "sanitizeFailed",
+	CodeAttachmentTooBig:           "attachmentTooBig",
+	CodePartNotFound:               "partNotFound",
+	CodePartNotDownloaded:          "partNotDownloaded",
+	CodeUnsubscribeFailed:          "unsubscribeFailed",
+	CodeQuoteNotFound:              "quoteNotFound",
+	CodeMalformedCalendar:          "malformedCalendar",
+	CodeRecurrenceUnsupported:      "recurrenceUnsupported",
+	CodeAddressBookReadOnly:        "addressBookReadOnly",
+	CodeRevocationFailed:           "revocationFailed",
+	CodeAssistantSessionNotFound:   "assistantSessionNotFound",
+	CodeEventProposalNotFound:      "eventProposalNotFound",
+	CodeAssistantConsentRequired:   "assistantConsentRequired",
+	CodeAssistantUnavailable:       "assistantUnavailable",
+	CodeAssistantSessionBusy:       "assistantSessionBusy",
+	CodeAssistantToolsUnsupported:  "assistantToolsUnsupported",
+	CodeTaskNotFound:               "taskNotFound",
+	CodeTaskListNotFound:           "taskListNotFound",
+	CodeTaskProposalNotFound:       "taskProposalNotFound",
+	CodeTasksConsentRequired:       "tasksConsentRequired",
+	CodeSyncGroupLocked:            "syncGroupLocked",
+	CodeSyncGroupWrongPassword:     "syncGroupWrongPassword",
+	CodeTaskConflict:               "taskConflict",
+	CodeTaskListReadOnly:           "taskListReadOnly",
+	CodeRemoteFolderNotFound:       "remoteFolderNotFound",
+	CodeSyncGroupNotFound:          "syncGroupNotFound",
+	CodeRemoteAccessDenied:         "remoteAccessDenied",
+	CodeRemoteQuotaExceeded:        "remoteQuotaExceeded",
+	CodeSyncGroupFormatUnsupported: "syncGroupFormatUnsupported",
+	CodeSyncGroupExists:            "syncGroupExists",
+	CodeSyncGroupCorrupt:           "syncGroupCorrupt",
 }
 
 // Error is the JSON-RPC error object. It implements the Go error interface so

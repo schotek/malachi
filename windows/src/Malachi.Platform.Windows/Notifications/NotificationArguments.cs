@@ -26,6 +26,12 @@
 // which carries the toast's own pairs (For) and so opens the message as a
 // click on the toast does. Parse gives Accept and Remove from Calendar their
 // Invitation and no message: they answer the card without opening it.
+//
+// A task's reminder toast (docs/plans/tasks.md W4; GTK task_alerts.go's
+// app.task-alert-open, -done and -snooze with the (alert, task) target)
+// carries the reminder and its task, once for the toast and once for each
+// of its buttons (Done, Snooze a Day), the action saying which was clicked
+// (ForTaskAlert); Parse gives such a click its TaskAlert and no message.
 
 using System;
 using System.Collections.Generic;
@@ -59,6 +65,21 @@ public static class NotificationArguments
 
     /// <summary>A cancellation's toast's Remove from Calendar (Swift <c>REMOVE_FROM_CALENDAR</c>).</summary>
     public const string InvitationRemoveAction = "removeFromCalendar";
+
+    /// <summary>A task reminder toast's click: the task's detail (Go <c>task-alert-open</c>).</summary>
+    public const string TaskAlertOpenAction = "taskAlert";
+
+    /// <summary>A task reminder toast's Done (Go <c>task-alert-done</c>).</summary>
+    public const string TaskAlertDoneAction = "taskDone";
+
+    /// <summary>A task reminder toast's Snooze a Day (Go <c>task-alert-snooze</c>).</summary>
+    public const string TaskAlertSnoozeAction = "taskSnooze";
+
+    /// <summary>The key of a task reminder toast's reminder.</summary>
+    public const string TaskAlertKey = "taskAlertId";
+
+    /// <summary>The key of a task reminder toast's task.</summary>
+    public const string TaskKey = "taskId";
 
     /// <summary>The key of an alert toast's alert.</summary>
     public const string AlertKey = "alertId";
@@ -139,6 +160,23 @@ public static class NotificationArguments
     }
 
     /// <summary>
+    /// The pairs of a task's reminder toast (<paramref name="response"/>
+    /// <see cref="TaskAlertResponse.Open"/>) or of one of its buttons (Done,
+    /// Snooze a Day), in order: the action, the reminder, the task.
+    /// </summary>
+    public static IReadOnlyList<KeyValuePair<string, string>> ForTaskAlert(TaskAlertId alert, TaskId task, TaskAlertResponse response) =>
+    [
+        new(ActionKey, response switch
+        {
+            TaskAlertResponse.Done => TaskAlertDoneAction,
+            TaskAlertResponse.Snooze => TaskAlertSnoozeAction,
+            _ => TaskAlertOpenAction,
+        }),
+        new(TaskAlertKey, alert.Value ?? ""),
+        new(TaskKey, task.Value ?? ""),
+    ];
+
+    /// <summary>
     /// The activation of a click with <paramref name="arguments"/>, the
     /// pairs as the platform split them. The ids are kept when present and
     /// not empty; a click without them shows the main window. An alert
@@ -167,6 +205,10 @@ public static class NotificationArguments
         if (InvitationOf(values) is { } invitation)
         {
             return new NotificationActivation(null, null) { Invitation = invitation };
+        }
+        if (TaskAlertOf(values) is { } task)
+        {
+            return new NotificationActivation(null, null) { TaskAlert = task };
         }
         AccountId? accountId = values.TryGetValue(AccountKey, out var account) ? new AccountId(account) : default(AccountId?);
         MessageId? messageId = values.TryGetValue(MessageKey, out var message) ? new MessageId(message) : default(MessageId?);
@@ -202,6 +244,29 @@ public static class NotificationArguments
         var day = values.TryGetValue(DayKey, out var d) ? Rfc3339.Parse(d) : null;
         return new CalendarAlertActivation(
             r, new CalendarAlertId(alert), new CalendarEventId(ev), recurrence, new AccountId(values.GetValueOrDefault(AccountKey, "")), day);
+    }
+
+    // The reminder of a task reminder toast's click (one of its actions,
+    // with its reminder and task); null for any other click (go's
+    // ParseTaskAlertTarget: without both ids it is no reminder's).
+    private static TaskAlertActivation? TaskAlertOf(Dictionary<string, string> values)
+    {
+        if (!values.TryGetValue(ActionKey, out var action))
+        {
+            return null;
+        }
+        TaskAlertResponse? response = action switch
+        {
+            TaskAlertOpenAction => TaskAlertResponse.Open,
+            TaskAlertDoneAction => TaskAlertResponse.Done,
+            TaskAlertSnoozeAction => TaskAlertResponse.Snooze,
+            _ => null,
+        };
+        if (response is not { } r || !values.TryGetValue(TaskAlertKey, out var alert) || !values.TryGetValue(TaskKey, out var task))
+        {
+            return null;
+        }
+        return new TaskAlertActivation(r, new TaskAlertId(alert), new TaskId(task));
     }
 
     // The answer of an invitation toast's button; null for any other click.

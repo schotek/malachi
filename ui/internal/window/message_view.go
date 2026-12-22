@@ -717,7 +717,7 @@ func (w *Window) fetchMessage(acc api.AccountID, id api.MessageID, done func(*lo
 	if lm.account == "" {
 		lm.account = acc
 	}
-	if lm.complete() {
+	if lm.complete() || w.fillPending(id, lm) {
 		done(lm)
 		return
 	}

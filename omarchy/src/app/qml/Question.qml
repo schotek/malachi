@@ -63,7 +63,9 @@ Item {
                 objectName: "questionBody"
                 text: root.source.questionBody
                 color: theme.foreground
-                wrapMode: Text.WrapAnywhere
+                // A notice is a sentence; any other body may be one long
+                // subject or address.
+                wrapMode: root.source.questionNotice === true ? Text.Wrap : Text.WrapAnywhere
                 maximumLineCount: 8
                 elide: Text.ElideRight
                 Layout.fillWidth: true
@@ -102,6 +104,8 @@ Item {
                 layoutDirection: Qt.RightToLeft
                 KeyHint {
                     button: true
+                    // A notice has no yes.
+                    visible: label !== ""
                     action: "questionConfirm"
                     objectName: "questionConfirm"
                     keys: root.source.questionConfirmKey

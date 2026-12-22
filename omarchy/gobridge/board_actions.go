@@ -45,7 +45,8 @@ type BoardArgs struct {
 	None bool  `json:"none"`
 	// Confirmed: Delete's question was answered yes (trash).
 	Confirmed bool `json:"confirmed"`
-	// Commitment and Done are a promise's tick (setCommitmentDone).
+	// Commitment and Done are a promise's tick (setCommitmentDone); Done
+	// is also showCaseTask's.
 	Commitment string `json:"commitment"`
 	Done       bool   `json:"done"`
 	// Trash and Moved are an outcome taken back (undoArchive, with ID the
@@ -55,6 +56,9 @@ type BoardArgs struct {
 	// Key is an occurrence of the Today page's calendar (openCalendar,
 	// respondToday; "" for openCalendar: today).
 	Key string `json:"key"`
+	// Task is a task of the Today page's line (openTodayTasks; "" the
+	// Today group) or of a case's mark In Tasks (showCaseTask, with Done).
+	Task string `json:"task"`
 
 	// Part 4 (board_assistant.go, board_suggest.go, board_panes.go,
 	// board_prefs.go). Allowed answers the consent's question (consent);
@@ -224,6 +228,22 @@ func (b *BoardBridge) Action(name string, raw []byte) bool {
 			return b.addToCalendar(id)
 		}
 		return b.showDeadlineEvent(id)
+	case "addTaskFromDue", "addTaskFromItem":
+		// The detail's deadline and to-dos and the case's menu
+		// (board_tasks.go): on case id, else the selection.
+		id := board.CaseID(a.ID)
+		if id == "" {
+			id = c.State().Selection
+		}
+		if name == "addTaskFromDue" {
+			return b.addTaskFromDue(id)
+		}
+		return b.addTaskFromItem(id, a.Index)
+	case "openTodayTasks":
+		return b.openTodayTasks(a.Task)
+	case "showCaseTask":
+		// The mark In Tasks of a to-do or the deadline: Task, Done.
+		return b.showCaseTask(a.Task, a.Done)
 	case "openCalendar":
 		return b.openCalendar(a.Key)
 	case "respondToday":

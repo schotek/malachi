@@ -152,6 +152,10 @@ public final class ListController {
     /// compose window (window.go, the row-activated handler; drafts.go
     /// `openDraft`).
     public var onActivateDraft: (@MainActor (MessageSummary) -> Void)?
+    /// A first page replaced the pending drafts (`MailModel.setPending`):
+    /// what was cached of their rows is of the listing before
+    /// (`MessageCache.evictPendingDrafts`).
+    public var onPendingDraftsListed: (@MainActor () -> Void)?
     /// Several rows are selected (their number): the pane shows their
     /// count (selection.go `showSelectionPage`); `onSelectedRowChanged` and
     /// `onSelectedMessageChanged` announced nil just before.
@@ -303,10 +307,32 @@ public final class ListController {
                 self.mailbox.model.listErr = err
                 self.showListState()
             case .success(let res):
-                self.mailbox.model.setMessages(res.messages, page: res.page)
+                // A Drafts folder's drafts whose copy is no row yet: rows of
+                // their own (pending_drafts.go `mergePending`).
+                let shown = self.pendingShown()
+                let pending = self.mailbox.model.setPending(k, res.drafts ?? [])
+                self.mailbox.model.setMessages(PendingDraft.merge(messages: res.messages, pending), page: res.page)
+                self.onPendingDraftsListed?()
                 self.reconcile(.keep, announce: self.takeUndoReselect())
+                self.pendingListed(shown)
             }
         }
+    }
+
+    /// The pending draft the selected row shows, before a first page
+    /// replaces it; nil for any other selection.
+    private func pendingShown() -> Draft? {
+        selectedRow.flatMap { mailbox.model.pendingDraft($0.message.id) }
+    }
+
+    /// The first page with its pending drafts is in the list
+    /// (pending_drafts.go `pendingListed`): the pane shows the selected one
+    /// as it is now, when the page brought another version of it.
+    private func pendingListed(_ before: Draft?) {
+        guard let before, let row = selectedRow, let now = mailbox.model.pendingDraft(row.message.id),
+              now.id == before.id, now != before else { return }
+        onSelectedRowChanged?(row)
+        onSelectedMessageChanged?(row.message)
     }
 
     /// Whether folder `k` is listed as conversations (thread.list): with
@@ -351,8 +377,15 @@ public final class ListController {
                 self.mailbox.model.listErr = err
                 self.showListState()
             case .success(let res):
-                self.mailbox.model.setThreads(k.isUnified ? res.threads.map(Unified.scopedConversation) : res.threads, page: res.page)
+                let shown = self.pendingShown()
+                let pending = self.mailbox.model.setPending(k, res.drafts ?? [])
+                self.mailbox.model.setThreads(
+                    k.isUnified
+                        ? res.threads.map(Unified.scopedConversation) : PendingDraft.merge(threads: res.threads, pending),
+                    page: res.page)
+                self.onPendingDraftsListed?()
                 self.reconcile(.keep, announce: self.takeUndoReselect())
+                self.pendingListed(shown)
                 self.fetchExpandedMembers()
                 self.announceSelectedMembers()
             }
@@ -984,11 +1017,7 @@ public final class ListController {
     /// Re-evaluates the per-message actions for the selected row
     /// (actions.go `refreshMessageActions`).
     public func refreshActionFlags() {
-        let rows = selectedRows
-        let f = rows.count > 1
-            ? Selection.combineAccounts(
-                rows.map { messageActionState($0, model: mailbox.model) }, accounts: rows.map { $0.message.accountId })
-            : messageActionState(rows.first, model: mailbox.model)
+        let f = selectionActionState(selectedRows, model: mailbox.model)
         guard f != actionFlags else { return }
         actionFlags = f
         onActionFlagsChanged?(f)
@@ -1098,6 +1127,12 @@ public final class ListController {
         if m.loading || m.listErr != nil {
             return
         }
+        if m.hasPending {
+            // The copy of a pending draft may be what arrived: the folder is
+            // listed again, without the draft the row stands for now.
+            loadMessages()
+            return
+        }
         if m.grouped {
             // Into its conversation row, or a new one at the top; without a
             // thread id (a daemon still linking) the list is asked again.
@@ -1166,10 +1201,17 @@ public final class ListController {
     /// and every listed one with drafts, ask thread.get again
     /// (`refetchMembers`), which brings their `draftCount` and drafts.
     /// Nothing in flat mode (no row shows a conversation) or for another
-    /// account than the listed folder's.
+    /// account than the listed folder's. The account's Drafts folder on show
+    /// is listed again instead, whatever the notification names: its drafts
+    /// without a row yet changed (pending_drafts.go `pendingDraftsChanged`);
+    /// one for the folder only (`listOnly`) asks for no conversation.
     public func refreshDrafts(_ n: DraftsChangedNotification) {
         let model = mailbox.model
-        guard model.grouped, !model.loading, let k = model.listFolder, listShowsAccount(k, n.accountId) else { return }
+        if model.listsDrafts(of: n.accountId), model.listFolder == model.selected {
+            loadMessages()
+            return
+        }
+        guard n.listOnly != true, model.grouped, !model.loading, let k = model.listFolder, listShowsAccount(k, n.accountId) else { return }
         var want = Set(n.threadIds.map { k.isUnified ? Unified.scopedThread($0, account: n.accountId) : $0 })
         if n.threadIds.isEmpty {
             if let row = selectedRow, row.thread, let tid = row.key.thread {

@@ -86,6 +86,13 @@ func (s *accountService) Add(ctx context.Context, p api.AccountAddParams) (*api.
 			return nil, err
 		}
 	}
+	if p.Config.Protocol() == api.AccountStorage {
+		// The password or the login session's app password, the user id
+		// and the folder, checked with the server (accounts_storage.go).
+		if err := s.b.prepareStorage(ctx, &p.Config, &p.Credentials, nil); err != nil {
+			return nil, err
+		}
+	}
 	if err := validateAccountConfig(&p.Config); err != nil {
 		return nil, err
 	}
@@ -149,6 +156,7 @@ func (s *accountService) Add(ctx context.Context, p api.AccountAddParams) (*api.
 		s.b.consumeSession(p.Credentials.OAuthSession)
 	}
 	unlock()
+	s.b.storage.consume(p.Credentials.StorageSession)
 	s.b.log.Info("account added", "id", a.ID, "signedIn", p.Credentials.OAuthSession != "")
 	if daemon && p.Credentials.OAuthSession == "" {
 		// No sign-in yet: open one now, so the syncer's authRequired
@@ -160,6 +168,7 @@ func (s *accountService) Add(ctx context.Context, p api.AccountAddParams) (*api.
 		s.b.Supervisor.Start(a)
 		s.b.Delivery.Start(a)
 	}
+	s.b.tasksFollow(a)
 	s.b.accountsChanged()
 	return &api.AccountAddResult{AccountID: id}, nil
 }
@@ -175,6 +184,9 @@ func checkCredentials(c api.AccountConfig, cr api.Credentials) error {
 	if _, daemon := daemonOAuth(c); cr.OAuthSession != "" && !daemon {
 		return api.NewError(api.CodeInvalidArgument, "oauthSession given but the account does not sign in through the backend (source daemon)")
 	}
+	if cr.StorageSession != "" && c.Protocol() != api.AccountStorage {
+		return api.NewError(api.CodeInvalidArgument, "storageSession given but the account is not a storage account")
+	}
 	return nil
 }
 
@@ -189,8 +201,12 @@ func (s *accountService) Remove(ctx context.Context, p api.AccountRemoveParams) 
 	// a download (message.download) can write into a half-deleted account;
 	// Stop on an unknown id is a no-op. What the downloads held in memory
 	// goes with them.
+	// A storage account's app password is revoked once the account is
+	// gone (accounts_storage.go): its configuration is read first.
+	removed, _ := s.b.store.GetAccount(ctx, string(p.AccountID))
 	s.b.Supervisor.Stop(string(p.AccountID))
 	s.b.Delivery.Stop(string(p.AccountID))
+	s.b.tasks.Stop(string(p.AccountID))
 	s.b.dl.stopAccount(string(p.AccountID))
 	s.b.mem.dropAccount(string(p.AccountID))
 	// The mail an issue-tracker account hid in the mail accounts is shown
@@ -213,6 +229,12 @@ func (s *accountService) Remove(ctx context.Context, p api.AccountRemoveParams) 
 	s.b.cancelReauth(string(p.AccountID))
 	s.b.dropTokenSource(string(p.AccountID))
 	s.b.dropGraphLimiter(string(p.AccountID))
+	if isStorageAccount(removed) && removed.Config.Storage != nil && removed.Config.Storage.AppPassword {
+		if pw, err := s.b.Keyring.Get(ctx, p.AccountID, auth.KeyPassword); err == nil {
+			s.b.revokeStorage(*removed.Config.Storage, pw)
+		}
+	}
+	s.b.storage.setStatus(p.AccountID, "")
 	for _, key := range []string{auth.KeyPassword, auth.KeyRefreshToken, oauth2flow.KeyGrantedScope} {
 		if err := s.b.Keyring.Delete(ctx, p.AccountID, key); err != nil && !errors.Is(err, api.ErrNotImplemented) {
 			s.b.log.Warn("delete account secret", "id", p.AccountID, "key", key, "err", err)
@@ -225,6 +247,7 @@ func (s *accountService) Remove(ctx context.Context, p api.AccountRemoveParams) 
 	s.b.notifyBoard(false, string(p.AccountID)) // its cases went with it
 	s.b.contactsChanged(string(p.AccountID))    // its address books too
 	s.b.rulesWritten()                          // its rules too
+	s.b.tasksAccountRemoved(ctx, string(p.AccountID))
 	s.b.accountsChanged()
 	return &api.AccountRemoveResult{}, nil
 }
@@ -247,11 +270,13 @@ func (s *accountService) SetEnabled(ctx context.Context, p api.AccountSetEnabled
 		} else {
 			s.b.Supervisor.Start(a)
 			s.b.Delivery.Start(a)
+			s.b.tasksFollow(a)
 		}
 		s.b.restartNeverStorePass(ctx)
 	} else {
 		s.b.Supervisor.Stop(string(p.AccountID))
 		s.b.Delivery.Stop(string(p.AccountID))
+		s.b.tasks.Stop(string(p.AccountID))
 		s.b.dl.stopAccount(string(p.AccountID))
 		s.b.mem.dropAccount(string(p.AccountID))
 	}
@@ -303,7 +328,8 @@ func (s *accountService) Update(ctx context.Context, p api.AccountUpdateParams) 
 		return nil, api.NewError(api.CodeInvalidArgument, "accountId is required")
 	}
 	caldavKind := p.Config.Protocol() == api.AccountCalDAV
-	if !caldavKind {
+	storageKind := p.Config.Protocol() == api.AccountStorage
+	if !caldavKind && !storageKind {
 		if err := validateAccountConfig(&p.Config); err != nil {
 			return nil, err
 		}
@@ -319,6 +345,20 @@ func (s *accountService) Update(ctx context.Context, p api.AccountUpdateParams) 
 		return nil, api.NewError(api.CodeAccountNotFound, "unknown account %q", p.AccountID)
 	case err != nil:
 		return nil, api.NewError(api.CodeStorageError, "%v", err)
+	}
+	if storageKind {
+		// The new credentials, or the stored ones of the same login, the
+		// user id and the folder (accounts_storage.go), then the usual
+		// rules.
+		if err := s.b.prepareStorage(ctx, &p.Config, &p.Credentials, &existing); err != nil {
+			return nil, err
+		}
+		if err := validateAccountConfig(&p.Config); err != nil {
+			return nil, err
+		}
+		if err := checkCredentials(p.Config, p.Credentials); err != nil {
+			return nil, err
+		}
 	}
 	if caldavKind {
 		// The principal and home set of the stored login, or what the
@@ -337,7 +377,8 @@ func (s *accountService) Update(ctx context.Context, p api.AccountUpdateParams) 
 		return nil, err
 	}
 	if p.Credentials.Password == "" && (secretMoves(existing.Config, p.Config) || calDAVSecretMoves(existing.Config, p.Config) ||
-		ewaySecretMoves(existing.Config, p.Config) || aiSecretMoves(existing.Config, p.Config)) {
+		ewaySecretMoves(existing.Config, p.Config) || aiSecretMoves(existing.Config, p.Config) ||
+		storageSecretMoves(existing.Config, p.Config)) {
 		// The stored secret belongs to another site (or kind): it is
 		// never sent to this one.
 		return nil, api.NewError(api.CodeInvalidArgument, "the account's new site or server needs its own password or token")
@@ -428,6 +469,10 @@ func (s *accountService) Update(ctx context.Context, p api.AccountUpdateParams) 
 		s.b.deleteRefreshToken(ctx, updated.ID, "the account's address, provider or client changed")
 	}
 	unlock()
+	s.b.storage.consume(p.Credentials.StorageSession)
+	if p.Credentials.Password != "" && updated.Config.Protocol() == api.AccountStorage {
+		s.b.storage.setStatus(p.AccountID, "") // checked with the server just now
+	}
 	if daemon && p.Credentials.OAuthSession == "" && (!wasDaemon || rebound) {
 		// Signed out now: a session waits at once, so the engines'
 		// authRequired carries its URL.
@@ -439,10 +484,12 @@ func (s *accountService) Update(ctx context.Context, p api.AccountUpdateParams) 
 	// before the engine starts again (D23).
 	s.b.dropCalendarCache(ctx, existing, updated)
 	s.b.dropContactsCache(ctx, existing, updated)
+	s.b.dropTasksCache(ctx, existing, updated)
 	if updated.Enabled {
 		s.b.Supervisor.Restart(updated)
 		s.b.Delivery.Restart(updated)
 	}
+	s.b.tasksFollow(updated)
 	// What an issue-tracker account does with its notification mail, its
 	// senders or its spaces may have changed.
 	s.b.issueAccountChanged(ctx, existing, updated)
@@ -533,6 +580,9 @@ func (s *accountService) Test(ctx context.Context, p api.AccountTestParams) (*ap
 	}
 	if p.Config.Protocol() == api.AccountAI {
 		return s.testAI(ctx, p)
+	}
+	if p.Config.Protocol() == api.AccountStorage {
+		return s.testStorage(ctx, p)
 	}
 	password := p.Credentials.Password
 	switch {
@@ -843,7 +893,7 @@ func validateAccountConfigFor(c *api.AccountConfig, forTest bool) error {
 	// CRM and its user name need not be one (docs/eway.md D2); an AI
 	// provider account has none either; every other kind has a mailbox or
 	// a sign-in address. A given address must still be one.
-	if c.Email != "" || (c.Protocol() != api.AccountEway && c.Protocol() != api.AccountAI) {
+	if c.Email != "" || (c.Protocol() != api.AccountEway && c.Protocol() != api.AccountAI && c.Protocol() != api.AccountStorage) {
 		if err := validateAddress(api.Address{Address: c.Email}); err != nil {
 			return err
 		}
@@ -865,7 +915,13 @@ func validateAccountConfigFor(c *api.AccountConfig, forTest bool) error {
 	if k := c.Protocol(); c.AI != nil && k != api.AccountAI {
 		return bad("ai settings do not apply to an %s account", k)
 	}
+	if k := c.Protocol(); c.Storage != nil && k != api.AccountStorage {
+		return bad("storage settings do not apply to an %s account", k)
+	}
 	if err := validateCalendarConfig(c); err != nil {
+		return err
+	}
+	if err := validateTasksConfig(c); err != nil {
 		return err
 	}
 	switch c.Protocol() {
@@ -953,8 +1009,12 @@ func validateAccountConfigFor(c *api.AccountConfig, forTest bool) error {
 		if err := validateAIConfig(c, !forTest); err != nil {
 			return err
 		}
+	case api.AccountStorage:
+		if err := validateStorage(c); err != nil {
+			return err
+		}
 	default:
-		return bad("kind must be imap, graph, jira, caldav, eway or ai")
+		return bad("kind must be imap, graph, jira, caldav, eway, ai or storage")
 	}
 
 	if c.SyncInterval != 0 && c.SyncInterval < api.SyncIntervalMin {

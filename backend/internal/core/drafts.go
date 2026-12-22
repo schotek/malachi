@@ -136,6 +136,11 @@ func (s *draftService) Save(ctx context.Context, p api.DraftSaveParams) (*api.Dr
 	if adoptLinked {
 		s.b.notifyBoard(false, row.AccountID)
 	}
+	if p.Assistant {
+		s.b.markAssistantDraft(row.AccountID, row.ID)
+	} else if d.ID != "" {
+		s.b.draftOpened(row.AccountID, row.ID) // the user's own edit
+	}
 	return &api.DraftSaveResult{
 		DraftID:     api.DraftID(row.ID),
 		Version:     row.Version,
@@ -147,6 +152,13 @@ func (s *draftService) Save(ctx context.Context, p api.DraftSaveParams) (*api.Dr
 }
 
 func (s *draftService) List(ctx context.Context, p api.DraftListParams) (*api.DraftListResult, error) {
+	if p.Assistant {
+		out, err := s.b.assistantDraftList(ctx, string(p.AccountID))
+		if err != nil {
+			return nil, err
+		}
+		return &api.DraftListResult{Drafts: out, Page: api.PageInfo{Total: len(out)}}, nil
+	}
 	if p.AccountID == "" {
 		return nil, api.NewError(api.CodeInvalidArgument, "accountId is required")
 	}
@@ -187,6 +199,7 @@ func (s *draftService) Get(ctx context.Context, p api.DraftGetParams) (*api.Draf
 	}
 	out := []api.Draft{toAPIDraft(d)}
 	s.b.decorateDrafts(ctx, string(p.AccountID), []store.Draft{d}, out)
+	s.b.draftOpened(d.AccountID, d.ID)
 	return &api.DraftGetResult{Draft: out[0]}, nil
 }
 
@@ -203,6 +216,25 @@ func (b *Backend) decorateDrafts(ctx context.Context, accountID string, rows []s
 		}
 	}
 	b.decorateCommentDrafts(ctx, accountID, rows, out)
+}
+
+// pendingDrafts are the drafts the listing of folderID carries beside its
+// rows (store.PendingDrafts), as draft.list lists them; nil for a folder
+// that is not a Drafts folder.
+func (b *Backend) pendingDrafts(ctx context.Context, accountID, folderID string) ([]api.Draft, error) {
+	rows, err := b.store.PendingDrafts(ctx, accountID, folderID, 0)
+	if err != nil {
+		return nil, api.NewError(api.CodeStorageError, "%v", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	out := make([]api.Draft, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toAPIDraft(r))
+	}
+	b.decorateDrafts(ctx, accountID, rows, out)
+	return out, nil
 }
 
 // Delete removes the draft and its attachments, and its copy in the

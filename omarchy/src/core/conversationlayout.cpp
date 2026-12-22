@@ -142,6 +142,19 @@ bool picturesArrived(const MessageBody *before, const MessageBody *now) {
     return before && now && before != now && before->messageId == now->messageId && before->remotePictures > 0;
 }
 
+bool PictureReloads::note(const QString &id, const std::shared_ptr<const MessageBody> &now) {
+    // A body that went for a while (fetched again after a download) keeps
+    // the one before, so that its successor is compared with it.
+    if (!now)
+        return false;
+    const std::shared_ptr<const MessageBody> before = m_bodies.value(id);
+    m_bodies.insert(id, now);
+    if (!picturesArrived(before.get(), now.get()))
+        return false;
+    m_revisions[id] += 1;
+    return true;
+}
+
 QString clampText(const QString &s, int n) {
     n = std::max(n, 0);
     if (s.size() <= n)

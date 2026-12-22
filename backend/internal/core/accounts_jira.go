@@ -196,7 +196,10 @@ func capabilitiesFor(c api.AccountConfig) []api.AccountCapability {
 		// The calendar capability does not flicker with consent or sync
 		// state (docs/calendar.md D16).
 		// Neither does contacts (docs/api.md §4.19).
-		return append(append([]api.AccountCapability{}, api.MailCapabilities...), api.CapabilityCalendar, api.CapabilityContacts)
+		// Nor does tasks (docs/api.md §4.23: an account without them is
+		// listed with its status).
+		return append(append([]api.AccountCapability{}, api.MailCapabilities...), api.CapabilityCalendar, api.CapabilityContacts,
+			api.CapabilityTasks)
 	case api.AccountCalDAV:
 		// Calendars and/or address books (CalDAVConfig.Contacts).
 		caps := []api.AccountCapability{}
@@ -206,11 +209,16 @@ func capabilitiesFor(c api.AccountConfig) []api.AccountCapability {
 		if c.CalDAV != nil && c.CalDAV.Contacts {
 			caps = append(caps, api.CapabilityContacts)
 		}
+		if tasksCapable(c) {
+			caps = append(caps, api.CapabilityTasks)
+		}
 		return caps
 	case api.AccountEway:
 		return []api.AccountCapability{api.CapabilityCrm}
 	case api.AccountAI:
 		return []api.AccountCapability{api.CapabilityAssistant}
+	case api.AccountStorage:
+		return []api.AccountCapability{api.CapabilityStorage}
 	case api.AccountJira:
 		return []api.AccountCapability{api.CapabilityComment, api.CapabilityForward, api.CapabilityTransition}
 	default:

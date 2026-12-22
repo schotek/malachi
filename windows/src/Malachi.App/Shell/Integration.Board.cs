@@ -134,6 +134,13 @@ public sealed partial class Integration
         // (board.linkEvent). Nothing is created before Save.
         OnAddToCalendar = BoardSamples ? null : AddDeadlineToCalendar,
         OnShowEvent = BoardSamples ? null : ShowDeadlineEvent,
+        // The tasks' ways in (MainWindow.TaskLinks.cs): Add to Tasks… and To
+        // Tasks… open New Task prefilled; the editor links the case after
+        // Save. The board's samples link only into the tasks' samples.
+        OnAddTaskFromItem = (c, item) => mainWindow.AddTaskFromCaseItem(c, BoardController.Source.Snapshot.Annotated, item),
+        OnAddTaskFromDue = c => mainWindow.AddTaskFromCaseDue(c, BoardController.Source.Snapshot.Annotated),
+        OnShowTask = mainWindow.RevealCaseTask,
+        TasksOffered = () => !BoardSamples || state.TasksSamples,
         CommentsOn = account => Mailbox.Model.Account(account)?.Can(Capability.Comment) == true,
         // As the compose window asks before it discards a message.
         ConfirmDiscard = () => state.Alerts.ConfirmDestructiveAsync(mainWindow, L10n.T("Discard this message?"), "", L10n.T("_Discard")),

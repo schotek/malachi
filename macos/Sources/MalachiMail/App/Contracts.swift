@@ -301,6 +301,11 @@ protocol EditorView: AnyObject {
     /// or nil for the text as it is. Without a handler the text is pasted
     /// as it is.
     var onPaste: (@MainActor (_ text: String, _ answer: @escaping @MainActor (String?) -> Void) -> Void)? { get set }
+    /// A picture was pasted (the bridge's "pasteImage", only in an
+    /// editable, ready document): the window reads it from the pasteboard
+    /// and inserts it as Insert Image does. Without a handler nothing goes
+    /// in (WebKit's paste would lose it on saving).
+    var onPasteImage: (@MainActor () -> Void)? { get set }
     /// The web content process died; the window may reload the last
     /// content on request.
     var onCrashed: (@MainActor () -> Void)? { get set }

@@ -88,4 +88,11 @@ Item {
             root.failed = true
         }
     }
+    // Another body with the same page (pictures downloaded since): the
+    // document property does not change, so the view is told to load it
+    // again and ask for its pictures anew.
+    Connections {
+        target: root.messageReader
+        function onHtmlRevisionChanged() { view.changed() }
+    }
 }

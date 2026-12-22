@@ -63,6 +63,12 @@ Item {
     // The member's strip of bulk mail (ConversationPane::cardRow,
     // reading::bulkRef); empty for personal mail.
     required property var bulk
+    // The bar of the pictures kept on the mail server only
+    // (ConversationPane::cardRow): {text, loading}; empty for none.
+    required property var pictures
+    // Grows when the member's pictures arrived: its view loads the page
+    // anew (the page is the same text).
+    required property int revision
 
     function px(n) { return Math.round(n * look.scale) }
 
@@ -302,6 +308,33 @@ Item {
                 Layout.fillWidth: true
             }
 
+            // The bar of the pictures kept on the mail server only
+            // (conversation_card.go makePicturesBar, after the bulk strip):
+            // Download Pictures downloads the member, and the card's view
+            // shows the pictures once they are in. It waits while the
+            // download runs.
+            RowLayout {
+                objectName: "cardPictures"
+                visible: row.kind === "card" && !row.folded && !!row.pictures && row.pictures.text !== undefined
+                Layout.fillWidth: true
+                spacing: row.px(14)
+                Txt {
+                    objectName: "cardPicturesText"
+                    text: (row.pictures && row.pictures.text) || ""
+                    color: theme.foreground
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                }
+                KeyHint {
+                    objectName: "cardDownloadPictures"
+                    button: true
+                    action: "downloadPictures"
+                    enabled_: !(row.pictures && row.pictures.loading)
+                    label: translator.plain(conversation.downloadPicturesLabel)
+                    onActivated: conversation.downloadPictures(row.messageId)
+                }
+            }
+
             // Folded: a preview of its text, which opens it.
             Txt {
                 visible: row.foldable && row.folded
@@ -444,6 +477,7 @@ Item {
                     messageId: row.messageId
                     html: row.html
                     prefix: row.prefix
+                    revision: row.revision
                     wantWeb: row.web
                 }
             }

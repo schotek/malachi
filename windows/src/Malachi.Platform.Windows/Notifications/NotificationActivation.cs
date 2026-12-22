@@ -9,7 +9,8 @@
 // message; it carries its alert instead (Alert), which the app hands to the
 // calendar's alerts. Accept and Remove from Calendar of an invitation's or a
 // cancellation's toast name no message either: they carry the invitation's
-// (Invitation), which the app answers without opening it.
+// (Invitation), which the app answers without opening it. A click on a
+// task's reminder toast names its reminder and task instead (TaskAlert).
 
 using Malachi.Core.Api;
 
@@ -28,4 +29,7 @@ public sealed record NotificationActivation(AccountId? AccountId, MessageId? Mes
 
     /// <summary>The answer of an invitation's or a cancellation's toast button; null for any other click.</summary>
     public InvitationActivation? Invitation { get; init; }
+
+    /// <summary>The reminder of a task's reminder toast's click; null for any other click.</summary>
+    public TaskAlertActivation? TaskAlert { get; init; }
 }

@@ -298,7 +298,8 @@ func (p *boardPage) renderDetailDue(d board.Detail) {
 		quote.AddCSSClass("dim-label")
 		p.dueBox.Append(quote)
 	}
-	if row := p.deadlineDetailRow(d); row != nil {
+	// Add to Calendar… and To Tasks…, or their marks (board_tasks.go).
+	if row := p.dueActionsRow(d); row != nil {
 		p.dueBox.Append(row)
 	}
 }
@@ -332,12 +333,14 @@ func (p *boardPage) renderDetailSummary(d board.Detail) {
 		head.SetXAlign(0)
 		head.AddCSSClass("heading")
 		box.Append(head)
-		for _, t := range d.Tasks {
+		// Each with Add to Tasks… or its task's mark (board_tasks.go).
+		items, marks := p.caseTaskMarks(d)
+		for i, t := range d.Tasks {
 			row := gtk.NewLabel("• " + t)
 			row.SetUseMarkup(false)
 			row.SetXAlign(0)
 			row.SetWrap(true)
-			box.Append(row)
+			box.Append(p.todoRow(d, row, items[i], marks[i]))
 		}
 	}
 	p.summaryBox.Append(box)

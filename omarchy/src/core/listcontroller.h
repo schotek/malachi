@@ -172,6 +172,11 @@ public:
     Q_INVOKABLE void toggleDateGroup(int itemIndex);
 
     QList<ListKey> selectedKeys() const { return m_selected; }
+    // The pending draft (core/pendingdraft.h) a row of a Drafts folder
+    // shows under messageId; nothing for a message's id.
+    std::optional<Draft> pendingDraft(const QString &messageId) const;
+    // Whether a selected row is a pending draft's.
+    bool pendingSelected() const;
     QList<ListRow> selectedRows() const;
     std::optional<ListRow> selectedRow() const; // exactly one row selected
     bool isSelected(const ListKey &key) const { return m_selectedSet.contains(key); }
@@ -265,6 +270,7 @@ private:
     void loadOfflineDays();
     void listFailed(const CallError &error);
     void reloadFailed();
+    QList<MessageSummary> takePending(const FolderKey &k, const QJsonArray &drafts);
     void fetchMembers(const QString &threadKey, bool quiet);
     void refetchReplies(const QString &threadKey);
     void fetchExpandedMembers();

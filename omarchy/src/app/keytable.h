@@ -88,7 +88,7 @@ struct Entry {
     // What the sheet shows in its column of keys: the first keys of the
     // entry, in the sheet's notation.
     const char *shown;
-    // The key of a hint beside the action ("#  Trash").
+    // The key of a hint beside the action ("d  Trash").
     const char *hint;
     // Every sequence the window answers to for it, as a Shortcut spells it.
     QStringList sequences;

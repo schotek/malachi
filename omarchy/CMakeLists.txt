@@ -91,6 +91,9 @@ file(GLOB malachi_gobridge_sources CONFIGURE_DEPENDS
   ${MALACHI_REPO_ROOT}/ui/internal/calendar/*.go
   ${MALACHI_REPO_ROOT}/ui/internal/calendarctl/*.go
   ${MALACHI_REPO_ROOT}/ui/internal/calendardata/*.go
+  ${MALACHI_REPO_ROOT}/ui/internal/tasks/*.go
+  ${MALACHI_REPO_ROOT}/ui/internal/tasksctl/*.go
+  ${MALACHI_REPO_ROOT}/ui/internal/tasksdata/*.go
   ${MALACHI_REPO_ROOT}/ui/internal/board/*.go
   ${MALACHI_REPO_ROOT}/ui/internal/capabilities/*.go
   ${MALACHI_REPO_ROOT}/ui/internal/client/*.go
@@ -119,6 +122,8 @@ file(GLOB malachi_gobridge_sources CONFIGURE_DEPENDS
   ${MALACHI_REPO_ROOT}/ui/internal/rules/*.go
   ${MALACHI_REPO_ROOT}/ui/internal/rulesctl/*.go
   ${MALACHI_REPO_ROOT}/ui/internal/printing/*.go
+  ${MALACHI_REPO_ROOT}/ui/internal/storagectl/*.go
+  ${MALACHI_REPO_ROOT}/ui/internal/syncctl/*.go
   ${MALACHI_REPO_ROOT}/backend/pkg/api/*.go)
 list(FILTER malachi_gobridge_sources EXCLUDE REGEX "_test\\.go$")
 # GOROOT is the go found at configure time's own: a version manager (mise)

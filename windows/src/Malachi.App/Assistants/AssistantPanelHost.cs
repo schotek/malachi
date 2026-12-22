@@ -59,6 +59,9 @@ internal sealed class AssistantPanelHost : IDisposable
     private readonly MailboxController mailbox;
     private readonly Malachi.Core.Boards.BoardObserverToken calendarToken;
 
+    // The task proposal cards follow the tasks source, once a card asked for its lists.
+    private Malachi.Core.Boards.BoardObserverToken? taskListsToken;
+
     /// <summary>
     /// The panel's conversation over <paramref name="state"/>, rendered by
     /// <paramref name="view"/>, following <paramref name="integration"/>'s
@@ -132,6 +135,28 @@ internal sealed class AssistantPanelHost : IDisposable
             },
             (ev, cal, saved) => state.EventEditors.OpenProposed(ev, cal, saved),
             r => Controller.OpenInCalendar?.Invoke(r));
+        // Tasks the assistant proposed (assistant_panel_task_proposal.go):
+        // the cards over the application's store, the lists of the
+        // application's tasks source (observed once a card asks), Edit… as a
+        // filled New Task window, Show in Tasks as the Tasks view.
+        Controller.ShowsTaskProposals = true;
+        view.AttachTaskProposals(
+            state.TaskProposals,
+            () =>
+            {
+                var source = state.TaskSource;
+                taskListsToken ??= source.Observe(change =>
+                {
+                    if (change.Kind == Malachi.Core.Tasks.TaskChangeKind.Snapshot)
+                    {
+                        view.RefreshTaskProposals();
+                    }
+                });
+                return source.Snapshot.Lists;
+            },
+            () => state.TaskOptions().Env,
+            (form, saved) => window.OpenTaskEditor(new TaskEditorRequest(null, form), _ => saved()),
+            (scope, task) => window.RevealTasks(scope, task));
         view.Attach(
             Controller,
             href => _ = reader.Links.OpenAsync(new ActivatedLink(href, href), [], window),
@@ -150,6 +175,8 @@ internal sealed class AssistantPanelHost : IDisposable
         calendarToken.Cancel();
         view.DetachProfile();
         view.DetachEventProposals();
+        view.DetachTaskProposals();
+        taskListsToken?.Cancel();
         Controller.Close();
     }
 
@@ -192,8 +219,8 @@ internal sealed class AssistantPanelHost : IDisposable
     private static AssistantPanelController.Context MessageContext(MessageSummary s) =>
         new(new AssistantSelection(s.AccountId.Value, [s.Id.Value]), 1, false, s.Subject, s.ThreadId?.Value ?? "");
 
-    // The list's selection as the panel's context; null for none or an
-    // Outbox message.
+    // The list's selection as the panel's context; null for none, an
+    // Outbox message or a pending draft.
     private AssistantPanelController.Context? SelectionContext()
     {
         var rows = list.SelectedRows;
@@ -201,7 +228,7 @@ internal sealed class AssistantPanelHost : IDisposable
         {
             return SeveralContext(rows);
         }
-        if (list.SelectedRow is not { } row || list.Mailbox.Model.InOutbox(row.Message))
+        if (list.SelectedRow is not { } row || !list.Mailbox.Model.IsMail(row.Message))
         {
             return null;
         }
@@ -236,7 +263,7 @@ internal sealed class AssistantPanelHost : IDisposable
         var count = 0;
         foreach (var r in rows)
         {
-            if (model.InOutbox(r.Message))
+            if (!model.IsMail(r.Message))
             {
                 return null;
             }
@@ -305,7 +332,7 @@ internal sealed class AssistantPanelHost : IDisposable
     /// </summary>
     public void RunAbout(AssistantAction action, MessageSummary s)
     {
-        if (list.Mailbox.Model.InOutbox(s))
+        if (!list.Mailbox.Model.IsMail(s))
         {
             return;
         }

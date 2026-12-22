@@ -28,6 +28,10 @@ func (w *Window) handleNotification(method string, params json.RawMessage) {
 	dispatchContacts(method, params)
 	dispatchRules(method, params)
 	dispatchAssistantUsage(method, params)
+	// The sync group's state and settings (syncgroup.go).
+	if w.syncGroup.notify(method, params) {
+		return
+	}
 	// A session of the daemon's assistant over an AI provider account
 	// (ai_provider.go): its events go to the session, nowhere else.
 	if w.assist != nil && w.assist.apiSessions != nil && w.assist.apiSessions.Handle(method, params) {
@@ -71,6 +75,7 @@ func (w *Window) handleNotification(method string, params json.RawMessage) {
 		w.compose.Invalidate()
 		w.loadAccounts()
 		w.modeAccountsChanged()
+		w.syncGroup.accountsChanged()
 		if w.assist != nil {
 			w.assist.RefreshProfile()
 			w.assist.AccountsChanged()
@@ -88,6 +93,7 @@ func (w *Window) handleNotification(method string, params json.RawMessage) {
 			w.log.Warn("bad notify.draftsChanged payload", "err", err)
 			return
 		}
+		w.refreshWaitingDrafts()
 		w.onDraftsChanged(n)
 	case api.NotifyContactsChanged:
 		// dispatchContacts above: the chips, the Contacts window and

@@ -399,6 +399,7 @@ func (w *Window) bindStatusBar(b *gtk.Builder) {
 	w.syncLabel = b.GetObject("sync_label").Cast().(*gtk.Label)
 	w.connIcon = b.GetObject("connection_icon").Cast().(*gtk.Image)
 	w.statusNote = b.GetObject("status_note").Cast().(*gtk.Label)
+	w.bindWaitingDrafts(b)
 }
 
 // statusTexts is the status bar's text and note for line in the shown

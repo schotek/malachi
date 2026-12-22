@@ -25,6 +25,13 @@
 // RuleEditorWindow.qml), Del its Remove Rule (asked first), Ctrl or Alt
 // with ↑ ↓ its place; their questions (owner "prefs") are asked here.
 //
+// The Sync page's rows are the sync group's (`syncGroup.state`,
+// app/syncbridge.h) through the model; what they open (Set Up Sync…,
+// Unlock…, Remove…, Resolve…, …) is a sheet of the group over this window
+// (SyncSheet.qml), which has the keyboard while it is open. The page has
+// no number key: Tab from Integrations reaches it, and the numbers stay
+// on the pages they were on.
+//
 // The Contacts page's rows are the Contacts bridge's (`contacts.prefsPage`,
 // app/contactsbridge.h) through the model: Space switches Sync Contacts
 // or a book, Enter is a consent row's Allow… (preferences_contacts.go).
@@ -62,7 +69,7 @@ ApplicationWindow {
 
     readonly property bool asking: pw.host.removeOpen || prefsQuestion.open || passwordPrompt.open
     // A text is being written in the sheet: its keys are the field's.
-    readonly property bool editing: textSheet.open || keyImport.open
+    readonly property bool editing: textSheet.open || keyImport.open || syncSheet.open
     // The main window's question (the Board's and the Assistant's consent
     // that a switch of this window asks) is asked over this window too:
     // under it, the user would not see it (GTK asks over the dialog).
@@ -80,10 +87,18 @@ ApplicationWindow {
         pw.dayIndex = 0
     }
 
+    // The keyboard goes to a sheet of Sync that is open as the window
+    // comes or comes back (the main window's bar opened it).
+    onActiveFocusItemChanged: {
+        if (syncSheet.open && activeFocusItem === sink)
+            Qt.callLater(syncSheet.takeFirst)
+    }
+
     onClosing: {
         // What was typed is saved as the page goes (prefsLeave).
         textSheet.drop()
         keyImport.cancel()
+        syncSheet.cancel()
         pw.host.closing()
     }
 
@@ -167,6 +182,13 @@ ApplicationWindow {
         if (i >= 0 && i < pw.prefs.pageIds.length)
             pw.prefs.currentPage = i
     }
+    // The pages' number keys by their ids: Sync, the page that came
+    // last, has none, and the others kept theirs.
+    readonly property var pageKeys: ({ general: "1", messageList: "2", accounts: "3", integrations: "4", rules: "5",
+                                       calendar: "6", contacts: "7", security: "8", ai: "9", board: "0" })
+    function pageById(id) {
+        pw.page(pw.prefs.pageIds.indexOf(id))
+    }
     function stepPage(delta) {
         const n = pw.prefs.pageIds.length
         pw.page((pw.prefs.currentPage + delta + n) % n)
@@ -213,6 +235,8 @@ ApplicationWindow {
     function goBack() {
         if (textSheet.open)
             textSheet.cancel()
+        else if (syncSheet.open)
+            syncSheet.cancel()
         else if (keyImport.open)
             keyImport.cancel()
         else if (help.open)
@@ -260,16 +284,16 @@ ApplicationWindow {
     }
 
     // --- the keys (app/keytable.h, section Preferences) -------------------------
-    Shortcut { sequence: "1"; enabled: pw.keys; onActivated: pw.page(0) }
-    Shortcut { sequence: "2"; enabled: pw.keys; onActivated: pw.page(1) }
-    Shortcut { sequence: "3"; enabled: pw.keys; onActivated: pw.page(2) }
-    Shortcut { sequence: "4"; enabled: pw.keys; onActivated: pw.page(3) }
-    Shortcut { sequence: "5"; enabled: pw.keys; onActivated: pw.page(4) }
-    Shortcut { sequence: "6"; enabled: pw.keys; onActivated: pw.page(5) }
-    Shortcut { sequence: "7"; enabled: pw.keys; onActivated: pw.page(6) }
-    Shortcut { sequence: "8"; enabled: pw.keys; onActivated: pw.page(7) }
-    Shortcut { sequence: "9"; enabled: pw.keys; onActivated: pw.page(8) }
-    Shortcut { sequence: "0"; enabled: pw.keys; onActivated: pw.page(9) }
+    Shortcut { sequence: "1"; enabled: pw.keys; onActivated: pw.pageById("general") }
+    Shortcut { sequence: "2"; enabled: pw.keys; onActivated: pw.pageById("messageList") }
+    Shortcut { sequence: "3"; enabled: pw.keys; onActivated: pw.pageById("accounts") }
+    Shortcut { sequence: "4"; enabled: pw.keys; onActivated: pw.pageById("integrations") }
+    Shortcut { sequence: "5"; enabled: pw.keys; onActivated: pw.pageById("rules") }
+    Shortcut { sequence: "6"; enabled: pw.keys; onActivated: pw.pageById("calendar") }
+    Shortcut { sequence: "7"; enabled: pw.keys; onActivated: pw.pageById("contacts") }
+    Shortcut { sequence: "8"; enabled: pw.keys; onActivated: pw.pageById("security") }
+    Shortcut { sequence: "9"; enabled: pw.keys; onActivated: pw.pageById("ai") }
+    Shortcut { sequence: "0"; enabled: pw.keys; onActivated: pw.pageById("board") }
     Shortcut { sequence: "Tab"; enabled: pw.keys; onActivated: pw.stepPage(1) }
     Shortcut { sequence: "Shift+Tab"; enabled: pw.keys; onActivated: pw.stepPage(-1) }
     Shortcut { sequence: "J"; enabled: pw.keys; onActivated: pw.moveRow(1) }
@@ -435,7 +459,7 @@ ApplicationWindow {
                         readonly property bool on: pw.prefs.currentPage === index
                         // The page's icon by its id (the table's prefsPage…);
                         // its number without the icons' font.
-                        readonly property string glyphId: ({ general: "prefsPageGeneral", messageList: "prefsPageMessageList", accounts: "prefsPageAccounts", integrations: "prefsPageIntegrations", rules: "prefsPageRules", calendar: "prefsPageCalendar", contacts: "prefsPageContacts", security: "prefsPageSecurity", ai: "prefsPageAi", board: "prefsPageBoard" })[pw.prefs.pageIds[index] || ""] || ""
+                        readonly property string glyphId: ({ general: "prefsPageGeneral", messageList: "prefsPageMessageList", accounts: "prefsPageAccounts", integrations: "prefsPageIntegrations", sync: "prefsPageSync", rules: "prefsPageRules", calendar: "prefsPageCalendar", contacts: "prefsPageContacts", security: "prefsPageSecurity", ai: "prefsPageAi", board: "prefsPageBoard" })[pw.prefs.pageIds[index] || ""] || ""
                         readonly property string glyph: actionStyle.iconFamily !== "" && glyphId !== "" ? actionStyle.glyph(glyphId) : ""
                         readonly property bool showIcon: head.stage > 0
                         readonly property bool showName: head.stage === 0 || (head.stage === 1 && on)
@@ -457,7 +481,7 @@ ApplicationWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: head.iconBox
                                 horizontalAlignment: Text.AlignHCenter
-                                text: pageTab.glyph !== "" ? pageTab.glyph : String((pageTab.index + 1) % 10)
+                                text: pageTab.glyph !== "" ? pageTab.glyph : (pw.pageKeys[pw.prefs.pageIds[pageTab.index] || ""] || "·")
                                 font.family: pageTab.glyph !== "" ? actionStyle.iconFamily : pw.font.family
                                 font.pixelSize: pageTab.glyph !== "" ? pw.px(15) : pw.font.pixelSize
                                 font.bold: pageTab.glyph === ""
@@ -579,22 +603,23 @@ ApplicationWindow {
                         readonly property real columnX: Math.round((width - columnWidth) / 2)
                         width: ListView.view ? ListView.view.width : 0
                         spacing: 0
-                        // The heading at the column's edge, the rows' titles
-                        // indented under it (Superwhisper's settings): small,
-                        // bold, written as given.
+                        // The heading at the column's edge, small dim
+                        // capitals, the rows' titles indented under it.
                         RowLayout {
                             Layout.leftMargin: groupHead.columnX
                             Layout.rightMargin: groupHead.columnX + pw.px(12)
-                            Layout.topMargin: pw.px(18)
+                            Layout.topMargin: pw.px(26)
                             Layout.bottomMargin: pw.px(6)
                             Layout.fillWidth: true
                             spacing: pw.px(10)
                             Txt {
                                 objectName: "groupHeading"
                                 text: section
-                                color: theme.foreground
+                                color: look.dim
                                 font.bold: true
-                                font.pixelSize: pw.px(12)
+                                font.pixelSize: pw.px(11)
+                                font.letterSpacing: 1.5
+                                font.capitalization: Font.AllUppercase
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
@@ -630,9 +655,6 @@ ApplicationWindow {
                     delegate: PreferenceRow {
                         width: ListView.view ? ListView.view.width : 0
                         current: rowId === pw.currentId
-                        // The last of its group: its tooltip does not lie
-                        // over the next group's heading.
-                        lastInGroup: ListView.nextSection !== ListView.section
                         dayIndex: pw.dayIndex
                         activateKeys: pw.host.keyOf("prefsActivate")
                         removeKeys: pw.host.keyOf("prefsRemove")
@@ -704,6 +726,10 @@ ApplicationWindow {
                 // Follows the rows: a value that changed changes the hints.
                 readonly property var row: rows.count >= 0 && pw.current >= 0 && pw.prefs ? pw.prefs.rowData(pw.currentId) : ({})
                 readonly property string kind: row.kind || ""
+                // The mouse's look: what the row's own buttons do, the
+                // foot does not repeat.
+                readonly property var rowButtons: actionStyle.icons && actionStyle.iconFamily !== ""
+                                                  ? (row.buttons || []) : []
                 KeyHint {
                     action: "prefsToggle"
                     visible: (parent.kind === "toggle" || parent.kind === "calendar" || parent.kind === "days"
@@ -733,10 +759,11 @@ ApplicationWindow {
                     button: true
                     action: "prefsActivate"
                     objectName: "activateHint"
-                    visible: parent.kind === "action" || parent.kind === "account" || parent.kind === "text"
-                             || parent.kind === "proposal" || parent.kind === "rule"
-                             || (parent.kind === "key" && (parent.row.actionLabel || "") !== "")
-                             || (parent.kind === "info" && (parent.row.actionLabel || "") !== "")
+                    visible: parent.rowButtons.filter(b => b !== "remove").length === 0
+                             && (parent.kind === "action" || parent.kind === "account" || parent.kind === "text"
+                                 || parent.kind === "proposal" || parent.kind === "rule"
+                                 || (parent.kind === "key" && (parent.row.actionLabel || "") !== "")
+                                 || (parent.kind === "info" && (parent.row.actionLabel || "") !== ""))
                     keys: pw.host.keyOf("prefsActivate")
                     label: translator.plain(parent.row.actionLabel || "")
                     destructive: parent.row.destructive === true
@@ -764,7 +791,7 @@ ApplicationWindow {
                 KeyHint {
                     button: true
                     action: "prefsEnable"
-                    visible: (parent.kind === "account") && !actionStyle.icons
+                    visible: parent.kind === "account" && parent.row.offersSwitch !== false && !actionStyle.icons
                     keys: pw.host.keyOf("prefsEnable")
                     // Omarchy catalog (omarchy/po)
                     label: qsTr("Pause or resume")
@@ -794,8 +821,9 @@ ApplicationWindow {
                     // An OpenPGP key's Remove Key… too (signed mail asks),
                     // and ChatGPT's Disconnect on Integrations (the
                     // window's question first).
-                    visible: parent.kind === "account" || parent.kind === "rule"
-                             || ((parent.kind === "key" || parent.kind === "action") && (parent.row.removeLabel || "") !== "")
+                    visible: parent.rowButtons.indexOf("remove") < 0
+                             && (parent.kind === "account" || parent.kind === "rule"
+                                 || ((parent.kind === "key" || parent.kind === "action") && (parent.row.removeLabel || "") !== ""))
                     keys: pw.host.keyOf("prefsRemove")
                     label: (parent.row.removeLabel || "") !== "" ? translator.plain(parent.row.removeLabel)
                                                                  : translator.plain(qsTr("Remove"))
@@ -1050,6 +1078,12 @@ ApplicationWindow {
         // Security → Import Key… (preferences_security.go importKey).
         KeyImportSheet {
             id: keyImport
+            anchors.fill: parent
+            onClosed: sink.forceActiveFocus()
+        }
+        // The sheets of Sync (ui/internal/syncctl).
+        SyncSheet {
+            id: syncSheet
             anchors.fill: parent
             onClosed: sink.forceActiveFocus()
         }

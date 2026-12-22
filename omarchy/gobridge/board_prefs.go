@@ -424,6 +424,20 @@ func prefChoice(title string, values []int, selected int, label func(int) string
 
 // prefsEnter: the Preferences page shows: the daemon's preferences asked
 // for should none have come yet, Claude Code's sign-in looked at again.
+// reloadPrefs reads the board's preferences again after a change of
+// every account (board.setPreferences here, in another window or on
+// another computer of the sync group): Preferences → AI → Board and the
+// automatic triage follow them. Preferences never read, or being written
+// (their answer brings the stored ones), are left.
+func (b *BoardBridge) reloadPrefs(n api.BoardChangedNotification) {
+	if b.prefs == nil || b.stopped || len(n.AccountIDs) > 0 {
+		return
+	}
+	if _, known := b.prefs.Current(); known && b.prefs.Idle() {
+		b.prefs.Load(nil)
+	}
+}
+
 func (b *BoardBridge) prefsEnter() bool {
 	if b.prefs == nil || b.stopped {
 		return false

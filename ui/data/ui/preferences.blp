@@ -80,6 +80,190 @@ Adw.PreferencesDialog preferences_dialog {
     Adw.PreferencesGroup integrations_available_group {}
   }
 
+  // Preferences → Sync (docs/plans/instance-sync.md §7, docs/api.md §4.25;
+  // window/syncgroup_page.go over the application's syncctl.Controller,
+  // window/syncgroup.go): the web storage of the sync group and Set Up
+  // Sync…, or the group: its status, this computer, the conflicts, the
+  // computers with Remove… (rows built in Go), what is shared and the
+  // group's actions. Its sheets are sync_sheet.blp. Every text is
+  // ui/internal/syncctl's, set in Go, so this page has no translatable
+  // strings; every name from another computer is plain text.
+  Adw.PreferencesPage sync_page {
+    name: "sync";
+    icon-name: "view-refresh-symbolic";
+
+    // Without a group: the storage account and Set Up Sync…; without a
+    // web storage account the sentence and Open Integrations.
+    Adw.PreferencesGroup sync_setup_group {
+      Adw.ActionRow sync_no_storage_row {
+        use-markup: false;
+
+        [suffix]
+        Button sync_open_integrations {
+          valign: center;
+        }
+      }
+
+      Adw.ComboRow sync_storage_row {
+        use-markup: false;
+      }
+
+      // Why a group ended without Leave (removed, a new password).
+      Adw.ActionRow sync_ended_row {
+        use-markup: false;
+
+        styles [
+          "warning",
+        ]
+      }
+
+      Adw.ActionRow sync_setup_row {
+        use-markup: false;
+
+        [suffix]
+        Button sync_setup_button {
+          valign: center;
+
+          styles [
+            "suggested-action",
+          ]
+        }
+      }
+    }
+
+    // The group: the last round, this computer, the conflicts, the
+    // changes that wait, the remembered key.
+    Adw.PreferencesGroup sync_status_group {
+      Adw.ActionRow sync_status_row {
+        use-markup: false;
+
+        [suffix]
+        Button sync_unlock_button {
+          valign: center;
+
+          styles [
+            "suggested-action",
+          ]
+        }
+
+        [suffix]
+        Button sync_now_button {
+          valign: center;
+        }
+      }
+
+      Adw.ActionRow sync_device_row {
+        use-markup: false;
+        subtitle-selectable: true;
+      }
+
+      Adw.ActionRow sync_conflicts_row {
+        use-markup: false;
+
+        [suffix]
+        Button sync_resolve_button {
+          valign: center;
+        }
+      }
+
+      Adw.ActionRow sync_waiting_row {
+        use-markup: false;
+      }
+
+      Adw.ActionRow sync_key_row {
+        use-markup: false;
+      }
+    }
+
+    // The computers of the group, a row each with Remove… (built in Go).
+    Adw.PreferencesGroup sync_devices_group {}
+
+    // What this computer shares: the switches of the scopes (shown for a
+    // daemon that knows them), their lines as subtitles.
+    Adw.PreferencesGroup sync_shared_group {
+      Adw.ActionRow sync_share_board_row {
+        use-markup: false;
+        activatable-widget: sync_share_board;
+
+        [suffix]
+        Switch sync_share_board {
+          valign: center;
+        }
+      }
+
+      Adw.ActionRow sync_share_settings_row {
+        use-markup: false;
+        activatable-widget: sync_share_settings;
+
+        [suffix]
+        Switch sync_share_settings {
+          valign: center;
+        }
+      }
+
+      Adw.ActionRow sync_share_tasks_row {
+        use-markup: false;
+        activatable-widget: sync_share_tasks;
+
+        [suffix]
+        Switch sync_share_tasks {
+          valign: center;
+        }
+      }
+    }
+
+    // Change Password…, Lock and Leave the Sync Group…; the progress and
+    // the last error under them.
+    Adw.PreferencesGroup sync_actions_group {
+      Box {
+        orientation: vertical;
+        spacing: 12;
+
+        Adw.WrapBox {
+          child-spacing: 6;
+          line-spacing: 6;
+
+          Button sync_change_password_button {}
+
+          Button sync_lock_button {}
+
+          Button sync_leave_button {
+            styles [
+              "destructive-action",
+            ]
+          }
+        }
+
+        Box sync_progress_box {
+          spacing: 6;
+
+          Spinner sync_progress_spinner {}
+
+          Label sync_progress_label {
+            wrap: true;
+            xalign: 0;
+            use-markup: false;
+
+            styles [
+              "dim-label",
+            ]
+          }
+        }
+
+        Label sync_error_label {
+          wrap: true;
+          wrap-mode: word_char;
+          xalign: 0;
+          use-markup: false;
+
+          styles [
+            "error",
+          ]
+        }
+      }
+    }
+  }
+
   // Preferences → Rules (docs/plans/rules.md R14, window/preferences_rules.go
   // bindRules over rulesctl.Controller): the mail rules in the order they
   // run. Every text is ui/internal/rules', set in Go, so this page has no

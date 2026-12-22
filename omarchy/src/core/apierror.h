@@ -48,6 +48,11 @@ enum class ErrorCode : int {
     RuleNotFound = 1112,
     AssistantSessionNotFound = 1113,
     EventProposalNotFound = 1114,
+    TaskNotFound = 1115,
+    TaskListNotFound = 1116,
+    TaskProposalNotFound = 1117,
+    RemoteFolderNotFound = 1118,
+    SyncGroupNotFound = 1119,
     // authentication
     AuthRequired = 1200,
     AuthFailed = 1201,
@@ -57,6 +62,9 @@ enum class ErrorCode : int {
     CrmSignInUnsupported = 1205,
     ContactsConsentRequired = 1206,
     AssistantConsentRequired = 1207,
+    TasksConsentRequired = 1208,
+    SyncGroupLocked = 1209,
+    SyncGroupWrongPassword = 1210,
     // network and remote servers
     Offline = 1300,
     NetworkError = 1301,
@@ -67,6 +75,12 @@ enum class ErrorCode : int {
     EventGone = 1306,
     CrmDuplicate = 1307,
     ContactConflict = 1308,
+    TaskConflict = 1309,
+    RemoteAccessDenied = 1310,
+    RemoteQuotaExceeded = 1311,
+    SyncGroupFormatUnsupported = 1312,
+    SyncGroupExists = 1313,
+    SyncGroupCorrupt = 1314,
     // local storage
     StorageError = 1400,
     MigrationFailed = 1401,
@@ -85,6 +99,7 @@ enum class ErrorCode : int {
     AssistantUnavailable = 1511,
     AssistantSessionBusy = 1512,
     AssistantToolsUnsupported = 1513,
+    TaskListReadOnly = 1514,
 };
 
 // The stable symbolic name of a code ("accountNotFound"); "unknown(N)" for

@@ -62,6 +62,17 @@ public sealed partial class CalendarContentView : UserControl
     /// <summary>Whether the window's assistant panel is here and unfolded.</summary>
     public bool AssistantShown => assistantOpen && AssistantHostGrid.Children.Count > 0;
 
+    /// <summary>The tasks' lines of the Week, the Day and the Month (the main window's).</summary>
+    internal CalendarTaskLines? TaskLines
+    {
+        get => Week.TaskLines;
+        set
+        {
+            Week.TaskLines = value;
+            Month.TaskLines = value;
+        }
+    }
+
     /// <summary>The view shown (none while the empty state shows).</summary>
     internal ICalendarView? Current => current;
 

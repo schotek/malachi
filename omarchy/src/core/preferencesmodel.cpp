@@ -15,6 +15,8 @@
 #include <QtGlobal>
 
 #include <cstddef>
+#include <tuple>
+#include <utility>
 
 namespace malachi {
 
@@ -23,10 +25,26 @@ namespace {
 // Rules and Calendar after Integrations, as in GTK's order of the tabs
 // (accounts, integrations, rules, …, calendar, contacts, …); Contacts
 // right after Calendar (preferences.blp); AI last, as GTK's last tab.
-enum Page { General, MessageList, Accounts, Integrations, Rules, Calendar, Contacts, Security, Ai, Board, PageCount };
+// Sync right after Integrations, where its web storage account is
+// (docs/plans/instance-sync.md §7).
+enum Page {
+    General,
+    MessageList,
+    Accounts,
+    Integrations,
+    Sync,
+    Rules,
+    Calendar,
+    Contacts,
+    Security,
+    Ai,
+    Board,
+    PageCount
+};
 
-const char *const pageIdList[PageCount] = {"general",  "messageList", "accounts", "integrations", "rules",
-                                           "calendar", "contacts",    "security", "ai",       "board"};
+const char *const pageIdList[PageCount] = {"general", "messageList", "accounts", "integrations",
+                                           "sync",    "rules",       "calendar", "contacts",
+                                           "security", "ai",         "board"};
 
 // contacts.Scopes in their order.
 const char *const suggestScopes[] = {Settings::SuggestAccount, Settings::SuggestAll};
@@ -191,6 +209,16 @@ QVariant PreferencesModel::data(const QModelIndex &index, int role) const {
         return r.removeLabel;
     case OutgoingRole:
         return r.outgoing;
+    case OffersSwitchRole:
+        return r.offersSwitch;
+    case ServiceRole:
+        return r.service;
+    case LineRole:
+        return r.line;
+    case GlyphRole:
+        return r.glyph;
+    case AttentionRole:
+        return r.attention;
     case UnavailableRole: {
         QStringList lines;
         for (qsizetype i = 0; i < r.options.size() && i < r.problems.size(); i++) {
@@ -240,6 +268,11 @@ QHash<int, QByteArray> PreferencesModel::roleNames() const {
         {RemoveLabelRole, "removeLabel"},
         {OutgoingRole, "outgoing"},
         {UnavailableRole, "unavailable"},
+        {OffersSwitchRole, "offersSwitch"},
+        {ServiceRole, "service"},
+        {LineRole, "line"},
+        {GlyphRole, "glyph"},
+        {AttentionRole, "attention"},
     };
 }
 
@@ -260,17 +293,23 @@ QStringList PreferencesModel::pages() const {
     QString contacts = m_contacts.value(QStringLiteral("title")).toString();
     if (contacts.isEmpty())
         contacts = tr.t(QStringLiteral("Contacts"));
+    // The Sync tab's is the sync group's (syncctl.PageTitle), the same
+    // msgid until its first state.
+    QString sync = m_sync.value(QStringLiteral("texts")).toMap().value(QStringLiteral("pageTitle")).toString();
+    if (sync.isEmpty())
+        sync = tr.t(QStringLiteral("Sync"));
     return {tr.t(QStringLiteral("General")),
             tr.t(QStringLiteral("Message List")),
             tr.t(QStringLiteral("Accounts")),
             integrations::texts(tr).title,
+            sync,
             rules,
             calendar,
             contacts,
             tr.c(QStringLiteral("preferences page"), QStringLiteral("Security")),
             tr.t(QStringLiteral("AI")),
             // Omarchy's own: the Board's settings on a page of their own
-            // (GTK has them on General), the tenth, on 0.
+            // (GTK has them on General), the last, on 0.
             tr.t(QStringLiteral("Board"))};
 }
 
@@ -407,6 +446,15 @@ void PreferencesModel::setRulesPage(const QVariantMap &page) {
         refresh();
 }
 
+void PreferencesModel::setSyncPage(const QVariantMap &state) {
+    const QString before = m_sync.value(QStringLiteral("texts")).toMap().value(QStringLiteral("pageTitle")).toString();
+    m_sync = state;
+    if (m_sync.value(QStringLiteral("texts")).toMap().value(QStringLiteral("pageTitle")).toString() != before)
+        emit pagesChanged();
+    if (m_page == Sync)
+        refresh();
+}
+
 void PreferencesModel::setContactsPage(const QVariantMap &page) {
     const QString before = m_contacts.value(QStringLiteral("title")).toString();
     m_contacts = page;
@@ -456,6 +504,9 @@ QList<PreferencesModel::Row> PreferencesModel::build() const {
         break;
     case Integrations:
         buildIntegrations(rows);
+        break;
+    case Sync:
+        buildSync(rows);
         break;
     case Rules:
         buildRules(rows);
@@ -691,6 +742,10 @@ void PreferencesModel::buildAccounts(QList<Row> &rows) const {
         r.signIn = at.data(AccountsPage::SignInRole).toBool();
         r.canMoveUp = at.data(AccountsPage::CanMoveUpRole).toBool();
         r.canMoveDown = at.data(AccountsPage::CanMoveDownRole).toBool();
+        r.line = at.data(AccountsPage::LineRole).toString();
+        r.glyph = integrations::serviceGlyph(AccountKind::Imap);
+        r.attention = at.data(AccountsPage::AttentionRole).toBool();
+        r.buttons = {QStringLiteral("edit"), QStringLiteral("remove")};
         rows << r;
     }
     if (n == 0 && m_accounts->loaded()) {
@@ -707,7 +762,10 @@ void PreferencesModel::buildAccounts(QList<Row> &rows) const {
     add.title = tr.t(QStringLiteral("Add Account"));
     add.kind = QStringLiteral("action");
     add.actionLabel = tr.t(QStringLiteral("Add Account"));
+    add.buttons = {QStringLiteral("add")};
     rows << add;
+    for (Row &r : rows)
+        r.service = true;
 }
 
 // integrations_page.go: the page's description over Connected Services
@@ -717,11 +775,13 @@ void PreferencesModel::buildAccounts(QList<Row> &rows) const {
 void PreferencesModel::buildIntegrations(QList<Row> &rows) const {
     const Catalog &tr = *m_catalog;
     const integrations::PageTexts t = integrations::texts(tr);
+    // Omarchy catalog (omarchy/po): the headings say what the group is for.
+    const QString mcpTitle = tr.t(QStringLiteral("Mail Access for AI (MCP)"));
+    const QString addTitle = tr.t(QStringLiteral("Add a Service"));
     if (!m_accounts->loadError().isEmpty()) {
         Row r;
         r.id = QString::fromLatin1(prefrow::AccountsError);
         r.group = t.connectedTitle;
-        r.groupDescription = t.description;
         r.title = m_accounts->loadError();
         r.kind = QStringLiteral("info");
         rows << r;
@@ -733,17 +793,20 @@ void PreferencesModel::buildIntegrations(QList<Row> &rows) const {
         r.accountId = o.value(QStringLiteral("accountId")).toString();
         r.id = QLatin1String(prefrow::AccountPrefix) + r.accountId;
         r.group = t.connectedTitle;
-        r.groupDescription = t.description;
         r.title = o.value(QStringLiteral("title")).toString();
         r.subtitle = o.value(QStringLiteral("subtitle")).toString();
         r.kind = QStringLiteral("account");
         r.value = o.value(QStringLiteral("enabled")).toBool();
         r.enabled = !o.value(QStringLiteral("busy")).toBool();
         r.status = o.value(QStringLiteral("status")).toString();
+        r.line = o.value(QStringLiteral("line")).toString();
+        r.glyph = o.value(QStringLiteral("glyph")).toString();
+        r.attention = o.value(QStringLiteral("attention")).toBool();
         r.badge = o.value(QStringLiteral("badge")).toString();
         r.actionLabel = tr.t(QStringLiteral("Edit…"));
         r.signIn = o.value(QStringLiteral("signIn")).toBool();
         r.editsCalendar = o.value(QStringLiteral("calendarPage")).toBool();
+        r.offersSwitch = o.value(QStringLiteral("offersSwitch"), true).toBool();
         r.buttons = {QStringLiteral("edit"), QStringLiteral("remove")};
         rows << r;
     }
@@ -759,10 +822,11 @@ void PreferencesModel::buildIntegrations(QList<Row> &rows) const {
         Row r;
         r.id = QString::fromLatin1(prefrow::ChatGPT);
         r.group = t.connectedTitle;
-        r.groupDescription = t.description;
         r.title = chatgpt.value(QStringLiteral("title")).toString();
         r.subtitle = chatgpt.value(QStringLiteral("subtitle")).toString();
         r.badge = chatgpt.value(QStringLiteral("badge")).toString();
+        r.line = r.subtitle.isEmpty() ? r.badge : r.badge + QStringLiteral(" · ") + r.subtitle;
+        r.glyph = integrations::serviceGlyph(AccountKind::Ai);
         r.kind = QStringLiteral("action");
         r.actionLabel = chatgpt.value(QStringLiteral("label")).toString();
         r.buttons = {QStringLiteral("edit")};
@@ -776,9 +840,9 @@ void PreferencesModel::buildIntegrations(QList<Row> &rows) const {
         Row r;
         r.id = QString::fromLatin1(prefrow::NoIntegrations);
         r.group = t.connectedTitle;
-        r.groupDescription = t.description;
         r.title = t.emptyTitle;
         r.subtitle = t.emptySubtitle;
+        r.line = r.subtitle;
         r.kind = QStringLiteral("info");
         rows << r;
     }
@@ -787,7 +851,7 @@ void PreferencesModel::buildIntegrations(QList<Row> &rows) const {
         auto info = [&](const QString &title) {
             Row r;
             r.id = QString::fromLatin1(prefrow::McpError);
-            r.group = t.mcpTitle;
+            r.group = mcpTitle;
             r.groupDescription = t.mcpDescription;
             r.title = title;
             r.kind = QStringLiteral("info");
@@ -806,10 +870,12 @@ void PreferencesModel::buildIntegrations(QList<Row> &rows) const {
                 client, name, m_mcp->known(), c && c->present, c && c->registered, tr);
             Row r;
             r.id = QLatin1String(prefrow::McpPrefix) + client;
-            r.group = t.mcpTitle;
+            r.group = mcpTitle;
             r.groupDescription = t.mcpDescription;
             r.title = name;
             r.subtitle = sw.subtitle;
+            r.line = r.subtitle;
+            r.glyph = integrations::serviceGlyph(AccountKind::Ai);
             r.kind = QStringLiteral("toggle");
             r.value = sw.on;
             // Insensitive while its own change runs, as GTK's switch.
@@ -823,14 +889,17 @@ void PreferencesModel::buildIntegrations(QList<Row> &rows) const {
     for (const integrations::Service &s : integrations::catalog(tr)) {
         // ChatGPT's entry before the AI providers' accounts, as in the
         // catalogue (integrations.Catalog), while it is not connected.
-        if (!chatgptOffered && s.kind != AccountKind::Jira && s.kind != AccountKind::CalDav) {
+        if (!chatgptOffered && s.kind != AccountKind::Jira && s.kind != AccountKind::CalDav &&
+            s.kind != AccountKind::Storage) {
             chatgptOffered = true;
             if (chatgptShown && !chatgptConnected) {
                 Row r;
                 r.id = QString::fromLatin1(prefrow::AddChatGPT);
-                r.group = t.availableTitle;
+                r.group = addTitle;
                 r.title = chatgpt.value(QStringLiteral("title")).toString();
                 r.subtitle = chatgpt.value(QStringLiteral("subtitle")).toString();
+                r.line = r.subtitle;
+                r.glyph = integrations::serviceGlyph(AccountKind::Ai);
                 r.badge = chatgpt.value(QStringLiteral("badge")).toString();
                 r.kind = QStringLiteral("action");
                 r.actionLabel = chatgpt.value(QStringLiteral("label")).toString();
@@ -839,18 +908,23 @@ void PreferencesModel::buildIntegrations(QList<Row> &rows) const {
             }
         }
         Row r;
-        r.id = s.kind == AccountKind::Jira     ? QString::fromLatin1(prefrow::AddJiraAccount)
-               : s.kind == AccountKind::CalDav ? QString::fromLatin1(prefrow::AddCalDAVAccount)
-                                               : QLatin1String(prefrow::AddAiPrefix) + s.provider;
-        r.group = t.availableTitle;
+        r.id = s.kind == AccountKind::Jira      ? QString::fromLatin1(prefrow::AddJiraAccount)
+               : s.kind == AccountKind::CalDav  ? QString::fromLatin1(prefrow::AddCalDAVAccount)
+               : s.kind == AccountKind::Storage ? QString::fromLatin1(prefrow::AddStorageAccount)
+                                                : QLatin1String(prefrow::AddAiPrefix) + s.provider;
+        r.group = addTitle;
         r.title = s.name;
         r.subtitle = s.description;
+        r.line = r.subtitle;
+        r.glyph = integrations::serviceGlyph(s.kind);
         r.badge = s.badge;
         r.kind = QStringLiteral("action");
         r.actionLabel = t.add;
         r.buttons = {QStringLiteral("add")};
         rows << r;
     }
+    for (Row &r : rows)
+        r.service = true;
 }
 
 // preferences_calendar.go bindCalendar: the bridge's sections top to
@@ -1046,6 +1120,192 @@ void PreferencesModel::buildKeys(QList<Row> &rows) const {
             r.keyActions << QStringLiteral("removeKey");
             r.buttons << QStringLiteral("remove");
         }
+        rows << r;
+    }
+}
+
+// Preferences → Sync (ui/internal/syncctl, docs/plans/instance-sync.md
+// §7): the sync group's state (syncbridge.h) by its phase. Without a web
+// storage account the sentence and Open Integrations; without a group the
+// storage account and Set Up Sync…; locked Unlock…; running the status
+// line, this computer's name, the computers (Remove… on the others),
+// Conflicts with Resolve…, the waiting line, the key's date, then Sync
+// Now, Change Password…, Lock and Leave the Sync Group…; and What Is
+// Shared. A sheet of the group (SyncSheet.qml) asks what these open.
+// Names of the other computers come from them: plain text, cleaned by the
+// controller.
+void PreferencesModel::buildSync(QList<Row> &rows) const {
+    const auto str = [](const QVariantMap &m, const char *key) { return m.value(QLatin1String(key)).toString(); };
+    const QVariantMap texts = m_sync.value(QStringLiteral("texts")).toMap();
+    const QString group = str(texts, "pageTitle");
+    if (group.isEmpty())
+        return;
+    const QString intro = str(texts, "pageIntro");
+    const auto row = [&](const char *id, const QString &title, const QString &kind) {
+        Row r;
+        r.id = QString::fromLatin1(id);
+        r.group = group;
+        r.groupDescription = intro;
+        r.title = title;
+        r.kind = kind;
+        return r;
+    };
+    const auto action = [&](const char *id, const char *text, bool enabled, bool destructive = false) {
+        Row r = row(id, str(texts, text), QStringLiteral("action"));
+        r.actionLabel = r.title;
+        r.buttons = {QStringLiteral("button")};
+        r.enabled = enabled;
+        r.destructive = destructive;
+        rows << r;
+    };
+    const bool loaded = m_sync.value(QStringLiteral("loaded")).toBool();
+    const bool busy = m_sync.value(QStringLiteral("busy")).toBool();
+    const bool sheet = !str(m_sync, "sheet").isEmpty();
+    const QString phase = str(m_sync, "phase");
+    // The page's line of a call running or failed (a sheet's are its own).
+    if (!sheet && !str(m_sync, "error").isEmpty()) {
+        Row r = row(prefrow::SyncError, str(m_sync, "error"), QStringLiteral("info"));
+        r.attention = true;
+        rows << r;
+    } else if (!sheet && busy && !str(m_sync, "progress").isEmpty()) {
+        Row r = row(prefrow::SyncProgress, str(m_sync, "progress"), QStringLiteral("info"));
+        r.dim = true;
+        rows << r;
+    }
+    if (!loaded) {
+        if (rows.isEmpty()) {
+            Row r = row(prefrow::SyncProgress, str(texts, "checking"), QStringLiteral("info"));
+            r.dim = true;
+            rows << r;
+        }
+        return;
+    }
+    if (phase == QLatin1String("none") || phase.isEmpty()) {
+        if (!str(m_sync, "ended").isEmpty())
+            rows << row(prefrow::SyncEnded, str(m_sync, "ended"), QStringLiteral("info"));
+        if (m_sync.value(QStringLiteral("noStorage")).toBool()) {
+            rows << row(prefrow::SyncNoStorage, str(texts, "noStorage"), QStringLiteral("info"));
+            action(prefrow::SyncOpenIntegrations, "openIntegrations", true);
+        } else {
+            const QVariantList storages = m_sync.value(QStringLiteral("storages")).toList();
+            Row r = row(prefrow::SyncStorage, str(texts, "storageLabel"), QStringLiteral("choice"));
+            int at = 0;
+            for (const QVariant &v : storages) {
+                const QVariantMap s = v.toMap();
+                if (str(s, "id") == str(m_sync, "storage"))
+                    at = int(r.options.size());
+                r.options << str(s, "name");
+                r.optionValues << str(s, "id");
+            }
+            r.value = at;
+            r.enabled = !busy && r.options.size() > 1;
+            if (!r.options.isEmpty())
+                rows << r;
+            action(prefrow::SyncSetUp, "setUp", m_sync.value(QStringLiteral("canSetUp")).toBool());
+        }
+    } else {
+        Row status = row(prefrow::SyncStatus, str(m_sync, "statusLine"), QStringLiteral("info"));
+        rows << status;
+        if (phase == QLatin1String("locked")) {
+            action(prefrow::SyncUnlock, "unlock", !busy);
+            action(prefrow::SyncLeave, "leave", !busy, true);
+        } else {
+            Row name = row(prefrow::SyncDeviceName, str(texts, "thisComputer"), QStringLiteral("info"));
+            name.value = str(m_sync, "deviceName");
+            rows << name;
+            const bool unlocked = m_sync.value(QStringLiteral("unlocked")).toBool();
+            action(prefrow::SyncNow, "syncNow", m_sync.value(QStringLiteral("canSyncNow")).toBool());
+            action(prefrow::SyncChangePassword, "changePassword", unlocked && !busy);
+            action(prefrow::SyncLock, "lock", unlocked && !busy);
+            action(prefrow::SyncLeave, "leave", !busy, true);
+            const int conflicts = m_sync.value(QStringLiteral("conflicts")).toInt();
+            if (conflicts > 0) {
+                const QVariantMap bar = m_sync.value(QStringLiteral("bar")).toMap();
+                Row r;
+                r.id = QString::fromLatin1(prefrow::SyncConflicts);
+                r.group = str(texts, "conflictsLabel");
+                r.title = str(bar, "kind") == QLatin1String("conflicts") ? str(bar, "text") : QString::number(conflicts);
+                r.kind = QStringLiteral("action");
+                r.actionLabel = str(texts, "resolve");
+                r.buttons = {QStringLiteral("button")};
+                r.enabled = unlocked && !busy;
+                r.attention = true;
+                rows << r;
+            }
+            const QString devices = str(texts, "devices");
+            for (const QVariant &v : m_sync.value(QStringLiteral("devices")).toList()) {
+                const QVariantMap d = v.toMap();
+                Row r;
+                r.id = QLatin1String(prefrow::SyncDevicePrefix) + str(d, "id");
+                r.group = devices;
+                r.title = str(d, "name");
+                r.subtitle = str(d, "line");
+                if (d.value(QStringLiteral("this")).toBool())
+                    r.badge = str(texts, "thisDevice");
+                if (d.value(QStringLiteral("canRemove")).toBool()) {
+                    r.syncDevice = str(d, "id");
+                    r.kind = QStringLiteral("action");
+                    r.actionLabel = str(texts, "remove");
+                    r.buttons = {QStringLiteral("button")};
+                    r.enabled = !busy;
+                } else {
+                    r.kind = QStringLiteral("info");
+                }
+                rows << r;
+            }
+            // Under the computers: who has not written for a while, and
+            // until when the key is remembered.
+            for (const auto &[id, text] : {std::pair{prefrow::SyncWaiting, str(m_sync, "waiting")},
+                                           std::pair{prefrow::SyncKeyNote, str(m_sync, "keyNote")}}) {
+                if (text.isEmpty())
+                    continue;
+                Row r;
+                r.id = QString::fromLatin1(id);
+                r.group = devices;
+                r.title = text;
+                r.kind = QStringLiteral("info");
+                r.dim = true;
+                rows << r;
+            }
+        }
+    }
+    // What Is Shared: in a group, the switches Board, Settings and (a
+    // daemon that shares them, State.ShowTasks) Tasks with what each
+    // holds (syncctl State.ShowScopes); otherwise the sentences.
+    const QString sharedGroup = str(texts, "whatIsShared");
+    if (m_sync.value(QStringLiteral("showScopes")).toBool()) {
+        const QVariantMap scopes = m_sync.value(QStringLiteral("scopes")).toMap();
+        const bool can = m_sync.value(QStringLiteral("canSetScopes")).toBool();
+        const bool tasks = m_sync.value(QStringLiteral("showTasks")).toBool();
+        for (const auto &[id, title, subtitle, key] :
+             {std::tuple{prefrow::SyncScopeBoard, "shareBoard", "whatIsSharedBoard", "board"},
+              std::tuple{prefrow::SyncScopeSettings, "shareSettings", "whatIsSharedSettings", "settings"},
+              std::tuple{prefrow::SyncScopeTasks, "shareTasks", "whatIsSharedTasks", "tasks"}}) {
+            if (!tasks && id == prefrow::SyncScopeTasks)
+                continue;
+            Row r;
+            r.id = QString::fromLatin1(id);
+            r.group = sharedGroup;
+            r.title = str(texts, title);
+            r.subtitle = str(texts, subtitle);
+            r.kind = QStringLiteral("toggle");
+            r.value = scopes.value(QLatin1String(key)).toBool();
+            r.enabled = can;
+            rows << r;
+        }
+        return;
+    }
+    for (const auto &[id, text] : {std::pair{prefrow::SyncShared, "whatIsSharedBoard"},
+                                   std::pair{prefrow::SyncSharedSettings, "whatIsSharedSettings"},
+                                   std::pair{prefrow::SyncSharedTasks, "whatIsSharedTasks"}}) {
+        if (str(texts, text).isEmpty())
+            continue;
+        Row r;
+        r.id = QString::fromLatin1(id);
+        r.group = sharedGroup;
+        r.title = str(texts, text);
+        r.kind = QStringLiteral("info");
+        r.dim = true;
         rows << r;
     }
 }
@@ -1375,6 +1635,33 @@ bool PreferencesModel::activate(const QString &rowId) {
     }
     if (r->kind != QLatin1String("action"))
         return false;
+    // Preferences → Sync: Open Integrations is the page before; the
+    // others are the sync group's (syncbridge.h), which opens its sheet.
+    if (r->id == QLatin1String(prefrow::SyncOpenIntegrations)) {
+        setCurrentPage(Integrations);
+        return true;
+    }
+    if (!r->syncDevice.isEmpty()) {
+        emit syncAction(QStringLiteral("remove"), {{QStringLiteral("id"), r->syncDevice}});
+        return true;
+    }
+    {
+        static const struct {
+            const char *row;
+            const char *action;
+        } syncRows[] = {{prefrow::SyncSetUp, "setUp"},
+                        {prefrow::SyncUnlock, "unlock"},
+                        {prefrow::SyncConflicts, "resolve"},
+                        {prefrow::SyncNow, "syncNow"},
+                        {prefrow::SyncChangePassword, "changePassword"},
+                        {prefrow::SyncLock, "lock"},
+                        {prefrow::SyncLeave, "leave"}};
+        for (const auto &s : syncRows)
+            if (r->id == QLatin1String(s.row)) {
+                emit syncAction(QString::fromLatin1(s.action), {});
+                return true;
+            }
+    }
     // Set Up the Assistant…: Integrations, where the MCP switches are
     // (assistantGroupFor's set-up button).
     if (r->id == QLatin1String(prefrow::AssistantSetUp)) {
@@ -1403,6 +1690,11 @@ bool PreferencesModel::activate(const QString &rowId) {
     // addCalDAVAccount), as the Calendar page's Add CalDAV Calendar… does.
     if (r->id == QLatin1String(prefrow::AddCalDAVAccount)) {
         emit calendarAction(QStringLiteral("caldavOpen"), {});
+        return true;
+    }
+    // The web storage assistant (CatalogWithStorage's entry).
+    if (r->id == QLatin1String(prefrow::AddStorageAccount)) {
+        emit storageAction(QStringLiteral("open"), {});
         return true;
     }
     if (r->id.startsWith(QLatin1String(prefrow::AddAiPrefix))) {
@@ -1916,6 +2208,19 @@ bool PreferencesModel::write(const Row &row, const QVariant &value) {
             emit contactsAction(QStringLiteral("prefsSync"), {{QStringLiteral("accountId"), row.contactsAccount}, {QStringLiteral("on"), on}});
         return true;
     }
+    // Sync's switches Board, Settings and Tasks: the sync group's
+    // setScopes.
+    if (row.id == QLatin1String(prefrow::SyncScopeBoard) || row.id == QLatin1String(prefrow::SyncScopeSettings) ||
+        row.id == QLatin1String(prefrow::SyncScopeTasks)) {
+        const bool on = value.toBool();
+        if (on == row.value.toBool())
+            return false;
+        const QString action = row.id == QLatin1String(prefrow::SyncScopeBoard)      ? QStringLiteral("scopeBoard")
+                               : row.id == QLatin1String(prefrow::SyncScopeSettings) ? QStringLiteral("scopeSettings")
+                                                                                     : QStringLiteral("scopeTasks");
+        emit syncAction(action, {{QStringLiteral("on"), on}});
+        return true;
+    }
     if (row.calendar)
         return writeCalendar(row, value);
     if (!row.boardRow.isEmpty())
@@ -1937,6 +2242,13 @@ bool PreferencesModel::write(const Row &row, const QVariant &value) {
         const int i = int(value.toLongLong());
         if (i == row.value.toInt())
             return false;
+        // Sync's web storage account: the sync group's choice.
+        if (id == QLatin1String(prefrow::SyncStorage)) {
+            if (i < 0 || i >= row.optionValues.size())
+                return false;
+            emit syncAction(QStringLiteral("chooseStorage"), {{QStringLiteral("id"), row.optionValues.at(i)}});
+            return true;
+        }
         if (id == QLatin1String(prefrow::BoardDefaultStyle))
             m_settings->setBoardDefaultStyle(QString::fromLatin1(boardStyles[i]));
         else if (id == QLatin1String(prefrow::BoardStartMode))
@@ -1962,6 +2274,9 @@ bool PreferencesModel::write(const Row &row, const QVariant &value) {
     if (on == row.value.toBool())
         return false;
     if (row.kind == QLatin1String("account")) {
+        // CalDAV and a web storage have no switch (integrations.Row).
+        if (!row.offersSwitch)
+            return false;
         m_accounts->setEnabled(row.accountId, on);
         return true;
     }

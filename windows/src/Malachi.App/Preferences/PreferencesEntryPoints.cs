@@ -80,6 +80,13 @@ internal static class PreferencesEntryPoints
                 hooks.EditAiAccount?.Invoke(window, account, reason is not null);
                 return;
             }
+            // A web storage account is edited in its assistant (a sign-in
+            // route means the server refused the stored password).
+            if (account.Config.ProtocolKind == AccountKind.Storage)
+            {
+                StorageWizardWindow.Show(state, window, account);
+                return;
+            }
             if (Pages.EditorOf(account) == AccountEditor.Jira)
             {
                 EditJiraAccount(state, window, account, reason);

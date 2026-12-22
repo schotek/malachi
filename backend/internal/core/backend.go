@@ -46,6 +46,8 @@ import (
 	"github.com/schotek/malachi/backend/internal/sanitize"
 	"github.com/schotek/malachi/backend/internal/smtp"
 	"github.com/schotek/malachi/backend/internal/store"
+	"github.com/schotek/malachi/backend/internal/syncgroup"
+	"github.com/schotek/malachi/backend/internal/tasksync"
 	"github.com/schotek/malachi/backend/pkg/api"
 )
 
@@ -139,6 +141,22 @@ type Backend struct {
 	// account.add) when set; nil, in production, is the default
 	// transport. Tests point it at internal/eway/ewaytest.
 	EwayHTTP *http.Client
+	// StorageHTTP carries every request to a web storage (storage.*,
+	// account.add/update/test/remove of a storage account) when set; nil,
+	// in production, is webstore's own transport with the TLS policy and
+	// the account's pin. Tests point it at internal/webstore/webstoretest.
+	StorageHTTP *http.Client
+	// SyncGroupKDF is the password hashing of new sync groups (nil:
+	// syncgroup.DefaultKDF; tests make it cheap). SyncGroupClock is the
+	// sync's clock (nil: time.Now).
+	SyncGroupKDF   *syncgroup.KDF
+	SyncGroupClock func() time.Time
+	// storage is the state of the storage kind: login sessions and the
+	// state of the last tests (storage_service.go); storageRevoked, when
+	// set (tests), hears the outcome of an app password's revocation.
+	storage        *storageState
+	sg             syncGroupState
+	storageRevoked func(error)
 	// ewaySync is the eway kind's supervisor (clients, no syncer);
 	// crm is the state of the crm.* methods (crm_service.go).
 	ewaySync *eway.Supervisor
@@ -203,7 +221,16 @@ type Backend struct {
 	// run beside the graph and caldav kinds' supervisors (withContacts);
 	// cn gathers notify.contactsChanged (contacts_book.go).
 	contactSync *contactsync.Supervisor
-	cn          contactsNotify
+	// tasks is the task engine (internal/tasksync) and taskAlerts its
+	// reminder scheduler, which serves the local list too (task_service.go).
+	tasks      *tasksync.Supervisor
+	taskAlerts *tasksync.Alerts
+	// TaskProviders makes the task source of an account by kind (graph:
+	// Microsoft To Do, caldav: VTODO). An account whose kind has none
+	// runs no task syncer and its lists cannot be written
+	// (tasksync.ErrNoSource); the local list needs none.
+	TaskProviders map[api.AccountKind]TaskProviderFunc
+	cn            contactsNotify
 	// photoFetch bounds and joins the downloads of contact.photo
 	// (contacts_photo.go).
 	photoFetch contactPhotoFetches
@@ -272,6 +299,9 @@ type Backend struct {
 	// runtimeDefaults are the preference defaults of this run
 	// (SetRuntimeDefaults); nil until set.
 	runtimeDefaults atomic.Pointer[RuntimeDefaults]
+	// syncGroupOnDemand: the sync group runs a round only on
+	// syncGroup.now and after a local change (SetSyncGroupRounds).
+	syncGroupOnDemand atomic.Bool
 	// prefMu orders writing the preferences with applying them
 	// (config.set, StartSync), so that what applies is what was written
 	// last.
@@ -284,6 +314,9 @@ type Backend struct {
 	board boardState
 	// dn gathers notify.draftsChanged (drafts_notify.go).
 	dn draftNotify
+	// ad are the drafts an assistant saved that the user has not opened
+	// (assistant_drafts.go).
+	ad assistantDrafts
 	// rules is the state of the mail rules: the cached list, the
 	// coalesced notification and the outgoing queues (rules_service.go,
 	// rules_outgoing.go).
@@ -295,6 +328,9 @@ type Backend struct {
 	// proposals are the event proposals of assistants, in memory only
 	// (event_proposals.go).
 	proposals eventProposals
+	// taskProposals are the task proposals of assistants, likewise
+	// (task_proposals.go).
+	taskProposals taskProposals
 
 	// Updates configures the update check (update_service.go); main sets
 	// the channel before StartSync, tests the client, keys and clock.
@@ -423,6 +459,7 @@ func New(version string, st *store.Store, cfg config.Config, log *slog.Logger) *
 	// their clients (docs/eway.md D21).
 	b.AIProvider = defaultAIProvider
 	b.assist = newAssistantState()
+	b.storage = newStorageState()
 	b.ewaySync = eway.NewSupervisor(eway.SupervisorDeps{
 		Password:  b.PasswordFor,
 		ClientID:  b.ewayClientID,
@@ -437,6 +474,10 @@ func New(version string, st *store.Store, cfg config.Config, log *slog.Logger) *
 		Changed:   func(accountID string, bookIDs []string) { b.contactsChanged(accountID, bookIDs...) },
 		Log:       log,
 	})
+	// The task engine and the reminders of tasks (the local list's too),
+	// with the task sources of the kinds (task_providers.go).
+	b.TaskProviders = b.defaultTaskProviders()
+	b.newTaskEngine()
 	b.Supervisor = newKindSupervisor(map[api.AccountKind]SyncSupervisor{
 		api.AccountIMAP: imapSync,
 		api.AccountGraph: &withContacts{SyncSupervisor: &graphWithCalendar{mail: graphSync, cal: b.calSync},
@@ -667,8 +708,25 @@ func (b *Backend) StartSync(ctx context.Context) <-chan struct{} {
 	updatesDone := b.startUpdates(ctx)
 	sigDone := b.startSignatures(ctx)
 	assistDone := b.startAssistant(ctx)
+	syncGroupDone := b.startSyncGroup(ctx)
+	accounts, accountsErr := b.store.ListAccounts(ctx)
+	var enabled []store.Account
+	for _, a := range accounts {
+		if a.Enabled {
+			enabled = append(enabled, a)
+		}
+	}
+	tasksDone := b.startTasks(ctx, enabled)
 	var wg sync.WaitGroup
-	wg.Add(7)
+	wg.Add(9)
+	go func() {
+		defer wg.Done()
+		<-syncGroupDone
+	}()
+	go func() {
+		defer wg.Done()
+		<-tasksDone
+	}()
 	go func() {
 		defer wg.Done()
 		<-assistDone
@@ -701,8 +759,7 @@ func (b *Backend) StartSync(ctx context.Context) <-chan struct{} {
 		wg.Wait()
 		close(done)
 	}()
-	accounts, err := b.store.ListAccounts(ctx)
-	if err != nil {
+	if err := accountsErr; err != nil {
 		b.log.Error("list accounts for sync", "err", err)
 		return done
 	}

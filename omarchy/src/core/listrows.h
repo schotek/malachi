@@ -108,6 +108,11 @@ QString draftBadge(const Catalog &tr);
 // (draftCount > 0), empty without.
 QString threadDraftBadge(const Catalog &tr, const ThreadSummary &t);
 
+// tasks.TaskPill (ui/internal/tasks/text.go): the pill of a message with
+// an open linked task (MessageSummary.hasTask) or of a conversation with
+// one (ThreadSummary.taskCount > 0); docs/plans/tasks.md U19.
+QString taskPill(const Catalog &tr);
+
 // bulkmail.Tag: the neutral pill next to a message's subject: "Bulk",
 // "Mailing List", "Automated"; empty for personal mail and for a kind
 // this client does not know.
@@ -153,6 +158,8 @@ struct RowMessage {
     QString invitationKind;
     QString invitationPill;
     bool invitationStrike = false;
+    // The pill of a message with an open linked task (taskPill), "" none.
+    QString task;
 
     // The API's values: the invitation the look was made of, and the two
     // not projected (see the head of this file).
@@ -187,6 +194,9 @@ struct RowThread {
     // The badge of a conversation with the user's unsent reply; empty
     // hides it.
     QString draft;
+    // The pill of a conversation with an open linked task (taskPill), ""
+    // none.
+    QString task;
     // The newest member's invitation pill (as RowMessage; thread_model.go
     // summaryThread: calendar.InvitationPillOf(t.Latest)); snippet is the
     // look's preview of the conversation's snippet.

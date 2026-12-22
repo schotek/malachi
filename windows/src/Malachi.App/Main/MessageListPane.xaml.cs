@@ -378,6 +378,14 @@ public sealed partial class MessageListPane : UserControl
     /// </summary>
     internal Action<MessageSummary>? CreateRule { get; set; }
 
+    /// <summary>
+    /// The main window's Create Task… (MainWindow.TaskLinks.cs): the message
+    /// menu's item of one row outside the outbox and the drafts, not an
+    /// issue's event (contextmenu tasks.go CreateTask, Tsk.OffersFromMessage),
+    /// opens New Task prefilled from it; none before the Integration.
+    /// </summary>
+    internal Action<MessageSummary>? CreateTask { get; set; }
+
     /// <summary>A conversation row's fold arrow (threads.go toggleThread).</summary>
     internal void ToggleThread(MessageRow row)
     {
@@ -1038,7 +1046,9 @@ public sealed partial class MessageListPane : UserControl
         }
         var first = rows[0];
         var flags = c.Flags;
-        var assistant = AssistantMenu is { Shown: true } shown ? shown : null;
+        // A draft without a copy in the folder yet (pending_drafts.go) is no
+        // message: only Edit and Trash.
+        var assistant = AssistantMenu is { Shown: true } shown && !flags.Pending ? shown : null;
         var state = ContextMenu.MessageState.Of(flags, draft: l.Mailbox.Model.InDrafts(first.Message), assistant: assistant is not null);
         if (Crm is { } crm)
         {
@@ -1047,8 +1057,14 @@ public sealed partial class MessageListPane : UserControl
         }
         // Create Rule from Message…: one message of a mail account, not in the outbox, drafts or sent mail.
         state = state with { OfferRule = rows.Count == 1 && CreateRule is not null && OffersRule(first.Message) };
+        // Create Task…: one message, not an issue's event, not in the outbox or the drafts.
+        state = state with
+        {
+            OfferTask = rows.Count == 1 && CreateTask is not null
+                && Malachi.Core.Tasks.Tsk.OffersFromMessage(first.Message, l.Mailbox.Model.InOutbox(first.Message), l.Mailbox.Model.InDrafts(first.Message)),
+        };
         // Print… right after Open (contextmenu.go OfferPrint; Windows prints).
-        state = state with { OfferPrint = true, Print = rows.Count <= Core.Printing.Print.MaxMessages };
+        state = state with { OfferPrint = true, Print = !flags.Pending && rows.Count <= Core.Printing.Print.MaxMessages };
         var labels = new ContextMenu.Labels { Comment = flags.Comment, Flagged = flags.Flagged, Outbox = flags.Outbox, Count = rows.Count };
         var menu = new MenuFlyout();
         foreach (var group in ContextMenu.MessageItems(state))
@@ -1125,6 +1141,14 @@ public sealed partial class MessageListPane : UserControl
                     var create = new MenuFlyoutItem { IsEnabled = it.Enabled && CreateRule is not null };
                     var message = rows[0].Message;
                     create.Click += (_, _) => CreateRule?.Invoke(message);
+                    item = create;
+                    break;
+                }
+            case ContextMenu.ItemId.CreateTask:
+                {
+                    var create = new MenuFlyoutItem { IsEnabled = it.Enabled && CreateTask is not null };
+                    var message = rows[0].Message;
+                    create.Click += (_, _) => CreateTask?.Invoke(message);
                     item = create;
                     break;
                 }

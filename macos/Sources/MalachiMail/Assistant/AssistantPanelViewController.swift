@@ -92,6 +92,10 @@ final class AssistantPanelViewController: NSViewController {
     /// (`AssistantPanelHost` sets both).
     var eventProposals: EventProposalStore?
     var eventProposalHooks = AssistantEventProposalView.Hooks()
+    /// The application's task proposals and what their cards need
+    /// (`AssistantPanelHost` sets both).
+    var taskProposals: TaskProposalStore?
+    var taskProposalHooks = AssistantTaskProposalView.Hooks()
 
     init(controller: AssistantPanelController, profile: ProfileStore? = nil) {
         self.controller = controller
@@ -370,6 +374,8 @@ final class AssistantPanelViewController: NSViewController {
             return AssistantProposalView(item.content, store: profile)
         case .eventProposal:
             return AssistantEventProposalView(item.content, store: eventProposals, hooks: eventProposalHooks)
+        case .taskProposal:
+            return AssistantTaskProposalView(item.content, store: taskProposals, hooks: taskProposalHooks)
         case .error, .note:
             return AssistantMessageLineView(
                 item.content,

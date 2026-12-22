@@ -29,6 +29,8 @@ import MalachiCore
 //   clock of its own.
 // - Toasts: a manual run's result or failure (not a declined consent: the
 //   user just said no). Automatic runs never toast; the strip says enough.
+//   A request cut to the model's context window is a sheet with Close
+//   instead: its advice is too long to read in a toast.
 // - The board source starts at launch, not on the first entry into Board,
 //   while the triage wants its data (`wantsBoardData`: automatic triage on,
 //   consented to and able to run): the schedule learns the queue only from
@@ -97,7 +99,8 @@ extension MainWindowController {
     }
 
     /// The end of a manual run this window saw active: its result, or why
-    /// it failed, as a toast.
+    /// it failed, as a toast; a request cut to the model's context window
+    /// as a sheet (`showTriageAlert`).
     private func toastTriageEnd() {
         let s = state.triage.state
         if s.isActive {
@@ -110,10 +113,29 @@ extension MainWindowController {
         if case .failed(_, .declined, _) = s {
             return
         }
+        if case .failed(_, .promptTruncated, _) = s {
+            showTriageAlert(heading: Board.Text.triageFailed(.promptTruncated),
+                            body: Assistant.apiFailureTexts().promptTruncated)
+            return
+        }
         let text = state.triage.view.result
         if !text.isEmpty {
             toasts.show(text)
         }
+    }
+
+    /// A manual run's failure as a sheet with one answer, Close: the
+    /// heading says what failed, the body what to change.
+    private func showTriageAlert(heading: String, body: String) {
+        guard let window else {
+            toasts.show(heading)
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = heading
+        alert.informativeText = body
+        alert.addButton(withTitle: Board.Text.close)
+        alert.beginSheetModal(for: window)
     }
 
     // MARK: The strip

@@ -7,8 +7,10 @@
 // conversion from and to iCalendar (event.go), the expansion of a series
 // into occurrences (expand.go), the cleaning of every string and the
 // detection of https links and video calls (text.go), and busy time, free
-// slots and conflicts (freebusy.go). The iTIP/iMIP messages are built and
-// read by the subpackage imip.
+// slots and conflicts (freebusy.go), and the task of a VTODO resource,
+// read (todo.go) and patched or created property by property
+// (todo_write.go, docs/plans/tasks.md §11.2). The iTIP/iMIP messages are
+// built and read by the subpackage imip.
 //
 // The package is pure: no store, no network, no clock but a parameter.
 // Every input is hostile (CLAUDE.md rule 3): strings leave it cleaned and

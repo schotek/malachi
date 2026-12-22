@@ -96,6 +96,9 @@ type BoardBridge struct {
 	expanded     map[int]bool
 	// today is the Today page's calendar strip (board_today_calendar.go).
 	today todayStrip
+	// todayTasks is the Today page's line of today's tasks
+	// (board_tasks.go).
+	todayTasks todayTasks
 
 	// prefs are the board's preferences in the daemon (Show the Board, the
 	// windows; boardtriage.Preferences), nil for the samples
@@ -243,6 +246,7 @@ func (b *BoardBridge) Enter() {
 	// The Today page's calendar follows the calendar's source from the
 	// first entry on (bindTodayCalendar).
 	b.attachTodayCalendar()
+	b.attachTodayTasks()
 	b.changed()
 }
 
@@ -303,6 +307,13 @@ func (b *BoardBridge) Notify(method string, params json.RawMessage) {
 	if method == api.NotifyAssistantProfileChanged {
 		b.refreshProfile()
 		return
+	}
+	if method == api.NotifyBoardChanged {
+		// The preferences follow also while the board was never shown.
+		var n api.BoardChangedNotification
+		if json.Unmarshal(params, &n) == nil {
+			b.reloadPrefs(n)
+		}
 	}
 	if b.daemon == nil || b.stopped {
 		return

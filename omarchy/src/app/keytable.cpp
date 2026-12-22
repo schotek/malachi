@@ -34,7 +34,7 @@ const QList<Entry> &entries() {
          "Do what the question asks; Enter cancels it", true, true},
 
         {"archive", S::Messages, "a", "a", {"A"}, L::Msgid, "Archive"},
-        {"trash", S::Messages, "#  Del", "#", {"#", "Delete"}, L::Msgid, "Move to Trash"},
+        {"trash", S::Messages, "d  Del", "d", {"D", "#", "Delete"}, L::Msgid, "Move to Trash"},
         {"junk", S::Messages, "!", "!", {"!"}, L::Msgid, "Mark as Junk"},
         {"moveTo", S::Messages, "v", "v", {"V"}, L::Msgid, "Move To"},
         {"markUnread", S::Messages, "u", "u", {"U"}, L::Msgid, "Mark as _Unread"},
@@ -62,7 +62,7 @@ const QList<Entry> &entries() {
 
         {"loadImages", S::Reading, "p", "p", {"P"}, L::LoadImages, ""},
         {"trustSender", S::Reading, "P", "P", {"Shift+P"}, L::TrustSender, ""},
-        {"downloadPictures", S::Reading, "d", "d", {"D"}, L::DownloadPictures, ""},
+        {"downloadPictures", S::Reading, "D", "D", {"Shift+D"}, L::DownloadPictures, ""},
         {"quoted", S::Reading, ".", ".", {"."}, L::Msgid, "Show Quoted Text"},
         // The strip of bulk mail (GTK bulk.go, whose button has no key):
         // Unsubscribe or Leave List of the message on show, of the newest
@@ -237,7 +237,7 @@ const QList<Entry> &entries() {
         {"msgReplyAll", S::Message, "R", "R", {"Shift+R"}, L::Msgid, "Reply All"},
         {"msgForward", S::Message, "f", "f", {"F"}, L::Msgid, "Forward"},
         {"msgArchive", S::Message, "a", "a", {"A"}, L::Msgid, "Archive"},
-        {"msgTrash", S::Message, "#  Del", "#", {"#", "Delete"}, L::Msgid, "Move to Trash"},
+        {"msgTrash", S::Message, "d  Del", "d", {"D", "#", "Delete"}, L::Msgid, "Move to Trash"},
         {"msgStar", S::Message, "s", "s", {"S"}, L::Msgid, "Star"},
         {"msgUnread", S::Message, "u", "u", {"U"}, L::Msgid, "Mark as _Unread"},
         {"msgChangeStatus", S::Message, "T", "T", {"Shift+T"}, L::Msgid, "Change Status"},
@@ -246,7 +246,7 @@ const QList<Entry> &entries() {
         {"msgPrint", S::Message, "Ctrl+P", "Ctrl+P", {"Ctrl+P"}, L::Msgid, "Print"},
         {"msgLoadImages", S::Message, "p", "p", {"P"}, L::LoadImages, ""},
         {"msgTrustSender", S::Message, "P", "P", {"Shift+P"}, L::TrustSender, ""},
-        {"msgDownloadPictures", S::Message, "d", "d", {"D"}, L::DownloadPictures, ""},
+        {"msgDownloadPictures", S::Message, "D", "D", {"Shift+D"}, L::DownloadPictures, ""},
         {"msgQuoted", S::Message, ".", ".", {"."}, L::Msgid, "Show Quoted Text"},
         {"msgUnsubscribe", S::Message, "n", "n", {"N"}, L::Msgid, "_Unsubscribe"},
         {"msgAddresses", S::Message, "@", "@", {"@"}, L::Msgid, "Addresses of the message"},
@@ -371,14 +371,23 @@ const QList<FieldKeys> &fieldKeys() {
         // space, a switch, Replace Token…, an offered entry): Space
         // switches it or does it.
         {"qml/CheckRow.qml", {"Space"}},
+        // The web storage assistant (its keys are its own): Enter goes on
+        // or opens the chosen folder, Down and Up choose it, Backspace
+        // goes up, Ctrl+N a new folder, Ctrl+T trusts a certificate,
+        // Ctrl+Left goes back a page, Escape closes.
+        {"qml/StorageWizardWindow.qml", {"Return", "Enter", "Down", "Up", "Backspace", "N", "T", "Left", "Escape"}},
         // An entry of a list of a Jira account's settings: Delete removes
         // it.
         {"qml/ListEditor.qml", {"Delete"}},
         // The Calendar's page: its search line (Return, Escape, the arrows
         // and Delete stay in the line), and the keys it hands to the
         // calendar's own table (calendar.KeyFor of the GTK client): the
-        // letters A–Z and the digits 0–9 by their range.
-        {"qml/CalendarPage.qml", {"A", "Z", "0", "9", "Backspace", "Delete", "Down", "Up", "Left", "Right", "Return", "Enter", "Escape"}},
+        // letters A–Z and the digits 0–9 by their range; in the Tasks view
+        // Space ticks the selected task off (tasks.Keys).
+        {"qml/CalendarPage.qml", {"A", "Z", "0", "9", "Backspace", "Delete", "Down", "Up", "Left", "Right", "Return", "Enter", "Escape", "Space"}},
+        // The Tasks view's quick-add row: Enter adds the task, Escape
+        // hands the keys back to the list.
+        {"qml/CalendarTasks.qml", {"Return", "Enter", "Escape"}},
         // The Board's page (the window hands it the keys its Shortcuts
         // leave): Down and Up (j k) walk the cases, Left and Right (h l)
         // the columns or the List's filters, a picks the account, w opens
@@ -394,6 +403,11 @@ const QList<FieldKeys> &fieldKeys() {
         // badges of the text, Backspace in an empty field removes the last
         // badge and a paste may hold several addresses.
         {"qml/EventEditorWindow.qml", {"Return", "Enter", "Escape", "S", "Down", "Up", "J", "K", "Space", "Backspace", "Paste"}},
+        // The task editor: Ctrl+Enter saves, Enter in the title is Save,
+        // Escape closes; a menu (list, reminder, importance) is walked with
+        // j k or the arrows and Enter, opened with Space; a question is
+        // answered with Enter and Ctrl+Enter.
+        {"qml/TaskEditorWindow.qml", {"Return", "Enter", "Escape", "Down", "Up", "J", "K", "Space"}},
         // An hour, a minute or an interval: Up and Down step it, Page Up
         // and Page Down by a quarter of an hour.
         {"qml/EventNumberField.qml", {"Up", "Down", "PageUp", "PageDown"}},
@@ -412,6 +426,9 @@ const QList<FieldKeys> &fieldKeys() {
         // Preferences → Security → Import Key…: Ctrl+Enter in the armor's
         // field imports it, where Enter is a new line.
         {"qml/KeyImportSheet.qml", {"Return", "Enter"}},
+        // Preferences → Sync's sheets: Enter sends one that asks nothing
+        // away and cancels Remove and Leave, Ctrl+Enter sends either.
+        {"qml/SyncSheet.qml", {"Return", "Enter"}},
         // The Assistant's panel: in the question field Enter sends and
         // Shift+Enter is a new line, Escape gives up an action that waits
         // for the words; a proposal's Edit… field saves with Enter and

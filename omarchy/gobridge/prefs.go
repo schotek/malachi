@@ -426,6 +426,7 @@ func (b *Bridge) PrefsState() PrefsState {
 	}
 	tr := translator{b.host}
 	out := PrefsState{Open: true, Title: calendar.TabTitle(tr), Saving: s.prefs.Saving(), Sections: []PrefsSectionState{}}
+	tasksIn := false
 	for _, l := range s.layout {
 		switch l.Kind {
 		case calendar.SectionDisplay:
@@ -442,10 +443,16 @@ func (b *Bridge) PrefsState() PrefsState {
 				ID: "empty", Enabled: true, Rows: []PrefsRowState{{ID: "empty", Kind: rowInfo, Enabled: true, Dim: true,
 					Title: calendar.NoCalendarsTitle(tr), Subtitle: calendar.NoCalendarsBody(tr)}}}}})
 		case calendar.SectionAdd:
+			// The tasks' part before Add CalDAV Calendar…, the page's last.
+			out.Sections = append(out.Sections, b.tasksPrefsSections()...)
+			tasksIn = true
 			out.Sections = append(out.Sections, PrefsSectionState{Kind: "add", Groups: []PrefsGroupState{{
 				ID: "add", Enabled: true, Rows: []PrefsRowState{{ID: "addCalDAV", Kind: rowAction, Enabled: true,
 					Title: calendar.AddCalDAV(tr), Icon: "list-add-symbolic"}}}}})
 		}
+	}
+	if !tasksIn {
+		out.Sections = append(out.Sections, b.tasksPrefsSections()...)
 	}
 	return out
 }
@@ -659,13 +666,21 @@ func (b *Bridge) prefsAction(name string, a Args) (taken, ok bool) {
 	switch name {
 	case "prefsEnter":
 		b.prefsEnter()
+		b.tasksPrefsEnter()
 		return true, true
 	case "prefsLeave":
 		b.prefsLeave()
+		b.tasksPrefsLeave()
 		return true, true
 	case "prefsSet", "prefsActivate", "prefsReplacePassword":
 	default:
 		return false, false
+	}
+	if name != "prefsReplacePassword" && isTasksRow(a.Row) {
+		taken = b.tasksPrefsRow(name, a)
+		b.prefsOut.last = nil
+		b.prefsChanged()
+		return taken, true
 	}
 	s := b.prefs
 	if s == nil {

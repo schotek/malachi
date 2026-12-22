@@ -43,6 +43,7 @@ EditorSession::EditorSession(QObject *parent) : ComposeEditor(parent) {
     });
     connect(&m_channel, &EditorChannel::changed, this, &ComposeEditor::changed);
     connect(&m_channel, &EditorChannel::stateChanged, this, &EditorSession::stateChanged);
+    connect(&m_channel, &EditorChannel::pasteImageRequested, this, &EditorSession::pasteImageRequested);
     connect(&m_channel, &EditorChannel::heightReported, this, [this](double css) {
         if (!m_sized)
             return;

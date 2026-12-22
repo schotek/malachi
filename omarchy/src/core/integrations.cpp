@@ -3,6 +3,7 @@
 
 #include "core/integrations.h"
 
+#include "core/foldertree.h"
 #include "core/jiratexts.h"
 
 #include <QJsonObject>
@@ -136,6 +137,10 @@ QString host(const Account &a) {
         if (!hasBlock(a, "caldav"))
             return QString();
         return urlHost(block(a, "caldav").value(QLatin1String("serverUrl")).toString());
+    case AccountKind::Storage:
+        if (!hasBlock(a, "storage"))
+            return QString();
+        return urlHost(block(a, "storage").value(QLatin1String("serverUrl")).toString());
     case AccountKind::Eway: {
         // crm.ServiceHost: the host (with its port) and the path, which
         // tells two instances on one host apart.
@@ -209,12 +214,91 @@ Row rowFor(const Account &a, const Catalog &tr) {
         r.removeBody =
             tr.t(QStringLiteral("%s will be removed from Malachi Mail, and its API key with it."), {r.title});
         break;
+    case AccountKind::Storage: {
+        // A web storage does nothing by itself: no Enabled switch.
+        r.icon = QLatin1String(StorageIcon);
+        r.editor = Editor::Storage;
+        r.editLabel = editAccount;
+        r.offersSwitch = false;
+        if (r.title.isEmpty())
+            r.title = h;
+        QString folder;
+        if (hasBlock(a, "storage"))
+            folder = jira::clean(block(a, "storage").value(QLatin1String("folder")).toString());
+        if (!hasBlock(a, "storage"))
+            r.subtitle = h;
+        else if (folder.isEmpty())
+            r.subtitle = h.isEmpty() ? QStringLiteral("/") : h + QStringLiteral(" · /");
+        else
+            r.subtitle = h.isEmpty() ? folder : h + QStringLiteral(" · ") + folder;
+        // TRANSLATORS: %s is the web storage account's name (or its server's host); the files on the server are not deleted.
+        r.removeBody =
+            tr.t(QStringLiteral("%s will be removed from Malachi Mail. The files on the server stay."), {r.title});
+        break;
+    }
     case AccountKind::Unknown:
         r.icon = QLatin1String(MailIcon);
         r.removeBody = tr.t(QStringLiteral("%s will be removed from Malachi Mail."), {r.title});
         break;
     }
     return r;
+}
+
+QString serviceGlyph(AccountKind kind) {
+    switch (kind) {
+    case AccountKind::Jira: return QStringLiteral("serviceJira");
+    case AccountKind::CalDav: return QStringLiteral("serviceCalendar");
+    case AccountKind::Eway: return QStringLiteral("serviceCrm");
+    case AccountKind::Ai: return QStringLiteral("serviceAi");
+    case AccountKind::Storage: return QStringLiteral("serviceStorage");
+    case AccountKind::Imap:
+    case AccountKind::Graph:
+    case AccountKind::Unknown: break;
+    }
+    return QStringLiteral("serviceMail");
+}
+
+QString serviceLine(const Account &a, const Catalog &tr) {
+    const Row r = rowFor(a, tr);
+    QStringList parts;
+    switch (a.config.kind) {
+    case AccountKind::Ai: // "<provider> · <model>" already
+        return r.subtitle;
+    case AccountKind::Jira:
+        parts << QStringLiteral("Jira") << r.subtitle;
+        break;
+    case AccountKind::Eway:
+        parts << QStringLiteral("eWay-CRM") << r.subtitle;
+        break;
+    case AccountKind::CalDav:
+        parts << tr.t(QStringLiteral("CalDAV Calendar")) << r.subtitle;
+        break;
+    case AccountKind::Storage: {
+        const QJsonObject s = hasBlock(a, "storage") ? block(a, "storage") : QJsonObject();
+        const QString folder = jira::clean(s.value(QLatin1String("folder")).toString());
+        parts << (s.value(QLatin1String("provider")).toString() == QLatin1String("nextcloud") ? QStringLiteral("Nextcloud")
+                                                                                              : QStringLiteral("WebDAV"))
+              << host(a);
+        // Omarchy catalog (omarchy/po)
+        parts << (folder.isEmpty() ? QStringLiteral("/") : tr.t(QStringLiteral("Folder %s"), {folder}));
+        break;
+    }
+    case AccountKind::Imap:
+    case AccountKind::Graph: {
+        const QString badge = foldertree::accountHeaderBadge(a);
+        parts << (badge == QLatin1String("GOOGLE") ? QStringLiteral("Google")
+                  : badge == QLatin1String("M365") ? QStringLiteral("Microsoft 365")
+                                                   : badge)
+              << r.subtitle;
+        break;
+    }
+    case AccountKind::Unknown:
+        parts << r.subtitle;
+        break;
+    }
+    parts.removeAll(QString());
+    parts.removeAll(r.title);
+    return parts.join(QStringLiteral(" · "));
 }
 
 QList<Service> catalog(const Catalog &tr) {
@@ -240,6 +324,19 @@ QList<Service> catalog(const Catalog &tr) {
         // service in the list of services that can be added.
         s.name = tr.t(QStringLiteral("CalDAV Calendar"));
         s.description = tr.t(QStringLiteral("Nextcloud, iCloud, Fastmail and other CalDAV servers"));
+        out << s;
+    }
+    {
+        // The web storage assistant (integrations.StorageService,
+        // CatalogWithStorage: the last of the services).
+        Service s;
+        s.key = QStringLiteral("storage");
+        s.kind = AccountKind::Storage;
+        // TRANSLATORS: Preferences → Integrations: the name of the service (a Nextcloud or WebDAV server) in the list of services that can be added.
+        s.name = tr.t(QStringLiteral("Web Storage"));
+        // TRANSLATORS: Preferences → Integrations: what a web storage account brings: Malachi Mail uses one folder of it.
+        s.description = tr.t(QStringLiteral("Nextcloud and WebDAV: one folder for Malachi Mail"));
+        s.icon = QLatin1String(StorageIcon);
         out << s;
     }
     const auto ai = [&](const char *provider, const QString &description) {

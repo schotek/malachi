@@ -643,6 +643,7 @@ FocusScope {
                     target: cw.editor ? cw.editor.session : null
                     ignoreUnknownSignals: true
                     function onPasteRequested(id, text) { cw.compose.pasted(cw.editor.session, id, text) }
+                    function onPasteImageRequested() { cw.compose.pastedImage() }
                 }
                 Txt {
                     anchors.centerIn: parent

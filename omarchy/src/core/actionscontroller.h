@@ -198,6 +198,13 @@ public:
     // discardThreadDraft): after the question (heading, its yes confirm),
     // draft.delete; notify.draftsChanged takes the card away.
     void discardThreadDraft(const QString &heading, const QString &confirm, const Draft &draft);
+    // A pending draft's row (core/pendingdraft.h) to Trash: as
+    // discardThreadDraft with the draft card's question, unless raiseDraft
+    // brought forward a compose window that edits it.
+    void discardPendingDraft(const Draft &draft);
+    // Brings forward a compose window that edits the draft; true when one
+    // does (ComposeManager::raiseDraft).
+    void setRaiseDraft(std::function<bool(const Draft &)> raise) { m_raiseDraft = std::move(raise); }
     // As a double click opens message s: of a Drafts folder in the compose
     // window, any other (one of the Outbox too) in a window of its own.
     void openMessage(const MessageSummary &s);
@@ -268,6 +275,16 @@ public:
     // as the API writes what rules.FromMessage reads ({id, accountId,
     // folderId, from, bulk}); empty for none or several.
     QVariantMap ruleMessage() const;
+
+    // --- Tasks (docs/plans/tasks.md U15)
+
+    // Whether this client has tasks (the Go bridge's tasks view). Unset:
+    // Create Task… is not offered.
+    void setTasksOffered(bool offered) { m_tasksOffered = offered; }
+    // Create Task…'s message: the one selected row's {accountId, messageId,
+    // subject} (a folded thread's newest message); empty for none, several,
+    // the outbox, drafts and a Jira event.
+    QVariantMap taskMessage() const;
 
     // --- Undo (undo.go)
 
@@ -341,6 +358,7 @@ private:
     void confirmTrash(int n, const QString &subject, std::function<void()> proceed);
     void callThen(const QString &what, const char *method, const QJsonObject &params, std::function<void()> onErr,
                   std::function<void()> onOk);
+    static QStringList messagesOnly(const QStringList &ids);
     bool splitByAccount(const QStringList &ids, const std::function<void(const QStringList &)> &fn);
     std::function<void()> trackMoves(const QList<MessageSummary> &list, const FolderKey &target);
     QList<MessageSummary> movable(const QStringList &ids) const;
@@ -367,7 +385,9 @@ private:
     int m_undoGroup = 0;
     std::function<void(const undo::Entry &)> m_boardUndo;
     RulesOffer m_rulesOffer;
+    std::function<bool(const Draft &)> m_raiseDraft;
     PrintOffer m_printOffer;
+    bool m_tasksOffered = false;
     // The rules' offer for a folder of an account and count selected rows.
     QVariantMap rulesOffer(const Account &account, const Folder &folder, int count) const;
 

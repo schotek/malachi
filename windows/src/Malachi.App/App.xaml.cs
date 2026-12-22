@@ -188,8 +188,9 @@ public partial class App : Application
                 ContactForm = () => s.Contacts.ConfirmQuitAsync(),
                 // The compose windows save their drafts; an event editor with
                 // changes cannot save without asking (Save sends invitations),
-                // so it is asked its close question with the drafts that failed.
-                SaveDrafts = async () => [.. await integration.Compose.SaveForQuitAsync(), .. s.EventEditors.ForQuit()],
+                // so it is asked its close question with the drafts that failed;
+                // so is the task editor with changes (Tasks/TaskEditorManager).
+                SaveDrafts = async () => [.. await integration.Compose.SaveForQuitAsync(), .. s.EventEditors.ForQuit(), .. s.TaskEditors.ForQuit()],
                 BeginStopping = () =>
                 {
                     s.IsStopping = true;

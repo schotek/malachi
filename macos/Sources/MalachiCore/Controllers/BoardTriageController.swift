@@ -245,6 +245,10 @@ public final class BoardTriageController {
         /// The tokens triage runs used in the last 24 hours; nil when none
         /// reported any.
         public var usage24h: BoardUsageTotal?
+        /// Until when another computer of the sync group triages the board
+        /// (nil none), and its name.
+        public var elsewhereUntil: Date?
+        public var elsewhereName = ""
 
         public init() {}
     }
@@ -425,8 +429,11 @@ public final class BoardTriageController {
         b.countedAt = now()
         b.lastRun = s.run
         b.usage24h = s.triage.usage24h
+        b.elsewhereUntil = s.triage.elsewhereUntil
+        b.elsewhereName = s.triage.elsewhereName
         guard b.assistantOn != board.assistantOn || b.queue != board.queue || b.annotatedToday != board.annotatedToday
             || b.lastRun != board.lastRun || b.usage24h != board.usage24h || !board.known
+            || b.elsewhereUntil != board.elsewhereUntil || b.elsewhereName != board.elsewhereName
         else {
             board.countedAt = b.countedAt
             return
@@ -757,6 +764,14 @@ public final class BoardTriageController {
         } catch {
             log.info("board.runStart: \(String(describing: error), privacy: .public)")
             guard my == gen else { return }
+            if trigger == .automatic, let e = error as? RPCError, e.code == .conflict {
+                // Another computer of the sync group began to triage
+                // (board.list's elsewhereUntil was not here yet): no
+                // failure; the board listed again makes the schedule wait.
+                fail(my, trigger, .cancelled)
+                onRefresh?()
+                return
+            }
             return fail(my, trigger, .backend)
         }
         guard my == gen else {
@@ -837,6 +852,10 @@ public final class BoardTriageController {
         }
     }
 
+    /// boardtriage.PromptTruncatedReason: the reason of a daemon session
+    /// whose server cut the request to the model's context window.
+    static let promptTruncatedReason = Assistant.apiFailurePrefix + AssistantFailureClass.promptTruncated.rawValue
+
     /// The request of run `my` ended.
     private func answered(_ my: Int, _ trigger: Board.TriageTrigger, _ outcome: AssistantRequest.Outcome) {
         guard my == gen else { return }
@@ -874,7 +893,12 @@ public final class BoardTriageController {
             case .notSignedIn: failure = .notSignedIn
             case .toolsMissing: failure = .toolsMissing
             case .limit: failure = .limit
-            case .stopped(let reason): failure = reason == AssistantRequest.timedOut ? .timeout : .stopped
+            case .stopped(let reason):
+                if reason == Self.promptTruncatedReason {
+                    failure = .promptTruncated
+                } else {
+                    failure = reason == AssistantRequest.timedOut ? .timeout : .stopped
+                }
             }
         }
         if failure == .notSignedIn {

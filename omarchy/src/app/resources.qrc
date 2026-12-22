@@ -52,6 +52,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <file>qml/WizardResult.qml</file>
         <file>qml/WizardWindow.qml</file>
         <file>qml/PreferenceRow.qml</file>
+        <file>qml/PreferenceBody.qml</file>
+        <file>qml/StepArrow.qml</file>
+        <file>qml/SquareSwitch.qml</file>
         <file>qml/TextSheet.qml</file>
         <file>qml/PreferencesWindow.qml</file>
         <file>qml/CheckRow.qml</file>
@@ -72,6 +75,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <file>qml/CalendarWeek.qml</file>
         <file>qml/CalendarMonth.qml</file>
         <file>qml/CalendarAgenda.qml</file>
+        <file>qml/CalendarTasks.qml</file>
+        <file>qml/TaskDetail.qml</file>
+        <file>qml/CalendarTaskLine.qml</file>
+        <file>qml/TaskEditorWindow.qml</file>
         <file>qml/MiniMonth.qml</file>
         <file>qml/CalendarSidebar.qml</file>
         <file>qml/CalendarPage.qml</file>
@@ -94,6 +101,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <file>qml/EventRepeatPopup.qml</file>
         <file>qml/EventEditorWindow.qml</file>
         <file>qml/CalDAVWizardWindow.qml</file>
+        <file>qml/StorageWizardWindow.qml</file>
+        <file>qml/SyncSheet.qml</file>
         <file>qml/TipArea.qml</file>
         <file alias="malachi-omarchy.png">../../share/malachi-omarchy.png</file>
     </qresource>

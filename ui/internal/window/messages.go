@@ -86,10 +86,11 @@ func (w *Window) loadMessages() {
 				w.showListState()
 				return
 			}
-			w.model.setMessages(res.Messages, res.Page)
+			w.model.setMessages(w.model.mergePending(k, res.Messages, res.Drafts), res.Page)
 			w.rebuildMessageRows()
 			w.showListState()
 			w.takeUndoReselect()
+			w.pendingListed()
 		})
 	}()
 }

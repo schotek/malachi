@@ -205,7 +205,7 @@ bool trustQuestion(Endpoint asked, const std::optional<TrustOffer> &imap, const 
 // --- window/accounts_page.go, window/sync.go ---------------------------------
 
 // What edits an account.
-enum class Editor { MailWizard, Jira, Eway, AI };
+enum class Editor { MailWizard, Jira, Eway, AI, Storage };
 Editor accountEditor(const Account &account);
 
 // What edits a Jira account from an "edit account" route

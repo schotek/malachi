@@ -376,6 +376,14 @@ public sealed partial class AssistantPanelController : IDisposable
     /// <summary>How long <see cref="ResolveContext"/> is waited for (<see cref="DefaultResolveTimeout"/>).</summary>
     public TimeSpan ResolveTimeout { get; set; } = DefaultResolveTimeout;
 
+    /// <summary>
+    /// The view shows the card of tasks the assistant proposed
+    /// (<see cref="TaskProposalContent"/>); without it a propose_task result
+    /// adds nothing, as for a client that has no tasks yet (Go
+    /// <c>ShowsTaskProposals</c>).
+    /// </summary>
+    public bool ShowsTaskProposals { get; set; }
+
     // State
 
     /// <summary>The transcript, oldest first; a live read-only view.</summary>
@@ -1647,6 +1655,13 @@ public sealed partial class AssistantPanelController : IDisposable
                     else if (tool == Assistant.ProposeEventTool && !e.IsError && Assistant.ParseEventProposalResult(e.ResultText) is { } proposed)
                     {
                         Append(new EventProposalContent(proposed));
+                    }
+                    else if (tool == Assistant.ProposeTaskTool && !e.IsError)
+                    {
+                        if (TaskProposalStore.ParseTaskProposalResult(e.ResultText) is { } tasks && ShowsTaskProposals)
+                        {
+                            Append(new TaskProposalContent(tasks));
+                        }
                     }
                     else if (tool is not null && !e.IsError && !calendarCarded
                         && Assistant.ParseCalendarResult(tool, e.ResultText) is { } calendar)

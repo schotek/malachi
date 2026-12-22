@@ -39,7 +39,11 @@
 // compose window asks the daemon (ComposeDraftController.PasteMarkdown:
 // draft.markdown) and the view evaluates PastedScript, with the HTML or null
 // for the text as it is. The page answers only its latest paste, so an
-// answer that comes late or for another document does nothing.
+// answer that comes late or for another document does nothing. A picture
+// pasted (a screenshot) is held by the page too and posted as "pasteImage"
+// (PasteImageRequested, only while the bridge runs and the document is
+// editable): the compose window reads the clipboard and inserts the picture
+// as its Insert Image does.
 //
 // The sized mode is GTK's (editor.go OnHeight, bridge.go validHeight; macOS
 // ComposeEditorView.sizeReported): the page posts the document's height as
@@ -69,10 +73,16 @@ public sealed class EditorChannel
     private long nextWaiterId;
     private int heldChanges;
 
-    /// <summary>A channel; <paramref name="sized"/> makes it report the document's height (<see cref="SizeReported"/>).</summary>
-    public EditorChannel(bool sized = false)
+    /// <summary>
+    /// A channel; <paramref name="sized"/> makes it report the document's
+    /// height (<see cref="SizeReported"/>), <paramref name="readOnly"/> is a
+    /// document shown without being editable, where nothing is pasted
+    /// (<see cref="PasteImageRequested"/>).
+    /// </summary>
+    public EditorChannel(bool sized = false, bool readOnly = false)
     {
         Sized = sized;
+        IsReadOnly = readOnly;
     }
 
     /// <summary>Fires once the bridge runs in a document the view loaded.</summary>
@@ -100,6 +110,14 @@ public sealed class EditorChannel
     public event EventHandler<BridgeMessage>? PasteRequested;
 
     /// <summary>
+    /// Fires for a <c>pasteImage</c>: a picture pasted (a screenshot), which
+    /// the page left out; the host reads it from the clipboard and inserts
+    /// it. Only while the bridge runs (<see cref="IsReady"/>) and never for a
+    /// <see cref="IsReadOnly"/> document.
+    /// </summary>
+    public event EventHandler? PasteImageRequested;
+
+    /// <summary>
     /// editor.OnHeight: in the sized mode, the document's height in CSS
     /// pixels as the page last reported it (<see cref="ValidHeight"/>), on
     /// input, paste and resize. Never raised by a channel that is not
@@ -109,6 +127,9 @@ public sealed class EditorChannel
 
     /// <summary>The channel reports the document's height (the board's inline reply).</summary>
     public bool Sized { get; }
+
+    /// <summary>The document is shown without being editable (the quoted original's panel).</summary>
+    public bool IsReadOnly { get; }
 
     /// <summary>editor.Ready: whether the bridge runs in the current document.</summary>
     public bool IsReady { get; private set; }
@@ -181,6 +202,12 @@ public sealed class EditorChannel
                 return message;
             case BridgeMessage.Kinds.Paste:
                 PasteRequested?.Invoke(this, message);
+                return message;
+            case BridgeMessage.Kinds.PasteImage:
+                if (IsReady && !IsReadOnly)
+                {
+                    PasteImageRequested?.Invoke(this, EventArgs.Empty);
+                }
                 return message;
             case BridgeMessage.Kinds.Key:
                 KeyPressed?.Invoke(this, message.Key);

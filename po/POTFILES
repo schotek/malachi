@@ -34,6 +34,7 @@ ui/internal/compose/suggest.go
 ui/internal/contextmenu/text.go
 ui/internal/selection/text.go
 ui/internal/unified/text.go
+ui/internal/pendingdraft/waiting.go
 ui/internal/printing/printing.go
 ui/internal/toolbar/text.go
 ui/internal/jira/compose.go
@@ -42,6 +43,11 @@ ui/internal/jira/wizard.go
 ui/internal/jira/settings.go
 ui/internal/jira/transitions.go
 ui/internal/integrations/integrations.go
+ui/internal/storagectl/text.go
+ui/internal/syncctl/controller.go
+ui/internal/syncctl/setting.go
+ui/internal/syncctl/strength.go
+ui/internal/syncctl/text.go
 ui/internal/crm/text.go
 ui/internal/conversation/chat.go
 ui/internal/conversation/conversation.go
@@ -74,6 +80,17 @@ ui/internal/calendar/caldav.go
 ui/internal/calendar/keys.go
 ui/internal/calendar/proposal.go
 ui/internal/calendarctl/account.go
+ui/internal/tasks/text.go
+ui/internal/tasks/due.go
+ui/internal/tasks/list.go
+ui/internal/tasks/calendar_rows.go
+ui/internal/tasks/detail.go
+ui/internal/tasks/editor.go
+ui/internal/tasks/keys.go
+ui/internal/tasks/today.go
+ui/internal/tasks/notifications.go
+ui/internal/tasks/links.go
+ui/internal/tasks/proposal.go
 ui/internal/contacts/text.go
 ui/internal/contacts/detail.go
 ui/internal/contacts/model.go

@@ -16,6 +16,10 @@ import (
 // editor's autosaves and a send's delete go out as one.
 const draftsNotifyCoalesce = 250 * time.Millisecond
 
+// draftsListOnly stands in draftNotify.changed for a change no thread
+// shows (DraftsChangedNotification.ListOnly); never a thread id.
+const draftsListOnly = "\x00list"
+
 // draftNotify gathers notify.draftsChanged: the threads of each account
 // whose drafts changed, "" for any thread of the account.
 type draftNotify struct {
@@ -31,7 +35,10 @@ type draftNotify struct {
 // message is no longer stored or the lookup fails).
 func (b *Backend) draftChanged(ctx context.Context, accountID, inReplyTo string) {
 	if inReplyTo == "" {
-		return // a forward or a new message: no conversation shows it
+		// A forward or a new message: no conversation shows it, only the
+		// Drafts folder's listing.
+		b.draftsChanged(accountID, draftsListOnly)
+		return
 	}
 	tid, err := b.store.DraftThread(ctx, accountID, inReplyTo)
 	if err != nil {
@@ -93,8 +100,11 @@ func (b *Backend) flushDraftsChanged() {
 		if !changed[acc][""] {
 			threads := make([]string, 0, len(changed[acc]))
 			for t := range changed[acc] {
-				threads = append(threads, t)
+				if t != draftsListOnly {
+					threads = append(threads, t)
+				}
 			}
+			ev.ListOnly = len(threads) == 0
 			sort.Strings(threads)
 			for _, t := range threads {
 				ev.ThreadIDs = append(ev.ThreadIDs, api.ThreadID(t))

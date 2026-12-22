@@ -366,6 +366,12 @@ public sealed partial class AccountListSection : UserControl
                 EwayWizardWindow.Show(state, window, account, done: (_, config) =>
                     Controller.AccountSaved(config.Email.Length > 0 ? config : config with { Email = config.Name }));
                 break;
+            case Integrations.Editor.Storage:
+                // The web storage assistant in its edit mode; the account
+                // has no address, the toast names it by its name.
+                StorageWizardWindow.Show(state, window, account, done: (_, config) =>
+                    Controller.AccountSaved(config.Email.Length > 0 ? config : config with { Email = config.Name }));
+                break;
             case Integrations.Editor.None:
             default:
                 break;

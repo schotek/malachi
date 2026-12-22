@@ -238,7 +238,8 @@ func (a *AssistantBridge) Prefs() AssistantPrefs {
 // prefsEnter: Preferences → AI shows the group: a Claude app may have been
 // installed, or the bridge registered, meanwhile.
 func (a *AssistantBridge) prefsEnter() bool {
-	if !a.attached {
+	// The sample assistant has no settings: the group stays hidden.
+	if !a.attached || a.sample != nil {
 		return false
 	}
 	a.prefsShown = true
@@ -260,7 +261,7 @@ func (a *AssistantBridge) prefsLeave() bool {
 // prefsSet is a row changed by the user; a change refused shows the row as
 // it was again.
 func (a *AssistantBridge) prefsSet(row string, on bool, value int) bool {
-	if !a.attached {
+	if !a.attached || a.sample != nil {
 		return false
 	}
 	p := a.Prefs()

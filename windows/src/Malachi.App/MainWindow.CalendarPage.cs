@@ -59,6 +59,12 @@ public sealed partial class MainWindow
     private void AttachCalendarPage(CalendarController c)
     {
         CalendarView.AttachCalendar(c);
+        // The tasks due on the shown days (CalendarTaskLines): their answers
+        // and the two display settings draw the views again.
+        var taskLines = new Calendars.CalendarTaskLines(state, this);
+        CalendarView.TaskLines = taskLines;
+        taskLines.Changed += (_, _) => CalendarView.Update();
+        Closed += (_, _) => taskLines.Dispose();
         c.Changed += (_, _) => CalendarChanged();
         c.RemoveRequested += (_, o) => ShowEventDetail(o);
         CalendarView.AssistantToggleRequested += (_, _) => ToggleCalendarAssistant();
@@ -91,11 +97,14 @@ public sealed partial class MainWindow
         }
         // The controller cleared its query (Escape, the Unanswered row):
         // the box follows unless it is being typed into.
-        if (c.SearchText.Length == 0 && SearchBox.Text.Length > 0 && SearchBox.FocusState == FocusState.Unfocused)
+        if (!tasksShown)
         {
-            SearchBox.Text = "";
+            if (c.SearchText.Length == 0 && SearchBox.Text.Length > 0 && SearchBox.FocusState == FocusState.Unfocused)
+            {
+                SearchBox.Text = "";
+            }
+            CalendarView.SearchText = c.SearchText;
         }
-        CalendarView.SearchText = c.SearchText;
         ApplyCalendarTitle();
         UpdateCalendarStatus();
     }

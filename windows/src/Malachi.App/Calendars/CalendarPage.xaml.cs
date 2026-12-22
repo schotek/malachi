@@ -195,6 +195,19 @@ public sealed partial class CalendarPage : UserControl
         Update();
     }
 
+    /// <summary>The tasks' lines of the views (the main window's, CalendarTaskLines); set after <see cref="AttachCalendar"/>.</summary>
+    internal CalendarTaskLines? TaskLines
+    {
+        get => content?.TaskLines;
+        set
+        {
+            if (content is not null)
+            {
+                content.TaskLines = value;
+            }
+        }
+    }
+
     /// <summary>After every change of the controller (its Changed): the bar, the content and the empty state read it again.</summary>
     public void Update()
     {

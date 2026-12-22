@@ -53,7 +53,12 @@ public sealed partial class Integration : IDisposable
         Sync = new SyncController(logger: logs.CreateLogger<SyncController>());
         Mailbox = new MailboxController(state.Client, state.Settings, Sync, mainToast, logger: logs.CreateLogger<MailboxController>());
         List = new ListController(Mailbox, state.Settings, logger: logs.CreateLogger<ListController>());
-        Cache = new MessageCache(state.Client, mainToast, logs.CreateLogger<MessageCache>());
+        Cache = new MessageCache(state.Client, mainToast, logs.CreateLogger<MessageCache>())
+        {
+            // The rows of drafts without a copy yet are read from the model.
+            PendingDraftOf = id => Mailbox.Model.PendingDraft(id),
+        };
+        Waiting = new WaitingDraftsController(Mailbox, logs.CreateLogger<WaitingDraftsController>());
         Actions = new ActionsController(Mailbox, List, Cache, state.Settings, mainToast, logs.CreateLogger<ActionsController>());
         // The toast of a move with its Undo button (window/undo.go), over
         // the main window whatever window is active, as the actions' toasts.
@@ -94,6 +99,9 @@ public sealed partial class Integration : IDisposable
 
     /// <summary>The loaded messages of the reader and the message windows.</summary>
     public MessageCache Cache { get; }
+
+    /// <summary>The drafts an assistant left: the status bar's hint (waiting_drafts.go).</summary>
+    public WaitingDraftsController Waiting { get; }
 
     /// <summary>The per-message actions.</summary>
     public ActionsController Actions { get; }
@@ -174,6 +182,7 @@ public sealed partial class Integration : IDisposable
         {
             Mailbox.HandleConnection(s);
             List.HandleConnection(s);
+            Waiting.HandleConnection(s);
             if (s is ConnectionState.Connected)
             {
                 OpenPendingNotified();
@@ -213,6 +222,7 @@ public sealed partial class Integration : IDisposable
         // notify.draftsChanged: the conversations it names ask thread.get
         // again for their drafts (conversation_draft.go onDraftsChanged).
         tokens.Add(hub.AddDraftsChanged(Mailbox.HandleDraftsChanged));
+        tokens.Add(hub.AddDraftsChanged(_ => Waiting.Refresh()));
         // notify.signaturesChanged (docs/api.md §4.22): trust changed (a key
         // imported, confirmed or removed, a revocation check). What the window
         // shows of the account's messages is read again like a

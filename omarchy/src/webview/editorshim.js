@@ -127,7 +127,8 @@
     scheduleHeight();
   }
   // Pasted rich text. After the bridge's own listener: Markdown it took
-  // (defaultPrevented) is its. Plain text and files stay the engine's.
+  // and a picture (pasteImage) it took (defaultPrevented) are its. Plain
+  // text and other files stay the engine's.
   const dropped = 'script,style,link,meta,base,title,iframe,frame,frameset,object,embed,applet,portal,fencedframe,template,noscript';
   const maxPaste = 8 * 1024 * 1024;
   const cleaned = html => {

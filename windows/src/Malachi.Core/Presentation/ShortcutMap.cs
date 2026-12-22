@@ -20,7 +20,8 @@
 // Ctrl+Shift+R replies to all, Ctrl+Shift+F forwards, F5 checks for new
 // mail, Ctrl+E searches besides Ctrl+F, Ctrl+W closes a secondary window
 // besides Escape, and Ctrl+Shift+N is the calendar's New Event (its
-// Primary+Alt+N, Shift standing for Alt as in Cal.Press). The single keys
+// Primary+Alt+N, Shift standing for Alt as in Cal.Press) and Ctrl+Shift+T
+// New Task (macOS's ⌃⌘N, whose Windows spelling is New Event's). The single keys
 // (Delete, A, J, U, S) do nothing while a text input has the focus, where
 // they type (GTK setTypingAccels), and neither does Undo's Ctrl+Z (undo.go
 // undoAccelAllowed: a text input takes back its own typing); the compose
@@ -61,6 +62,9 @@ public static class ShortcutMap
         (KeyChord.Ctrl(VirtualKey.P), ShortcutCommand.Print),
     ];
 
+    /// <summary>New Task's key, which the tooltip of the Tasks view's + names.</summary>
+    public static KeyChord NewTaskChord => KeyChord.CtrlShift(VirtualKey.T);
+
     // F10 opens the primary menu from anywhere in the window, a text input
     // included (gtk_window_activate_menubar), where it types nothing.
     private static readonly (KeyChord Chord, ShortcutCommand Command)[] Main =
@@ -78,6 +82,8 @@ public static class ShortcutMap
         // command's gate (Board.Allows) keeps it to Mail and the Calendar,
         // and a Ctrl chord, so no text input lifts it either.
         (KeyChord.CtrlShift(VirtualKey.N), ShortcutCommand.NewEvent),
+        // New Task in every mode, as macOS's File ▸ New Task (⌃⌘N).
+        (NewTaskChord, ShortcutCommand.NewTask),
         // Undo of the newest move of mail (window/undo.go win.undo): its
         // gate keeps it to Mail and Board; Resolve lifts it while a text
         // input or an editor has the keyboard.

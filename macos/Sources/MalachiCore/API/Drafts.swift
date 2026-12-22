@@ -93,9 +93,14 @@ public struct Draft: Codable, Sendable, Equatable {
 /// api.DraftSaveParams.
 public struct DraftSaveParams: Codable, Sendable, Equatable {
     public var draft: Draft
+    /// An assistant wrote the draft for the user (the MCP bridge sets it,
+    /// this client never does): the daemon lists it with
+    /// `DraftListParams.assistant` until the user opened it.
+    public var assistant: Bool?
 
-    public init(draft: Draft) {
+    public init(draft: Draft, assistant: Bool? = nil) {
         self.draft = draft
+        self.assistant = assistant
     }
 }
 
@@ -123,12 +128,18 @@ public struct DraftSaveResult: Codable, Sendable, Equatable {
 
 /// api.DraftListParams.
 public struct DraftListParams: Codable, Sendable, Equatable {
+    /// Empty only with `assistant`: every account.
     public var accountId: AccountID
     public var page: Page
+    /// true: instead of the account's drafts those an assistant saved that
+    /// the user has not opened since, newest `updatedAt` first, at most
+    /// `API.Limits.maxAssistantDrafts` on one page (`page` is ignored).
+    public var assistant: Bool?
 
-    public init(accountId: AccountID, page: Page = Page()) {
+    public init(accountId: AccountID, page: Page = Page(), assistant: Bool? = nil) {
         self.accountId = accountId
         self.page = page
+        self.assistant = assistant
     }
 }
 

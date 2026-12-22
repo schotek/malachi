@@ -6,7 +6,7 @@
 // dueGroups, Scope, Context); GTK: ui/internal/board/view.go (View,
 // ResolveSelection, SelectionAfterDone, DueGroupOf, NeedsYouToday,
 // dayDifference, dueSections, scope, newer, viewContext, newestMessages,
-// countText, sentences).
+// countText, sentences, shownTasks, TaskItems).
 //
 // The board's view model: a pure function from a snapshot, the view state
 // (style, filters, selection) and the date to everything the three styles
@@ -254,6 +254,36 @@ public static partial class Board
             <= 7 => DueGroupKind.ThisWeek,
             _ => DueGroupKind.Later,
         };
+    }
+
+    /// <summary>
+    /// view.go TaskItems: for each to-do the case's detail shows
+    /// (<see cref="Detail.Tasks"/>), its index into the annotation's
+    /// <see cref="Annotation.Tasks"/> (what <c>board.linkTask</c> names); null
+    /// when the notes do not count.
+    /// </summary>
+    public static IReadOnlyList<int>? TaskItems(Case c, bool annotated) =>
+        AnnotationOf(c, annotated) is { } a ? ShownTasks(a).Items : null;
+
+    // view.go shownTasks: the to-dos of a the detail shows and the index
+    // into a.Tasks of each.
+    private static (List<string> Tasks, List<int> Items) ShownTasks(Annotation a)
+    {
+        var tasks = new List<string>();
+        var items = new List<int>();
+        for (var i = 0; i < int.Min(a.Tasks.Count, Cap.TaskScan); i++)
+        {
+            if (tasks.Count == Cap.Tasks)
+            {
+                break;
+            }
+            if (CleanLine(a.Tasks[i], Cap.Task) is { Length: > 0 } s)
+            {
+                tasks.Add(s);
+                items.Add(i);
+            }
+        }
+        return (tasks, items);
     }
 
     /// <summary>
@@ -629,8 +659,7 @@ public static partial class Board
             var issue = c.Issue is { } i
                 ? new IssueInfo(CleanLine(i.Key, Cap.IssueKey), CleanLine(i.Status, Cap.Status), i.Style)
                 : null;
-            var tasks = (a?.Tasks ?? []).Take(Cap.TaskScan).Select(t => CleanLine(t, Cap.Task))
-                .Where(t => t.Length > 0).Take(Cap.Tasks).ToList();
+            var tasks = a is null ? [] : ShownTasks(a).Tasks;
             var messages = Newest(c.Messages ?? [], Cap.Messages).Select(m =>
             {
                 var sender = CleanLine(m.From, Cap.Person);

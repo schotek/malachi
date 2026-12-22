@@ -27,6 +27,7 @@
 // the daemon sent to index anything.
 #pragma once
 
+#include "core/apicompose.h"
 #include "core/apierror.h"
 #include "core/apimessages.h"
 #include "core/apitypes.h"
@@ -183,6 +184,13 @@ public:
     QString nextCursor;        // empty on the last page
     int total = 0;             // -1 when the backend could not compute it
     std::optional<ApiError> listErr;
+
+    // The drafts a Drafts folder's first page returned beside its rows
+    // (core/pendingdraft.h), by the id of the row each is shown as, in
+    // either mode. Such a row is the draft, not a message: no message.*
+    // call takes its id. Replaced with every first page; cleared with the
+    // list.
+    QHash<QString, Draft> pendingDrafts;
 
     // --- the grouped list ----------------------------------------------------
     // The conversations of listFolder and what is known of their members;

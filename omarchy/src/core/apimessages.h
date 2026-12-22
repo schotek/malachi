@@ -216,6 +216,8 @@ struct MessageSummary {
     std::optional<BulkInfo> bulk;
     std::optional<InvitationSummary> invitation;
     bool crmSaved = false;
+    // An open task is linked to the message (any copy of it).
+    bool hasTask = false;
     std::optional<MessageSignature> signature;
 
     bool hasFlag(const char *name) const { return flags.contains(QLatin1String(name)); }
@@ -233,6 +235,10 @@ struct MessageSummary {
 struct MessageListResult {
     QList<MessageSummary> messages;
     PageInfo page;
+    // Of a Drafts folder's first page only: the drafts saved a moment ago
+    // whose copy is not a row of the folder yet (api.Draft objects as
+    // sent; core/pendingdraft.h).
+    QJsonArray drafts;
 
     static bool fromJson(const QJsonValue &value, MessageListResult *out, QString *problem = nullptr,
                          const QString &path = QString());
@@ -255,6 +261,8 @@ struct ThreadSummary {
     std::optional<IssueInfo> issue;
     int sentCount = 0;
     int draftCount = 0;
+    // Members in scope with an open linked task.
+    int taskCount = 0;
 
     bool hasFlag(const char *name) const { return flags.contains(QLatin1String(name)); }
 
@@ -266,6 +274,8 @@ struct ThreadSummary {
 struct ThreadListResult {
     QList<ThreadSummary> threads;
     PageInfo page;
+    // As MessageListResult::drafts.
+    QJsonArray drafts;
 
     static bool fromJson(const QJsonValue &value, ThreadListResult *out, QString *problem = nullptr,
                          const QString &path = QString());
@@ -391,9 +401,12 @@ struct NewMessage {
 };
 
 // notify.draftsChanged. No thread ids = any thread of the account.
+// listOnly: only the drafts a Drafts folder's listing returns changed, no
+// conversation's.
 struct DraftsChangedNotification {
     QString accountId;
     QStringList threadIds;
+    bool listOnly = false;
 
     static bool fromJson(const QJsonValue &value, DraftsChangedNotification *out, QString *problem = nullptr,
                          const QString &path = QString());

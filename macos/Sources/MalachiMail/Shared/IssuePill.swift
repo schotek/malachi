@@ -48,6 +48,12 @@ enum IssuePill {
         (.systemTeal, NSColor.systemTeal.withAlphaComponent(0.14))
     }
 
+    /// The Task pill of a message or conversation with an open linked task
+    /// (`Tasks.messagePill`), in the accent colour as Omarchy's `rowTask`.
+    static var taskColours: Colours {
+        (.controlAccentColor, NSColor.controlAccentColor.withAlphaComponent(0.14))
+    }
+
     /// Paints `pill` in `c`; on a selected row (`emphasized`) in the
     /// selection's text colour on a translucent fill, as the count badge.
     static func paint(_ pill: PillLabel, _ c: Colours, emphasized: Bool) {

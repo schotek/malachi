@@ -80,6 +80,8 @@ void BoardBridge::handle(const QString &kind, const QByteArray &json) {
     } else if (kind == QLatin1String("reply")) {
         emit reply(o.value("account").toString(), o.value("message").toString(), o.value("draft").toString(),
                    o.value("comment").toBool(), o.value("person").toString());
+    } else if (kind == QLatin1String("alert")) {
+        emit alert(o.value("heading").toString(), o.value("body").toString());
     } else if (kind == QLatin1String("consent")) {
         emit consent(o.value("heading").toString(), o.value("body").toString(), o.value("allow").toString());
     } else if (kind == QLatin1String("openUrl")) {

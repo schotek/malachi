@@ -661,10 +661,17 @@ func (b *Backend) boardEventsChanged() {
 // the thread is evaluated again (what keeps a case may have changed) and
 // the clients told.
 func (b *Backend) boardWritten(ctx context.Context, c store.BoardCase) {
+	b.boardMarkDirty(ctx, c)
+	b.notifyBoard(false, c.AccountID)
+	b.syncGroupChanged()
+}
+
+// boardMarkDirty has the worker evaluate the case's thread again (a
+// decision of the user's, here or from another instance, changed it).
+func (b *Backend) boardMarkDirty(ctx context.Context, c store.BoardCase) {
 	if err := b.store.MarkBoardThreadsDirty(ctx, c.AccountID, []string{c.ThreadID}); err != nil {
 		b.log.Warn("board: mark a thread", "err", err)
 	}
-	b.notifyBoard(false, c.AccountID)
 	b.wakeBoard()
 }
 

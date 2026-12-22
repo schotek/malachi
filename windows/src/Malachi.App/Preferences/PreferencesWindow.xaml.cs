@@ -23,8 +23,11 @@
 // accounts that are not mail accounts and the services that can be added;
 // a CalDAV row's Edit shows the Calendar page (ShowCalendar), and the
 // page looks at the local AI integrations and the usage of the AI provider
-// accounts again whenever it comes up. The Rules
-// page (right after it, docs/plans/rules.md R14) lists the mail rules and
+// accounts again whenever it comes up. The Sync page (right after it,
+// docs/plans/instance-sync.md §7; GTK ui/internal/window/syncgroup_page.go)
+// draws the application's sync group while the window is open, and the
+// group's sheets open over this window while it is open. The Rules
+// page (after Sync, docs/plans/rules.md R14) lists the mail rules and
 // asks the daemon again whenever it comes up. Ctrl+Up and
 // Ctrl+Down are the window's MoveUp and MoveDown commands, which move the
 // selected account or rule while the Accounts, the Integrations or the
@@ -69,6 +72,7 @@ public sealed partial class PreferencesWindow : Window
     private readonly SettingBindings bindings;
     private readonly AccountsPage accounts;
     private readonly IntegrationsPage integrations;
+    private readonly SyncPage sync;
     private readonly RulesPage rules;
     private readonly GeneralPage general;
     private readonly CalendarPreferencesPage calendar;
@@ -98,6 +102,9 @@ public sealed partial class PreferencesWindow : Window
         // Every page at once, as GTK builds them.
         accounts = new AccountsPage(state, this, ToastsHost);
         integrations = new IntegrationsPage(state, this, ToastsHost);
+        sync = new SyncPage(state);
+        var syncSheets = state.SyncSheets;
+        syncSheets.PreferencesOpened(this);
         rules = new RulesPage(state, this, ToastsHost);
         general = new GeneralPage(state, bindings, ToastsHost) { HostWindow = this };
         calendar = new CalendarPreferencesPage(state, this, ToastsHost);
@@ -128,6 +135,8 @@ public sealed partial class PreferencesWindow : Window
             bindings.Dispose();
             accounts.Close();
             integrations.Close();
+            sync.Close();
+            syncSheets.PreferencesClosed(this);
             rules.Close();
             general.Close();
             calendar.Close();
@@ -159,7 +168,10 @@ public sealed partial class PreferencesWindow : Window
     /// <summary>Shows the Integrations page (Jira and CalDAV accounts, the services that can be added).</summary>
     public void ShowIntegrations() => Navigation.SelectedItem = IntegrationsItem;
 
-    /// <summary>Shows the Rules page (after Integrations; the dev start's prefs-rules).</summary>
+    /// <summary>Shows the Sync page (the sync group; the main window's bar of a group that ended).</summary>
+    public void ShowSync() => Navigation.SelectedItem = SyncItem;
+
+    /// <summary>Shows the Rules page (after Sync; the dev start's prefs-rules).</summary>
     public void ShowRules() => Navigation.SelectedItem = RulesItem;
 
     /// <summary>
@@ -268,6 +280,7 @@ public sealed partial class PreferencesWindow : Window
         UIElement page = ((args.SelectedItem as NavigationViewItem)?.Tag as string) switch
         {
             "integrations" => integrations,
+            "sync" => sync,
             "rules" => rules,
             "general" => general,
             "calendar" => calendar,

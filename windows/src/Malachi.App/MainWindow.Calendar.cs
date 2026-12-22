@@ -186,7 +186,7 @@ public sealed partial class MainWindow
         var title = calendarController?.Title ?? Cal.Text.ModeName;
         var subtitle = calendarController?.Subtitle ?? "";
         CalendarView.ShowTitle(title, subtitle);
-        if (mode == Core.Boards.Board.Mode.Calendar)
+        if (mode == Core.Boards.Board.Mode.Calendar && !tasksShown)
         {
             Title = new ListHeading(title, "").Caption;
         }
@@ -221,5 +221,5 @@ public sealed partial class MainWindow
     }
 
     // Whether the box is the calendar's now.
-    private bool SearchIsCalendars => mode == Core.Boards.Board.Mode.Calendar;
+    private bool SearchIsCalendars => mode == Core.Boards.Board.Mode.Calendar && !tasksShown;
 }

@@ -19,7 +19,10 @@
 // draft's MarkDirty, StatusChanged into its status line, ImportFailed into
 // its RefreshStatus and ToastRequested into a toast. The daemon imports and
 // stores the files (attachment.import); only local paths the user picked
-// or dropped are ever handed to it (docs/windows-port.md §10). Inline
+// or dropped are ever handed to it (docs/windows-port.md §10), and the
+// file the window wrote into its private open directory for a picture
+// pasted from the clipboard (PastedPictureName), inserted as Insert Image
+// inserts a picked one. Inline
 // pictures are served to the editor through the cid: registry: a file the
 // window inserted by its path, a copy the daemon made (a quoted original's
 // picture, from draft.create or draft.open) through attachment.get.
@@ -174,6 +177,26 @@ public sealed partial class ComposeAttachmentsController : IDisposable
             insert("cid:" + cid);
         });
     }
+
+    /// <summary>
+    /// The name of the file a picture pasted from the clipboard (a
+    /// screenshot) is written to before <see cref="InsertImage"/> takes it:
+    /// <c>picture-yyyy-MM-dd_HH-mm-ss.png</c> at <paramref name="now"/>, the
+    /// local time, as the Omarchy client names it. It is what the
+    /// attachment is called in the message.
+    /// </summary>
+    public static string PastedPictureName(DateTime now) =>
+        "picture-" + now.ToString("yyyy-MM-dd_HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture) + ".png";
+
+    /// <summary>
+    /// Whether a file copied to the clipboard and pasted into the editor is
+    /// a picture <see cref="InsertImage"/> takes: a local path whose
+    /// extension is one of the Insert Image picker's (<c>.png</c>,
+    /// <c>.jpg</c>, <c>.jpeg</c>, <c>.gif</c>, <c>.webp</c>, any case).
+    /// </summary>
+    public static bool IsPastedPictureFile(string? path) =>
+        IsLocalPath(path)
+        && Path.GetExtension(path!).ToUpperInvariant() is ".PNG" or ".JPG" or ".JPEG" or ".GIF" or ".WEBP";
 
     /// <summary>
     /// importFile: hands <paramref name="path"/> to the backend and lists the

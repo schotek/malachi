@@ -148,6 +148,8 @@ enum MainMenu {
         // New Event (docs/calendar.md §5.3): the main window allows it in
         // Mail and Calendar (`Board.allows(.newEvent)`).
         m.addItem(item(Cal.Text.newEvent, CalendarAction.newEvent, key: "n", mods: [.command, .option]))
+        // New Task: the main window answers it in every mode, as View ▸ Tasks.
+        m.addItem(item(Tasks.newTask, Action.newTask, key: "n", mods: [.command, .control]))
         m.addItem(item(mn(L10n.T("_Add Account…")), Action.addAccount))
         let jira = item(mn(Jira.wizardTexts().addMenu), Action.addAccount)
         jira.tag = AddAccountTag.jira
@@ -236,6 +238,12 @@ enum MainMenu {
         let calendar = item(Cal.showCalendarKey, Action.setWindowMode, key: "3")
         calendar.tag = Board.Mode.calendar.rawValue
         m.addItem(calendar)
+        // The Calendar's Tasks view (docs/plans/tasks.md §17): ⌘⌃5, as
+        // `Tasks.keys`' Tasks key; the window also catches it by the
+        // physical key (`installTasksKeys`).
+        let tasks = item(Tasks.viewTitle, Action.setWindowMode, key: "5", mods: [.command, .control])
+        tasks.tag = ModeSwitch.tasksIndex
+        m.addItem(tasks)
         m.addItem(.separator())
         // The board's styles (MalachiCore `Board.Style`), disabled in Mail
         // (`Board.allows`): the tag is the style, validation checks the
@@ -320,6 +328,9 @@ enum MainMenu {
         // the window refuses them while a text view has the keyboard.
         m.addItem(item(mn(L10n.T("Mark as _Unread")), Action.markAsUnread, key: "u", mods: []))
         m.addItem(item(L10n.T("Star"), Action.toggleFlag, key: "s", mods: []))
+        m.addItem(.separator())
+        // The tasks (docs/plans/tasks.md U15): the main window's Mail only.
+        m.addItem(item(Tasks.createTaskFromMessage, Action.createTask))
         m.addItem(.separator())
         m.addItem(item(L10n.T("Archive"), Action.archive, key: "a", mods: []))
         m.addItem(item(L10n.T("Mark as Junk"), Action.markAsJunk, key: "j", mods: []))

@@ -22,6 +22,8 @@ import (
 	"github.com/schotek/malachi/ui/internal/integrations"
 	"github.com/schotek/malachi/ui/internal/rules"
 	"github.com/schotek/malachi/ui/internal/rulesctl"
+	"github.com/schotek/malachi/ui/internal/tasks"
+	"github.com/schotek/malachi/ui/internal/tasksctl"
 	"github.com/schotek/malachi/ui/internal/toolbar"
 )
 
@@ -35,7 +37,9 @@ import (
 // instance (MALACHI_DATA_DIR, MALACHI_SOCKET, the samples), never over a
 // real store.
 //
-// Steps: mail, board, calendar, calendar:day|week|month|agenda,
+// Steps: mail, board, calendar, calendar:day|week|month|agenda, tasks
+// (the Tasks view), task-detail (the detail of its first row),
+// task-editor (New Task), task-editor:edit (Edit Task of the first row),
 // event-popover (the detail of the shown range's first occurrence),
 // event-editor (New Event with today's defaults), event-editor:edit (Edit
 // of the first occurrence), caldav-dialog, prefs-calendar (Preferences on
@@ -48,7 +52,8 @@ import (
 // else of a new one; with MALACHI_RULES_SAMPLES=1 over invented rules and
 // accounts, no daemon), crm-dialog (the Save to eWay-CRM dialog over invented
 // suggestions, no daemon), eway-wizard (the eWay-CRM account assistant;
-// Next asks the daemon), ai-account (the dialog that adds an
+// Next asks the daemon), storage-wizard (the web storage account
+// assistant; Next asks the daemon), ai-account (the dialog that adds an
 // OpenAI-compatible AI provider account), claude-desktop-integration and
 // claude-code-integration (the settings of that Claude app),
 // chatgpt-integration (the settings of ChatGPT), toolbar-editor[:<bar>] (the toolbar editor on
@@ -97,6 +102,7 @@ const (
 	devRulesEditor
 	devCrmDialog
 	devEwayWizard
+	devStorageWizard
 	// devAIAccount opens the dialog that adds an OpenAI-compatible AI
 	// provider account; devClaudeIntegration (Text "desktop" or "code")
 	// and devChatGPTIntegration the settings of the local AI integrations.
@@ -122,6 +128,11 @@ const (
 	devCrmSave
 	devShot
 	devPrint
+	// devTasks shows the Tasks view, devTaskDetail the detail of its first
+	// row, devTaskEditor New Task (Text "edit": Edit Task of the first row).
+	devTasks
+	devTaskDetail
+	devTaskEditor
 )
 
 // devBusy counts the steps still at work after they returned (the
@@ -166,6 +177,12 @@ func parseDevStart(script string) ([]devStep, error) {
 				return nil, fmt.Errorf("unknown calendar view in step %q", name)
 			}
 			st.Kind, st.View = devCalendarView, v
+		case name == "tasks":
+			st.Kind = devTasks
+		case name == "task-detail":
+			st.Kind = devTaskDetail
+		case name == "task-editor", name == "task-editor:edit":
+			st.Kind, st.Text = devTaskEditor, strings.TrimPrefix(strings.TrimPrefix(name, "task-editor"), ":")
 		case name == "event-popover":
 			st.Kind = devEventPopover
 		case name == "event-editor":
@@ -194,6 +211,8 @@ func parseDevStart(script string) ([]devStep, error) {
 			st.Kind = devCrmDialog
 		case name == "eway-wizard":
 			st.Kind = devEwayWizard
+		case name == "storage-wizard":
+			st.Kind = devStorageWizard
 		case name == "ai-account":
 			st.Kind = devAIAccount
 		case name == "claude-desktop-integration":
@@ -417,6 +436,8 @@ func (w *Window) runDevStep(n int, st devStep) {
 		d.Present(w)
 	case devEwayWizard:
 		accountwizard.NewEway(w.client, w.log).Present(w)
+	case devStorageWizard:
+		accountwizard.NewStorage(w.client, w.log).Present(w)
 	case devAIAccount:
 		aiaccount.New(w.client, w.log, api.AIOpenAICompatible, nil).Present(w)
 	case devClaudeIntegration:
@@ -447,6 +468,26 @@ func (w *Window) runDevStep(n int, st devStep) {
 	case devComposeOpen:
 		if app := w.Application(); app != nil {
 			app.ActivateAction("compose", nil)
+		}
+	case devTasks:
+		w.showTasks()
+	case devTaskDetail, devTaskEditor:
+		w.showTasks()
+		p := w.cal.tasks.page
+		first := api.TaskID("")
+		if order := tasks.RowOrder(p.shownTasks()); len(order) > 0 {
+			first = order[0]
+		}
+		switch {
+		case st.Kind == devTaskDetail && first != "":
+			p.ctl.Select(first)
+			w.openTaskDetail(first)
+		case st.Kind == devTaskEditor && st.Text == "edit" && first != "":
+			w.openTaskEditor(tasksctl.EditorRequest{TaskID: first, Focus: tasks.FieldTitle})
+		case st.Kind == devTaskEditor && st.Text == "":
+			p.ctl.NewTask()
+		default:
+			developmentPrint("LAYOUT: %s no task listed", st.Name)
 		}
 	case devPrint:
 		// win.print (print.go); with MALACHI_PRINT_PDF the print is saved

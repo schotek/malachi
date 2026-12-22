@@ -18,6 +18,7 @@ import (
 	"github.com/schotek/malachi/ui/internal/compose"
 	"github.com/schotek/malachi/ui/internal/i18n"
 	"github.com/schotek/malachi/ui/internal/settings"
+	"github.com/schotek/malachi/ui/internal/tasks"
 	"github.com/schotek/malachi/ui/internal/widget"
 )
 
@@ -203,8 +204,13 @@ func wireModeSwitch(w *Window, g *adw.ToggleGroup) {
 			t.SetTooltip(modeTitle(m))
 		}
 	}
+	addTasksToggle(g)
 	g.NotifyProperty("active-name", func() {
 		if w.settingModeSwitch {
+			return
+		}
+		if g.ActiveName() == tasks.ViewNick {
+			w.showTasks()
 			return
 		}
 		m, _ := board.ParseMode(g.ActiveName())
@@ -223,6 +229,9 @@ func (w *Window) modeSwitches() []*adw.ToggleGroup {
 	if w.cal.page != nil {
 		out = append(out, w.cal.page.modeSwitch)
 	}
+	if p := w.cal.tasks.page; p != nil {
+		out = append(out, p.modeSwitch)
+	}
 	return out
 }
 
@@ -230,8 +239,9 @@ func (w *Window) modeSwitches() []*adw.ToggleGroup {
 // the user's click.
 func (w *Window) syncModeSwitches(m board.Mode) {
 	w.settingModeSwitch = true
+	name := modeSwitchName(m, w.cal.tasks.shown)
 	for _, g := range w.modeSwitches() {
-		g.SetActiveName(m.Nick())
+		g.SetActiveName(name)
 	}
 	w.settingModeSwitch = false
 }
@@ -268,9 +278,20 @@ func modeTitle(m board.Mode) string {
 // shows or has left (enterCalendar, leaveCalendar: calendar.go).
 // Requests from elsewhere (the status strip's Outbox, the assistant panel,
 // a notification) decide their target mode with board.ModeFor before
-// calling this.
-func (w *Window) setMode(m board.Mode) {
+// calling this. The Calendar chosen so (its toggle, Ctrl+3, Show in
+// Calendar) is the calendar's page, the Tasks view left and forgotten
+// (calendar-tasks-view false); setModeTo enters it at the Tasks view.
+func (w *Window) setMode(m board.Mode) { w.setModeTo(m, false) }
+
+// setModeTo is setMode; with tasksView Calendar mode is entered for the
+// Tasks view, whose page showTasks then shows.
+func (w *Window) setModeTo(m board.Mode, tasksView bool) {
 	if m == w.mode {
+		// Calendar again (its toggle, Ctrl+3, Show in Calendar) leaves
+		// the Tasks view for the calendar's.
+		if m == board.ModeCalendar && !tasksView {
+			w.hideTasks()
+		}
 		return
 	}
 	leaving := w.mode
@@ -307,9 +328,14 @@ func (w *Window) setMode(m board.Mode) {
 	}
 	if m == board.ModeCalendar {
 		w.enterCalendar()
+		if !tasksView {
+			w.forgetTasksView()
+		}
 	}
 	w.refreshSyncLabel()
-	w.modeStack.SetVisibleChildName(m.Nick())
+	if m != board.ModeCalendar || !tasksView {
+		w.modeStack.SetVisibleChildName(m.Nick())
+	}
 	if w.boardPage != nil {
 		// win.board-* act on a selection only Board shows.
 		w.boardPage.applyActionsSensitivity(w.boardPage.ctl.View())
@@ -411,6 +437,14 @@ func (p *boardPage) newDataSource() {
 func (w *Window) boardChanged(n api.BoardChangedNotification) {
 	if w.boardPage != nil && w.boardPage.daemon != nil {
 		w.boardPage.daemon.BoardChanged(n)
+	}
+	// Without accounts: the board's preferences changed (board.setPreferences
+	// here, in another client or on another computer of the sync group);
+	// Preferences → AI → Board and the automatic triage follow them.
+	if len(n.AccountIDs) == 0 {
+		if bt := w.boardTriageOrNil(); bt != nil {
+			bt.reloadPreferences()
+		}
 	}
 }
 

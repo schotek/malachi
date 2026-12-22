@@ -176,7 +176,7 @@ const inAppArg = "--in-app"
 var (
 	panelTools = []string{"list_accounts", "list_folders", "list_messages", "search_messages", "read_message",
 		"get_attachment", "create_draft", "list_calendars", "list_events", "get_event", "find_free_time",
-		"list_invitations", "propose_event", "get_user_profile", "propose_profile_note"}
+		"list_invitations", "propose_event", "list_task_lists", "list_tasks", "get_task", "search_tasks", "propose_task", "get_user_profile", "propose_profile_note"}
 	triageTools = []string{"list_accounts", "list_folders", "list_messages", "search_messages", "read_message",
 		"get_attachment", "create_draft", "list_triage_queue", "annotate_case", "add_commitment"}
 	replyTools = []string{"read_message", "list_messages", "create_draft"}

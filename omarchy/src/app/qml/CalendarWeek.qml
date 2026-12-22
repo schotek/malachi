@@ -30,7 +30,10 @@ Item {
     readonly property int allDayLanes: grid && grid.allDay ? grid.allDay.lanes : 0
     // A lane is an 18 px bar with a pixel of air above and below; 2 px
     // above the first; never lower than 36 px (cal-allday-cell).
-    readonly property real allDayHeight: Math.max(36, 2 + allDayLanes * 20) * unit
+    // The days' lines of tasks (W2), a lane under the bars.
+    readonly property var taskLines: grid && grid.allDay && grid.allDay.tasks ? grid.allDay.tasks : []
+    readonly property int taskLanes: taskLines.length > 0 ? 1 : 0
+    readonly property real allDayHeight: Math.max(36, 2 + (allDayLanes + taskLanes) * 20) * unit
 
     // The first scroll (calendar_week.go applyScroll): the grid scrolls to
     // scrollMinute (minus scrollAbove) on its first show for these days
@@ -196,6 +199,19 @@ Item {
                         opacity: modelData.state === "cancelled" ? 0.6 : 1
                         elide: Text.ElideRight
                     }
+                }
+            }
+            Repeater {
+                model: root.taskLines
+                delegate: CalendarTaskLine {
+                    required property var modelData
+                    required property int index
+                    line: modelData
+                    visible: !!modelData
+                    x: root.axisWidth + index * root.columnWidth + 2 * root.unit
+                    width: Math.max(4, root.columnWidth - 4 * root.unit)
+                    y: (2 + root.allDayLanes * 20 + 1) * root.unit
+                    height: 18 * root.unit
                 }
             }
         }

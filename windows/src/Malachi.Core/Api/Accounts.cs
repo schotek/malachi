@@ -243,12 +243,23 @@ public sealed record AccountConfig
     [JsonPropertyName("ai")]
     public AiConfig? Ai { get; init; }
 
+    /// <summary>The web storage's folder; only for <see cref="AccountKind.Storage"/> (WebStorage.cs).</summary>
+    [JsonPropertyName("storage")]
+    public StorageConfig? Storage { get; init; }
+
     /// <summary>
     /// The calendar part of a graph or caldav account (docs/api.md §4.14);
     /// null on a graph account is calendar sync off.
     /// </summary>
     [JsonPropertyName("calendar")]
     public CalendarConfig? Calendar { get; init; }
+
+    /// <summary>
+    /// The tasks part of a graph or caldav account (docs/api.md §4.23);
+    /// <see cref="TasksConfig.TasksOn"/> resolves null.
+    /// </summary>
+    [JsonPropertyName("tasks")]
+    public TasksConfig? Tasks { get; init; }
 
     /// <summary>Null is the daemon's default.</summary>
     [JsonPropertyName("syncIntervalSeconds")]
@@ -282,9 +293,19 @@ public sealed record Credentials
     [JsonPropertyName("oauthSession")]
     public string? OAuthSession { get; init; }
 
-    /// <summary>Whether each field is set; never a value.</summary>
+    /// <summary>
+    /// A complete <c>storage.loginStart</c> session (its app password stays in
+    /// the daemon). Consumed by <c>account.add</c> / <c>account.update</c> of a
+    /// storage account; <c>storage.browse</c>, <c>storage.createFolder</c> and
+    /// <c>storage.test</c> only read it.
+    /// </summary>
+    [JsonPropertyName("storageSession")]
+    public string? StorageSession { get; init; }
+
+    /// <summary>Whether each field is set; never a value (the storage session only when set).</summary>
     public override string ToString() =>
-        $"Credentials(password: {(Password is null ? "nil" : "<redacted>")}, oauthSession: {(OAuthSession is null ? "nil" : "<set>")})";
+        $"Credentials(password: {(Password is null ? "nil" : "<redacted>")}, oauthSession: {(OAuthSession is null ? "nil" : "<set>")}"
+        + (StorageSession is null ? ")" : ", storageSession: <set>)");
 }
 
 /// <summary>api.Account: what <c>account.list</c> returns, config plus derived state.</summary>
@@ -548,6 +569,13 @@ public sealed record AccountOAuthStartParams
     /// </summary>
     [JsonPropertyName("contacts")]
     public bool? Contacts { get; init; }
+
+    /// <summary>
+    /// Also asks for the tasks scope (Microsoft Tasks.ReadWrite); only a
+    /// sign-in made for the tasks sets it (docs/api.md §4.23). Left out when null.
+    /// </summary>
+    [JsonPropertyName("tasks")]
+    public bool? Tasks { get; init; }
 }
 
 /// <summary>
@@ -704,4 +732,8 @@ public sealed record AccountTestResult
     /// <summary>The AI provider's outcome (one listing of its models).</summary>
     [JsonPropertyName("ai")]
     public AiTestResult? Ai { get; init; }
+
+    /// <summary>The folder test of <c>storage.test</c> (docs/api.md §4.24).</summary>
+    [JsonPropertyName("storage")]
+    public EndpointTestResult? Storage { get; init; }
 }

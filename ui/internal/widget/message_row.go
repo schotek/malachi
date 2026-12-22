@@ -55,9 +55,9 @@ type Message struct {
 	// label and tooltip; empty when the message is not saved.
 	Crm crm.Pill
 
-	// Signature is the icon of the message's signature verdict
-	// (signature.ListIconFor); an empty Icon shows none.
+	// Signature: the verdict's icon (signature.ListIconFor), Task: the open task's pill (task_pill.go).
 	Signature signature.ListIcon
+	Task      string
 }
 
 // Thread is what a conversation row displays; a projection of
@@ -91,9 +91,9 @@ type Thread struct {
 	// (calendar.InvitationPillOf over api.ThreadSummary.Latest).
 	Invitation calendar.InvitationPill
 
-	// Signature is the icon of the newest member's verdict
-	// (signature.ListIconFor over api.ThreadSummary.Latest.Signature).
+	// Signature: the newest member's verdict's icon, Task: the open task's pill (task_pill.go).
 	Signature signature.ListIcon
+	Task      string
 }
 
 // Start margins of the row content: the plain one (message_row.blp), the
@@ -243,7 +243,7 @@ func (r *MessageRow) SetMessage(m Message) {
 	r.setSignature(m.Signature)
 	r.applyLead()
 	r.applyIssue()
-	r.applyInvitation()
+	r.applyInvitationAndTask(m.Task)
 }
 
 // SetThread displays a conversation: the participants where the sender
@@ -279,7 +279,7 @@ func (r *MessageRow) SetThread(t Thread) {
 	r.setSignature(t.Signature)
 	r.applyLead()
 	r.applyIssue()
-	r.applyInvitation()
+	r.applyInvitationAndTask(t.Task)
 	r.SetExpanded(t.Expanded)
 }
 

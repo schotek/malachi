@@ -213,6 +213,9 @@ func (w *Window) selectionState(on bool) actionState {
 	if !on || len(rows) == 0 {
 		return w.model.messageActionState(listRow{}, false)
 	}
+	if st, ok := w.model.severalWithPending(rows); ok {
+		return st
+	}
 	states := make([]actionState, len(rows))
 	flags := make([]selection.Flags, len(rows))
 	accounts := make([]api.AccountID, len(rows))

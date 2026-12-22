@@ -50,6 +50,12 @@ Item {
     // whose Escape is the pane's).
     readonly property bool composing: replyEditor.composing
     readonly property bool editing: replyEditor.editing || instructionField.field.activeFocus
+    // A click on the mark In Tasks of a to-do or of the deadline (m
+    // carries task and taskDone): the Tasks view shows that task.
+    function showCaseTask(m) {
+        if ((m.task || "") !== "")
+            board.action("showCaseTask", { task: m.task, done: m.taskDone === true })
+    }
     function suggestNow() {
         if (!!root.suggest.enabled && !root.suggest.running)
             board.action("suggestReply", { id: root.caseId, instruction: root.instruction })
@@ -354,6 +360,36 @@ Item {
                         label: root.deadline.add || ""
                         onActivated: board.action("addToCalendar", { id: root.caseId })
                     }
+                    // To Tasks… beside Add to Calendar…, else the mark of
+                    // the task made of the deadline (board_tasks.go).
+                    KeyHint {
+                        objectName: "boardDueToTasks"
+                        visible: !!root.deadline.toTasks
+                        action: "boardAddToTasks"
+                        label: root.deadline.addTask || ""
+                        onActivated: board.action("addTaskFromDue", { id: root.caseId })
+                    }
+                    // The mark is a link in either look: a click shows
+                    // the task in the Tasks view (showCaseTask).
+                    Txt {
+                        objectName: "boardDueInTasks"
+                        visible: text !== ""
+                        text: root.deadline.inTasks ? "✓ " + root.deadline.inTasks : ""
+                        color: dueMarkArea.containsMouse ? look.bright : theme.colors.green || theme.accent
+                        font.pixelSize: root.px(12)
+                        font.underline: dueMarkArea.containsMouse
+                        Accessible.role: Accessible.Button
+                        Accessible.name: text
+                        Accessible.onPressAction: root.showCaseTask(root.deadline)
+                        MouseArea {
+                            id: dueMarkArea
+                            objectName: "boardDueInTasksArea"
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.showCaseTask(root.deadline)
+                        }
+                    }
                     RowLayout {
                         objectName: "boardInCalendar"
                         visible: !!root.deadline.inCalendar
@@ -412,14 +448,51 @@ Item {
                         visible: text !== ""
                         text: root.summary.tasksHeading || ""
                     }
+                    // Each to-do with Add to Tasks…, or the mark of the
+                    // task made of it (board_tasks.go).
                     Repeater {
-                        model: root.summary.tasks || []
-                        delegate: Txt {
+                        model: root.summary.items || []
+                        delegate: RowLayout {
+                            id: todo
                             required property var modelData
+                            required property int index
+                            objectName: "boardTodo" + index
                             Layout.fillWidth: true
-                            text: modelData
-                            color: theme.foreground
-                            wrapMode: Text.Wrap
+                            spacing: root.px(8)
+                            Txt {
+                                Layout.fillWidth: true
+                                text: todo.modelData.text || ""
+                                color: theme.foreground
+                                wrapMode: Text.Wrap
+                            }
+                            KeyHint {
+                                objectName: "boardTodoAdd" + todo.index
+                                visible: todo.modelData.offered === true
+                                Layout.alignment: Qt.AlignTop
+                                action: "boardAddToTasks"
+                                label: root.summary.addTask || ""
+                                onActivated: board.action("addTaskFromItem", { id: root.caseId, index: todo.modelData.item })
+                            }
+                            Txt {
+                                objectName: "boardTodoInTasks" + todo.index
+                                visible: text !== ""
+                                Layout.alignment: Qt.AlignTop
+                                text: todo.modelData.inTasks ? "✓ " + todo.modelData.inTasks : ""
+                                color: todoMarkArea.containsMouse ? look.bright : theme.colors.green || theme.accent
+                                font.pixelSize: root.px(12)
+                                font.underline: todoMarkArea.containsMouse
+                                Accessible.role: Accessible.Button
+                                Accessible.name: text
+                                Accessible.onPressAction: root.showCaseTask(todo.modelData)
+                                MouseArea {
+                                    id: todoMarkArea
+                                    objectName: "boardTodoInTasksArea" + todo.index
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.showCaseTask(todo.modelData)
+                                }
+                            }
                         }
                     }
                 }

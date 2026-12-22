@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Vladislav Janeček
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Port of ui/data/ui/tasks_page.blp (the Omarchy client's CalendarTasks.qml
+and CalendarSidebar.qml are the reference): the Tasks view
+(docs/plans/tasks.md W1, §17, §19), the main window's page in place of the
+Calendar's while the window is in Calendar mode. Its bar: the sidebar
+toggle, "Tasks" over "<scope> · N tasks", New Task and "…" (the sidebar's
+primary menu, as the Calendar's). Under it the left column with only the
+tasks' rows (the smart groups with their counts, then the lists with their
+checkbox, colour, capsule and open count) beside the main column: the
+consent banners, the load's failure, the sections and their rows (or the
+empty state), and the quick-add row. The search is the title bar's box
+("Search Tasks" here, MainWindow.Tasks.cs). No translatable strings here:
+every text is set from code through Core's Tsk, so this file never grows
+a msgid of its own; the menu's items are the Calendar page's msgids.
+-->
+<UserControl
+    x:Class="Malachi.App.Tasks.TasksPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="using:Malachi.App.Localization"
+    xmlns:res="using:Malachi.App.Resources"
+    IsTabStop="False">
+    <Grid x:Name="PageRoot" PreviewKeyDown="OnPagePreviewKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- The bar (tasks_page.blp's header bar after the switch). -->
+        <Grid
+            x:Name="Bar"
+            Padding="12,6"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1"
+            ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ToggleButton
+                x:Name="SidebarToggle"
+                Width="40"
+                Height="32"
+                Padding="0"
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="TasksSidebarToggle"
+                IsChecked="True">
+                <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('sidebar-show')}" />
+            </ToggleButton>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock
+                    x:Name="TitleText"
+                    AutomationProperties.AutomationId="TasksTitle"
+                    AutomationProperties.HeadingLevel="Level1"
+                    MaxLines="1"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    x:Name="SubtitleText"
+                    AutomationProperties.AutomationId="TasksSubtitle"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    MaxLines="1"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Button
+                x:Name="NewTaskButton"
+                Grid.Column="2"
+                Width="40"
+                Height="32"
+                Padding="0"
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="TasksNewTask"
+                Style="{StaticResource SubtleButtonStyle}">
+                <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('list-add')}" />
+            </Button>
+            <Button
+                x:Name="MoreButton"
+                Grid.Column="3"
+                Width="40"
+                Height="32"
+                Padding="0"
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="TasksMenuButton"
+                AutomationProperties.Name="{l:T Msgid='Main Menu'}"
+                Style="{StaticResource SubtleButtonStyle}"
+                ToolTipService.ToolTip="{l:T Msgid='Main Menu'}">
+                <FontIcon FontSize="16" Glyph="{x:Bind res:Icons.Glyph('view-more-symbolic')}" />
+                <Button.Flyout>
+                    <!-- The sidebar's primary menu, as the Calendar page's. -->
+                    <MenuFlyout x:Name="PageMenu" Placement="BottomEdgeAlignedRight">
+                        <!-- Windows-only strings: the key names beside the items. -->
+                        <MenuFlyoutItem
+                            x:Name="MenuNewMessage"
+                            AutomationProperties.AutomationId="TasksMenuNewMessage"
+                            l:MnemonicLabel.Text="{l:T Msgid='_New Message'}"
+                            KeyboardAcceleratorTextOverride="Ctrl+N" />
+                        <MenuFlyoutItem
+                            x:Name="MenuContacts"
+                            AutomationProperties.AutomationId="TasksMenuContacts"
+                            l:MnemonicLabel.Text="{l:T Msgid='_Contacts'}" />
+                        <MenuFlyoutSeparator />
+                        <!-- Windows-only string: the key name beside the item. -->
+                        <MenuFlyoutItem
+                            x:Name="MenuPreferences"
+                            AutomationProperties.AutomationId="TasksMenuPreferences"
+                            l:MnemonicLabel.Text="{l:T Msgid='_Preferences'}"
+                            KeyboardAcceleratorTextOverride="Ctrl+," />
+                        <MenuFlyoutItem
+                            x:Name="MenuAbout"
+                            AutomationProperties.AutomationId="TasksMenuAbout"
+                            l:MnemonicLabel.Text="{l:T Msgid='_About Malachi Mail'}" />
+                        <MenuFlyoutSeparator />
+                        <!-- Windows-only string: the key name beside the item. -->
+                        <MenuFlyoutItem
+                            x:Name="MenuQuit"
+                            AutomationProperties.AutomationId="TasksMenuQuit"
+                            l:MnemonicLabel.Text="{l:T Msgid='_Quit'}"
+                            KeyboardAcceleratorTextOverride="Ctrl+Q" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
+        </Grid>
+
+        <Grid x:Name="ContentHost" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SidebarColumn" Width="240" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- The left column: the smart groups and the lists. -->
+            <ScrollViewer
+                x:Name="Sidebar"
+                AutomationProperties.AutomationId="TasksSidebar"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,1,0"
+                HorizontalScrollBarVisibility="Disabled"
+                HorizontalScrollMode="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="SidebarRows" Padding="12,8,12,12" Spacing="2" />
+            </ScrollViewer>
+
+            <Grid x:Name="Main" Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel x:Name="Banners" />
+                <InfoBar
+                    x:Name="FailedBar"
+                    Grid.Row="1"
+                    AutomationProperties.AutomationId="TasksFailed"
+                    IsClosable="False"
+                    IsOpen="False"
+                    Severity="Error" />
+                <ScrollViewer
+                    x:Name="ListScroller"
+                    Grid.Row="2"
+                    HorizontalScrollBarVisibility="Disabled"
+                    HorizontalScrollMode="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+                    <!-- A plain grid between: a MaxWidth on the viewer's own
+                         child centres it by its natural width, not the 900. -->
+                    <Grid>
+                        <StackPanel
+                            x:Name="Sections"
+                            MaxWidth="900"
+                            Padding="12,6,12,12"
+                            AutomationProperties.AutomationId="TasksList" />
+                    </Grid>
+                </ScrollViewer>
+                <!-- The empty state over the list. -->
+                <StackPanel
+                    x:Name="EmptyState"
+                    Grid.Row="2"
+                    MaxWidth="380"
+                    Margin="12,36"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="TasksEmptyState"
+                    Spacing="10"
+                    Visibility="Collapsed">
+                    <FontIcon
+                        HorizontalAlignment="Center"
+                        FontSize="40"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        Glyph="{x:Bind res:Icons.Glyph('checkbox-checked')}" />
+                    <TextBlock
+                        x:Name="EmptyTitle"
+                        HorizontalAlignment="Center"
+                        AutomationProperties.HeadingLevel="Level2"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="EmptyBody"
+                        HorizontalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextAlignment="Center"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+                <!-- The quick-add row (W1): a title in the scope's list, its
+                     words never read for a date. -->
+                <Grid
+                    Grid.Row="3"
+                    Padding="12,6"
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                    BorderThickness="0,1,0,0"
+                    ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon
+                        VerticalAlignment="Center"
+                        FontSize="14"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="{x:Bind res:Icons.Glyph('list-add')}" />
+                    <TextBox
+                        x:Name="QuickEntry"
+                        Grid.Column="1"
+                        AutomationProperties.AutomationId="TasksQuickAdd"
+                        KeyDown="OnQuickEntryKeyDown" />
+                    <ProgressRing
+                        x:Name="QuickRing"
+                        Grid.Column="2"
+                        Width="16"
+                        Height="16"
+                        IsActive="False"
+                        Visibility="Collapsed" />
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- The window's toasts while the view shows (MainWindow.Tasks.cs moves them here). -->
+        <Grid x:Name="ToastLayerGrid" Grid.Row="1" />
+    </Grid>
+</UserControl>

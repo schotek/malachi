@@ -18,6 +18,7 @@ import (
 	"github.com/schotek/malachi/ui/internal/jira"
 	"github.com/schotek/malachi/ui/internal/signature"
 	"github.com/schotek/malachi/ui/internal/signin"
+	"github.com/schotek/malachi/ui/internal/tasks"
 	"github.com/schotek/malachi/ui/internal/widget"
 )
 
@@ -118,6 +119,11 @@ type mailModel struct {
 	expanded map[api.ThreadID]bool
 	rows     []listRow
 	rowIdx   map[listKey]int
+
+	// pending are the drafts the Drafts folder's first page listed beside
+	// its rows, by the id of the row each has in the list
+	// (pending_drafts.go).
+	pending map[api.MessageID]api.Draft
 
 	// search is the search bar's side of the list (search_model.go).
 	search searchState
@@ -562,6 +568,7 @@ func summaryMessage(s api.MessageSummary) widget.Message {
 		Issue:          jira.RowIssue(s, i18n.Tr),
 		Tag:            bulkmail.Tag(s.Bulk, i18n.Tr),
 		Invitation:     calendar.InvitationPillOf(s),
+		Task:           tasks.MessagePill(s, i18n.Tr),
 	}
 	if p, ok := crm.PillFor(s, i18n.Tr); ok {
 		m.Crm = p

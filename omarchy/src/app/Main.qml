@@ -112,6 +112,16 @@ ApplicationWindow {
     readonly property bool mailMode: windowState.mode === 0
     readonly property bool boardMode: windowState.mode === 1
     readonly property bool calendarMode: windowState.mode === 2
+    // Tasks in the bar: the Calendar's page showing its Tasks view.
+    readonly property bool tasksMode: calendarMode && calendar.state.page === "tasks"
+    function showTasks() {
+        windowState.setMode(2)
+        calendar.action("tasksShow")
+    }
+    function showCalendar() {
+        windowState.setMode(2)
+        calendar.action("tasksHide")
+    }
     // The mode as Print names it (printbridge.h).
     readonly property string printMode: mailMode ? "mail" : calendarMode ? "calendar" : "board"
     // No account at all: the window welcomes, and Enter adds one.
@@ -175,6 +185,12 @@ ApplicationWindow {
         // Show Mail of the Contacts window: Mail with the search of the
         // contact's address over every account (MailApp set it on the
         // list), the field showing it.
+        // The hint of drafts an assistant left showed a Drafts folder.
+        function onDraftsFolderShown() {
+            windowState.setMode(0)
+            if (win.narrow)
+                win.pane = "list"
+        }
         function onMailSearchWanted(query) {
             windowState.setMode(0)
             messageList.searchField.text = list.searchText
@@ -321,6 +337,10 @@ ApplicationWindow {
                 calendarEditor.item.ask(question)
                 return
             }
+            if (question.owner === "taskEditor" && taskEditor.item) {
+                taskEditor.item.ask(question)
+                return
+            }
             calendarQuestion.show(question)
             sink.forceActiveFocus()
         }
@@ -329,6 +349,8 @@ ApplicationWindow {
                 calendarQuestion.withdraw(id)
             if (calendarEditor.item)
                 calendarEditor.item.withdraw(id)
+            if (taskEditor.item)
+                taskEditor.item.withdraw(id)
         }
         function onClosePopover() {
             if (picker.open && picker.purpose === "calendarMore")
@@ -343,6 +365,14 @@ ApplicationWindow {
                 caldavWizard.item.bringUp()
         }
         function onShowInvitation(accountId, messageId) {
+            windowState.setMode(0)
+        }
+        function onTaskEditorRaised() {
+            if (taskEditor.item)
+                taskEditor.item.bringUp()
+        }
+        // A task's Show in Mail: as Show Invitation in Mail.
+        function onShowTaskMessage(accountId, messageId) {
             windowState.setMode(0)
         }
         // An invitation card's Show in Calendar (from the reading pane or
@@ -615,6 +645,10 @@ ApplicationWindow {
     function picked(purpose, id, subject) {
         // The calendar of a card of events the assistant proposed: the
         // card's proposal is in the purpose.
+        if (purpose.startsWith("assistantTaskList:")) {
+            assistant.action("panelTaskList", { id: purpose.substring("assistantTaskList:".length), list: id })
+            return
+        }
         if (purpose.startsWith("assistantCalendar:")) {
             assistant.action("panelEventCalendar", { id: purpose.substring("assistantCalendar:".length), calendar: id })
             return
@@ -697,6 +731,13 @@ ApplicationWindow {
         case "calendarMore":
             calendar.action("open", { key: id })
             break
+        case "taskMenu": {
+            // "action:task" (CalendarPage.openTaskMenu).
+            const at = id.indexOf(":")
+            if (at > 0)
+                calendar.action(id.substring(0, at), { task: id.substring(at + 1) })
+            break
+        }
         case "boardMenu":
             // The case's context menu: each item is the action itself
             // (stateMenu and remindMenu open the next menu).
@@ -761,6 +802,7 @@ ApplicationWindow {
     // toolbar and menus do there).
     Shortcut { sequence: "A"; enabled: win.keys; onActivated: actions.archive() }
     Shortcut { sequence: "Delete"; enabled: win.keys; onActivated: actions.trash() }
+    Shortcut { sequence: "D"; enabled: win.keys; onActivated: actions.trash() }
     Shortcut { sequence: "#"; enabled: win.keys; onActivated: actions.trash() }
     Shortcut { sequence: "!"; enabled: win.keys; onActivated: actions.junk() }
     Shortcut { sequence: "U"; enabled: win.keys; onActivated: actions.markUnread() }
@@ -828,7 +870,7 @@ ApplicationWindow {
     // The message on show.
     Shortcut { sequence: "P"; enabled: win.keys && reader.remoteBarVisible; onActivated: reader.loadImages() }
     Shortcut { sequence: "Shift+P"; enabled: win.keys && reader.remoteBarVisible; onActivated: reader.trustSender() }
-    Shortcut { sequence: "D"; enabled: win.keys && reader.picturesBarVisible; onActivated: reader.downloadPictures() }
+    Shortcut { sequence: "Shift+D"; enabled: win.keys && reader.picturesBarVisible; onActivated: reader.downloadPictures() }
     Shortcut { sequence: "."; enabled: win.keys && reader.quotedButtonVisible; onActivated: reader.toggleQuoted() }
     Shortcut { sequence: "N"; enabled: win.keys; onActivated: win.unsubscribe() }
     // A conversation: every card folded or unfolded, the chat or the cards.
@@ -878,10 +920,10 @@ ApplicationWindow {
     }
     Shortcut { sequence: "1"; enabled: win.free; onActivated: windowState.setMode(0) }
     Shortcut { sequence: "2"; enabled: win.free; onActivated: windowState.setMode(1) }
-    Shortcut { sequence: "3"; enabled: win.free; onActivated: windowState.setMode(2) }
+    Shortcut { sequence: "3"; enabled: win.free; onActivated: win.showCalendar() }
     Shortcut { sequence: "Ctrl+1"; enabled: !win.overlay; onActivated: windowState.setMode(0) }
     Shortcut { sequence: "Ctrl+2"; enabled: !win.overlay; onActivated: windowState.setMode(1) }
-    Shortcut { sequence: "Ctrl+3"; enabled: !win.overlay; onActivated: windowState.setMode(2) }
+    Shortcut { sequence: "Ctrl+3"; enabled: !win.overlay; onActivated: win.showCalendar() }
     Shortcut {
         sequence: "?"
         enabled: !win.typing && !mail.questionOpen && !picker.open && !actionStyle.asking
@@ -952,7 +994,7 @@ ApplicationWindow {
                 Txt {
                     Layout.fillWidth: true
                     objectName: "where"
-                    text: !win.mailMode ? (windowState.mode === 1 ? qsTr("Board") : qsTr("Calendar"))
+                    text: !win.mailMode ? (windowState.mode === 1 ? qsTr("Board") : win.tasksMode ? qsTr("Tasks", "tasks") : qsTr("Calendar"))
                           : sidebar.currentRow < 0 ? ""
                           : sidebar.currentUnified || list.searchActive ? list.title
                           : sidebar.currentAccountName + "  /  " + list.title
@@ -973,27 +1015,82 @@ ApplicationWindow {
                     value: actionStyle.icons && !win.narrow ? label : ""
                     onActivated: actions.newMessage()
                 }
+                // The modes, and Tasks beside them: the Calendar's page with
+                // its Tasks view on show (calendar.tasks), not a mode of its
+                // own.
                 Repeater {
                     model: [
                         { glyph: "", name: qsTr("Mail") },
                         { glyph: "", name: qsTr("Board") },
-                        { glyph: "", name: qsTr("Calendar") }
+                        { glyph: "", name: qsTr("Calendar") },
+                        { glyph: "\uf0ae", name: qsTr("Tasks", "tasks") }
                     ]
                     delegate: Txt {
                         required property var modelData
                         required property int index
                         objectName: "mode" + index
+                        readonly property bool current: index === 3 ? win.tasksMode
+                                                        : index === 2 ? win.calendarMode && !win.tasksMode
+                                                        : windowState.mode === index
                         text: (win.narrow ? "" : modelData.glyph + "  ") + modelData.name
-                        color: windowState.mode === index ? theme.accent : look.dim
+                        color: current ? theme.accent : look.dim
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: windowState.setMode(index)
+                            onClicked: index === 3 ? win.showTasks() : index === 2 ? win.showCalendar() : windowState.setMode(index)
                         }
                     }
                 }
             }
             Rule { Layout.fillWidth: true; Layout.preferredHeight: 1 }
+
+            // The sync group's bar (ui/internal/syncctl Bar), over every
+            // mode as the account banner's look: the group is locked
+            // (Enter Password… opens the unlock sheet over Preferences →
+            // Sync), has conflicts (Resolve… opens their dialog there) or
+            // ended (Set Up Sync… shows the page).
+            Rectangle {
+                id: syncBar
+                objectName: "syncBar"
+                readonly property var bar: (syncGroup.state || ({})).bar || ({})
+                readonly property string kind: bar.kind || ""
+                visible: kind !== ""
+                Layout.fillWidth: true
+                Layout.preferredHeight: syncLine.implicitHeight + win.px(16)
+                color: look.raised
+                function act() {
+                    mail.openPreferences("sync")
+                    if (syncBar.kind === "locked")
+                        syncGroup.action("unlock")
+                    else if (syncBar.kind === "conflicts")
+                        syncGroup.action("resolve")
+                }
+                RowLayout {
+                    id: syncLine
+                    anchors.fill: parent
+                    anchors.leftMargin: win.px(20)
+                    anchors.rightMargin: win.px(20)
+                    spacing: win.px(20)
+                    Txt {
+                        objectName: "syncBarText"
+                        text: syncBar.bar.text || ""
+                        color: look.bright
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                    KeyHint {
+                        button: true
+                        action: "prefsPageSync"
+                        objectName: "syncBarAction"
+                        visible: label !== ""
+                        label: translator.plain(syncBar.bar.action || "")
+                        onActivated: syncBar.act()
+                    }
+                }
+            }
+            Rule { visible: syncBar.visible; Layout.fillWidth: true; Layout.preferredHeight: 1 }
 
             // The pages, and the Assistant's one panel at their right: in
             // Mail, or borrowed by the Calendar (calendarPanelOpen). A
@@ -1273,6 +1370,55 @@ ApplicationWindow {
                         onClicked: calendar.action("showUnanswered")
                     }
                 }
+                // Drafts an assistant left for the user (waitingdrafts.h), in
+                // every mode: plain text, a click opens the one or shows the
+                // Drafts folder; with icons a pencil before the text.
+                Item {
+                    id: waitingHint
+                    objectName: "waitingDrafts"
+                    visible: waitingDrafts.shown
+                    implicitWidth: waitingRow.implicitWidth
+                    implicitHeight: waitingRow.implicitHeight
+                    Layout.maximumWidth: win.px(420)
+                    Accessible.role: Accessible.Button
+                    Accessible.name: waitingDrafts.text
+                    Accessible.description: waitingDrafts.tooltip
+                    Accessible.onPressAction: waitingDrafts.activate()
+                    RowLayout {
+                        id: waitingRow
+                        anchors.fill: parent
+                        spacing: win.px(6)
+                        Txt {
+                            objectName: "waitingDraftsIcon"
+                            visible: actionStyle.icons && actionStyle.iconFamily !== ""
+                            Accessible.ignored: true
+                            text: actionStyle.glyph("editDraft")
+                            color: waitingArea.containsMouse ? look.bright : theme.accent
+                            font.family: actionStyle.iconFamily
+                            font.pixelSize: win.px(12)
+                        }
+                        Txt {
+                            objectName: "waitingDraftsText"
+                            Accessible.ignored: true
+                            Layout.fillWidth: true
+                            text: waitingDrafts.text
+                            color: waitingArea.containsMouse ? look.bright : theme.accent
+                            elide: Text.ElideRight
+                            font.pixelSize: win.px(11)
+                        }
+                    }
+                    TipArea {
+                        anchors.fill: parent
+                        tip: waitingDrafts.tooltip
+                    }
+                    MouseArea {
+                        id: waitingArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: waitingDrafts.activate()
+                    }
+                }
                 // Contacts (GTK's Contacts button of the header), as
                 // Preferences beside it: the key and the name, or its icon.
                 KeyHint {
@@ -1405,6 +1551,14 @@ ApplicationWindow {
         sourceComponent: EventEditorWindow {}
     }
 
+    // The Tasks view's New Task / Edit Task window, while
+    // calendar.taskEditor is open.
+    Loader {
+        id: taskEditor
+        active: !!calendar.taskEditor.open
+        sourceComponent: TaskEditorWindow {}
+    }
+
     // The Calendar's Add CalDAV Calendar window, while calendar.caldav is
     // open (the sidebar's Add Calendar menu, Preferences → Calendar and
     // Integrations open it).
@@ -1412,6 +1566,21 @@ ApplicationWindow {
         id: caldavWizard
         active: !!calendar.caldav.open
         sourceComponent: CalDAVWizardWindow {}
+    }
+
+    // The web storage assistant (Preferences → Integrations: Add… of Web
+    // Storage, a storage row's Edit), while webStorage.state is open.
+    Loader {
+        id: storageWizard
+        active: !!webStorage.state.open
+        sourceComponent: StorageWizardWindow {}
+    }
+    Connections {
+        target: webStorage
+        function onRaised() {
+            if (storageWizard.item)
+                storageWizard.item.bringUp()
+        }
     }
 
     Loader {

@@ -108,6 +108,10 @@ final class MessageCellView: NSTableCellView {
     /// The eWay pill of a message saved in eWay-CRM (`CRM.pillFor`; GTK
     /// `crm_pill`), beside the Draft and Jira pills.
     private let crmPill = PillLabel()
+    /// The Task pill of a message or conversation with an open linked task
+    /// (`Tasks.messagePill`/`threadPill`; Omarchy MessageRow `rowTask`),
+    /// after the Draft pill.
+    private let taskPill = PillLabel()
     private let eventLabel = NSTextField(labelWithString: "")
     private let subjectLine = NSStackView()
 
@@ -209,7 +213,7 @@ final class MessageCellView: NSTableCellView {
         issueKey.isHidden = true
         issueKey.setContentHuggingPriority(.required, for: .horizontal)
         issueKey.setContentCompressionResistancePriority(.required, for: .horizontal)
-        for pill in [statusPill, bulkPill, internalPill, draftPill, calendarPill, crmPill] {
+        for pill in [statusPill, bulkPill, internalPill, draftPill, taskPill, calendarPill, crmPill] {
             pill.font = Typo.caption
             pill.isHidden = true
         }
@@ -268,7 +272,7 @@ final class MessageCellView: NSTableCellView {
         line.alignment = .centerY
         line.spacing = RowMetrics.lineSpacing
 
-        for v in [issueKey, subject, calendarPill, bulkPill, statusPill, internalPill, draftPill, crmPill] {
+        for v in [issueKey, subject, calendarPill, bulkPill, statusPill, internalPill, draftPill, taskPill, crmPill] {
             subjectLine.addArrangedSubview(v)
         }
         subjectLine.orientation = .horizontal
@@ -319,6 +323,10 @@ final class MessageCellView: NSTableCellView {
         crmPill.stringValue = pill?.label ?? ""
         crmPill.toolTip = pill?.tooltip
         crmPill.isHidden = pill == nil
+        // A msgid: nothing from mail.
+        let task = row.thread ? row.summary.map(Tasks.threadPill) ?? "" : Tasks.messagePill(row.message)
+        taskPill.stringValue = task
+        taskPill.isHidden = task.isEmpty
         if row.thread, let summary = row.summary {
             setThread(summaryThread(summary, expanded: row.expanded, loading: row.loading))
         } else {
@@ -587,6 +595,7 @@ final class MessageCellView: NSTableCellView {
         IssuePill.paint(internalPill, IssuePill.internalColours, emphasized: emphasized)
         IssuePill.paint(draftPill, IssuePill.draftColours, emphasized: emphasized)
         IssuePill.paint(crmPill, IssuePill.crmColours, emphasized: emphasized)
+        IssuePill.paint(taskPill, IssuePill.taskColours, emphasized: emphasized)
         date.textColor = secondary
         origin.textColor = secondary
         preview.textColor = secondary

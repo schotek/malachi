@@ -1,0 +1,370 @@
+// SPDX-FileCopyrightText: 2026 Vladislav Janeček
+// SPDX-License-Identifier: GPL-3.0-or-later
+using Gtk 4.0;
+using Adw 1;
+// The New Task / Edit Task window (docs/plans/tasks.md W3;
+// window/task_editor.go over tasksctl.EditorController), 620×620 as the
+// Omarchy client's: a label column of 110 px and the fields (Title, List,
+// Due with its time, Remind, Repeat as the server has it, read only,
+// Importance, Notes, the message a new task is made from), then the
+// problems, the conflict's Reload, Cancel and Save. Every text comes from
+// ui/internal/tasks through Go, so this file has no translatable strings;
+// every label that shows the server's text has use-markup off.
+Adw.Window task_editor_window {
+  default-width: 620;
+  default-height: 620;
+  width-request: 420;
+  height-request: 420;
+
+  content: Adw.ToolbarView task_editor_page {
+    [top]
+    Adw.HeaderBar task_editor_header {
+      title-widget: Adw.WindowTitle te_title_widget {};
+    }
+
+    content: ScrolledWindow te_scroll {
+      hscrollbar-policy: never;
+      vexpand: true;
+
+      child: Grid te_grid {
+        row-spacing: 10;
+        column-spacing: 10;
+        margin-top: 20;
+        margin-bottom: 16;
+        margin-start: 20;
+        margin-end: 24;
+
+        Label te_title_label {
+          xalign: 1;
+          width-request: 110;
+          use-markup: false;
+          valign: center;
+
+          layout {
+            column: 0;
+            row: 0;
+          }
+
+          styles [
+            "dim-label",
+          ]
+        }
+
+        Entry te_title {
+          hexpand: true;
+
+          layout {
+            column: 1;
+            row: 0;
+          }
+
+          styles [
+            "event-editor-title",
+          ]
+        }
+
+        Label te_list_label {
+          xalign: 1;
+          width-request: 110;
+          use-markup: false;
+          valign: center;
+
+          layout {
+            column: 0;
+            row: 1;
+          }
+
+          styles [
+            "dim-label",
+          ]
+        }
+
+        DropDown te_list {
+          halign: start;
+
+          layout {
+            column: 1;
+            row: 1;
+          }
+        }
+
+        Label te_due_label {
+          xalign: 1;
+          width-request: 110;
+          use-markup: false;
+          valign: center;
+
+          layout {
+            column: 0;
+            row: 2;
+          }
+
+          styles [
+            "dim-label",
+          ]
+        }
+
+        Box te_due_line {
+          spacing: 8;
+
+          layout {
+            column: 1;
+            row: 2;
+          }
+
+          MenuButton te_due_date {
+            always-show-arrow: true;
+
+            popover: Popover te_due_popover {
+              child: Box {
+                orientation: vertical;
+                spacing: 6;
+
+                Calendar te_due_calendar {}
+
+                Button te_due_clear {
+                  styles [
+                    "flat",
+                  ]
+                }
+              };
+            };
+          }
+
+          Entry te_due_time {
+            width-chars: 5;
+            max-width-chars: 5;
+            max-length: 5;
+            input-purpose: digits;
+          }
+        }
+
+        Label te_remind_label {
+          xalign: 1;
+          width-request: 110;
+          use-markup: false;
+          valign: center;
+
+          layout {
+            column: 0;
+            row: 3;
+          }
+
+          styles [
+            "dim-label",
+          ]
+        }
+
+        DropDown te_remind {
+          halign: start;
+
+          layout {
+            column: 1;
+            row: 3;
+          }
+        }
+
+        Label te_repeat_label {
+          xalign: 1;
+          width-request: 110;
+          use-markup: false;
+          valign: center;
+
+          layout {
+            column: 0;
+            row: 4;
+          }
+
+          styles [
+            "dim-label",
+          ]
+        }
+
+        Box te_repeat_box {
+          orientation: vertical;
+          spacing: 2;
+
+          layout {
+            column: 1;
+            row: 4;
+          }
+
+          Label te_repeat {
+            xalign: 0;
+            wrap: true;
+            use-markup: false;
+          }
+
+          Label te_repeat_note {
+            xalign: 0;
+            wrap: true;
+            use-markup: false;
+
+            styles [
+              "dim-label",
+              "caption",
+            ]
+          }
+        }
+
+        Label te_importance_label {
+          xalign: 1;
+          width-request: 110;
+          use-markup: false;
+          valign: center;
+
+          layout {
+            column: 0;
+            row: 5;
+          }
+
+          styles [
+            "dim-label",
+          ]
+        }
+
+        DropDown te_importance {
+          halign: start;
+
+          layout {
+            column: 1;
+            row: 5;
+          }
+        }
+
+        Label te_notes_label {
+          xalign: 1;
+          width-request: 110;
+          use-markup: false;
+          yalign: 0;
+          valign: start;
+          margin-top: 6;
+
+          layout {
+            column: 0;
+            row: 6;
+          }
+
+          styles [
+            "dim-label",
+          ]
+        }
+
+        ScrolledWindow te_notes_scroll {
+          hexpand: true;
+          vexpand: true;
+          hscrollbar-policy: never;
+          min-content-height: 96;
+
+          layout {
+            column: 1;
+            row: 6;
+          }
+
+          child: TextView te_notes {
+            wrap-mode: word_char;
+            accepts-tab: false;
+            top-margin: 4;
+            bottom-margin: 4;
+            left-margin: 6;
+            right-margin: 6;
+          };
+
+          styles [
+            "event-editor-field-frame",
+          ]
+        }
+
+        Label te_message_label {
+          xalign: 1;
+          width-request: 110;
+          use-markup: false;
+          valign: center;
+
+          layout {
+            column: 0;
+            row: 7;
+          }
+
+          styles [
+            "dim-label",
+          ]
+        }
+
+        Box te_message_line {
+          spacing: 8;
+
+          layout {
+            column: 1;
+            row: 7;
+          }
+
+          Label te_message {
+            xalign: 0;
+            hexpand: true;
+            ellipsize: end;
+            use-markup: false;
+          }
+
+          Button te_message_remove {
+            valign: center;
+
+            styles [
+              "flat",
+            ]
+          }
+        }
+      };
+    };
+
+    [bottom]
+    Box te_footer {
+      orientation: vertical;
+      spacing: 8;
+      margin-top: 10;
+      margin-bottom: 14;
+      margin-start: 20;
+      margin-end: 20;
+
+      // The problems Save refuses, a refused save, a load that failed.
+      Label te_problems {
+        xalign: 0;
+        wrap: true;
+        use-markup: false;
+        visible: false;
+
+        styles [
+          "error",
+        ]
+      }
+
+      Box te_footer_line {
+        spacing: 8;
+
+        Label te_conflict {
+          xalign: 0;
+          hexpand: true;
+          wrap: true;
+          use-markup: false;
+        }
+
+        Button te_reload {
+          valign: center;
+          visible: false;
+        }
+
+        Button te_cancel {
+          valign: center;
+        }
+
+        Button te_save {
+          valign: center;
+
+          styles [
+            "suggested-action",
+          ]
+        }
+      }
+    }
+  };
+}

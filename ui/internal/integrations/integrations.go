@@ -153,6 +153,8 @@ const (
 	JiraIcon   = "checkbox-checked-symbolic" // Adwaita has no ticket
 	CalDAVIcon = "x-office-calendar-symbolic"
 	EwayIcon   = crm.Icon // Adwaita has no CRM
+	// StorageIcon is a web storage account's (kind storage).
+	StorageIcon = "folder-remote-symbolic"
 	// AIIcon is the icon of an AI provider account and of the local AI
 	// integrations (ui/data/icons, the assistant's sparkle).
 	AIIcon = "malachi-assistant-symbolic"
@@ -255,8 +257,31 @@ func Badges(tr Translator) BadgeTexts {
 
 // Catalog is the services that can be added, in the order the page
 // lists them in its one group: the services first, then the AI section.
+// It has no web storage: a client that offers it asks for
+// CatalogWithStorage (docs/plans/web-storage.md W6: the Omarchy client
+// first, the others after the owner tested it there).
 func Catalog(tr Translator) []Service {
 	return append(services(tr), aiServices(tr)...)
+}
+
+// CatalogWithStorage is Catalog with the web storage (StorageService)
+// as the last of the services.
+func CatalogWithStorage(tr Translator) []Service {
+	return append(append(services(tr), StorageService(tr)), aiServices(tr)...)
+}
+
+// StorageService is the catalogue entry of a web storage account (kind
+// storage, docs/api.md §4.24): one folder of a Nextcloud or another
+// WebDAV server (ui/internal/storagectl).
+func StorageService(tr Translator) Service {
+	return Service{
+		Section: SectionServices, Kind: api.AccountStorage,
+		// TRANSLATORS: Preferences → Integrations: the name of the service (a Nextcloud or WebDAV server) in the list of services that can be added.
+		Name: tr.T("Web Storage"),
+		// TRANSLATORS: Preferences → Integrations: what a web storage account brings: Malachi Mail uses one folder of it.
+		Description: tr.T("Nextcloud and WebDAV: one folder for Malachi Mail"),
+		Icon:        StorageIcon,
+	}
 }
 
 // CatalogSection is the entries of one section of Catalog, in its order.
@@ -393,13 +418,19 @@ const (
 	// EditorChatGPT is the settings of ChatGPT (Codex): Continue with
 	// ChatGPT, where Codex is, the model.
 	EditorChatGPT
+	// EditorStorage is a web storage account's assistant in its edit mode
+	// (ui/internal/storagectl): the folder, Sign In Again. A client that
+	// does not offer web storage yet shows no Edit button for it
+	// (WithoutStorageEditor).
+	EditorStorage
 )
 
 // Row is what an account's row on either page shows besides its status:
 // plain texts (nothing is markup), the icon, the capsule after the name
 // (an AI provider account's "API key"; empty for none), whether it has
 // the Enabled switch (account.setEnabled pauses the sync, or an eWay-CRM
-// account's saving; CalDAV has no pause), what its Edit button opens and
+// account's saving; CalDAV and a web storage, which does nothing by
+// itself, have none), what its Edit button opens and
 // is called, and the body of its remove confirmation.
 type Row struct {
 	ID           api.AccountID
@@ -421,7 +452,9 @@ type Row struct {
 // a name: its provider). Subtitle: the host of the Jira site or of the
 // CalDAV server, the host and path of the eWay-CRM service, the provider
 // and model of an AI provider account ("Anthropic API · claude-opus-5-5"),
-// else — and when the title shows the host already — the address.
+// the host and folder of a web storage ("cloud.example.com · Backups",
+// "/" for the server's file root), else — and when the title shows the
+// host already — the address.
 func RowFor(a api.Account, tr Translator) Row {
 	kind := a.Config.Protocol()
 	r := Row{ID: a.ID, Kind: kind, Title: title(a), OffersSwitch: true}
@@ -456,12 +489,49 @@ func RowFor(a api.Account, tr Translator) Row {
 		r.Badge = Badges(tr).APIKey
 		// TRANSLATORS: %s is the AI provider account's name; its API key leaves the keyring with it.
 		r.RemoveBody = fmt.Sprintf(tr.T("%s will be removed from Malachi Mail, and its API key with it."), r.Title)
+	case api.AccountStorage:
+		r.Icon, r.Editor, r.EditLabel = StorageIcon, EditorStorage, tr.T("Edit Account")
+		r.OffersSwitch = false
+		if r.Title == "" {
+			r.Title = host(a)
+		}
+		r.Subtitle = storageSubtitle(a)
+		// TRANSLATORS: %s is the web storage account's name (or its server's host); the files on the server are not deleted.
+		r.RemoveBody = fmt.Sprintf(tr.T("%s will be removed from Malachi Mail. The files on the server stay."), r.Title)
 	default:
 		r.Icon = MailIcon
 		// TRANSLATORS: %s is the account's name.
 		r.RemoveBody = fmt.Sprintf(tr.T("%s will be removed from Malachi Mail."), r.Title)
 	}
 	return r
+}
+
+// WithoutStorageEditor is r without its Edit button when it is a web
+// storage account's (EditorStorage): what a client that does not offer
+// web storage yet (GTK, docs/plans/web-storage.md W6) shows, so that an
+// account added by another client can still be removed.
+func WithoutStorageEditor(r Row) Row {
+	if r.Editor == EditorStorage {
+		r.Editor, r.EditLabel = EditorNone, ""
+	}
+	return r
+}
+
+// storageSubtitle is "<host> · <folder>" of a web storage account, the
+// folder "/" for the file root; the host alone without a configuration.
+func storageSubtitle(a api.Account) string {
+	h := host(a)
+	if a.Config.Storage == nil {
+		return h
+	}
+	folder := jira.Clean(a.Config.Storage.Folder)
+	if folder == "" {
+		folder = "/"
+	}
+	if h == "" {
+		return folder
+	}
+	return h + " · " + folder
 }
 
 // title is the name of the row: the name, the Jira site's host, the
@@ -526,6 +596,15 @@ func host(a api.Account) string {
 		return jira.Clean(strings.ToLower(u.Hostname()))
 	case api.AccountEway:
 		return crm.ServiceHost(a)
+	case api.AccountStorage:
+		if a.Config.Storage == nil {
+			return ""
+		}
+		u, err := url.Parse(strings.TrimSpace(a.Config.Storage.ServerURL))
+		if err != nil {
+			return ""
+		}
+		return jira.Clean(strings.ToLower(u.Hostname()))
 	}
 	return ""
 }

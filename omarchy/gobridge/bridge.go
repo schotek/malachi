@@ -14,6 +14,8 @@ import (
 	"github.com/schotek/malachi/ui/internal/calendar"
 	"github.com/schotek/malachi/ui/internal/calendarctl"
 	"github.com/schotek/malachi/ui/internal/calendardata"
+	"github.com/schotek/malachi/ui/internal/tasks"
+	"github.com/schotek/malachi/ui/internal/tasksdata"
 )
 
 // The Calendar of the Omarchy client: the GTK window's calendar glue
@@ -99,6 +101,9 @@ type Bridge struct {
 	// notification's message.get comes to nothing).
 	alerts  *calendarctl.CalendarAlertsController
 	stopped bool
+
+	// tasks are the Tasks view and the tasks' parts (tasks.go).
+	tasks tasksPart
 }
 
 // channel is a state published apart from the main one (the detail's,
@@ -135,7 +140,9 @@ func (b *Bridge) options() calendarctl.Options {
 // storedView is calendar-view; the default when it cannot be read.
 func (b *Bridge) storedView() string {
 	var nick string
-	if raw := b.host.Setting(keyCalendarView, nil); raw != nil && json.Unmarshal(raw, &nick) == nil {
+	// "tasks" is the Tasks view, not the controller's (tasks.go).
+	if raw := b.host.Setting(keyCalendarView, nil); raw != nil && json.Unmarshal(raw, &nick) == nil &&
+		nick != tasks.ViewNick {
 		return nick
 	}
 	return calendar.DefaultView.Nick()
@@ -194,6 +201,7 @@ func (b *Bridge) ensure() {
 	c.Dismissed = b.dismissed
 	c.SetDismissed = func(list []string) { b.writeSetting(keyAccountServicesDismissed, list) }
 	b.ctl = c
+	b.tasks.shown = b.storedTasksView()
 }
 
 // Enter is the Calendar shown (enterCalendar): the controller made and
@@ -205,6 +213,9 @@ func (b *Bridge) Enter() {
 		b.started = true
 		b.ctl.Start()
 	}
+	// The sidebar's Tasks group and the view.
+	b.ensureTasks()
+	b.tasksChanged()
 	b.changed()
 }
 
@@ -218,6 +229,7 @@ func (b *Bridge) Leave() {
 	b.entered = false
 	b.pendingDetail = ""
 	b.closeDetail()
+	b.closeTaskDetail()
 	b.emit(eventClosePopover, struct{}{})
 }
 
@@ -236,7 +248,17 @@ func (b *Bridge) signIn(id api.AccountID) {
 // its first load reads everything. notify.eventAlert goes to the alerts
 // too (calendarAlert), whether or not the Calendar ever showed.
 func (b *Bridge) Notify(method string, params json.RawMessage) {
-	if !calendardata.IsCalendarNotification(method) || b.stopped {
+	if b.stopped {
+		return
+	}
+	if tasksdata.IsTasksNotification(method) {
+		// A reminder needs the source, which then reads everything.
+		if b.tasks.source != nil || method == api.NotifyTaskAlert {
+			b.TaskSource().Handle(method, params)
+		}
+		return
+	}
+	if !calendardata.IsCalendarNotification(method) {
 		return
 	}
 	if b.source != nil {
@@ -252,6 +274,9 @@ func (b *Bridge) AccountsChanged() {
 	if b.daemon != nil {
 		b.daemon.AccountsChanged()
 	}
+	if b.tasks.daemon != nil {
+		b.tasks.daemon.AccountsChanged()
+	}
 }
 
 // ConnectionChanged mirrors the daemon connection into the source
@@ -260,11 +285,16 @@ func (b *Bridge) ConnectionChanged(connected bool) {
 	if b.daemon != nil {
 		b.daemon.ConnectionChanged(connected)
 	}
+	if b.tasks.daemon != nil {
+		b.tasks.daemon.ConnectionChanged(connected)
+	}
 }
 
 // settingsKeyOfCalendar reports a key whose change elsewhere the calendar
 // follows (SettingsChanged): account-services-dismissed.
-func settingsKeyOfCalendar(key string) bool { return key == keyAccountServicesDismissed }
+func settingsKeyOfCalendar(key string) bool {
+	return key == keyAccountServicesDismissed || key == keyTasksInCalendar || key == keyTasksHideDone
+}
 
 // SettingsChanged: a key the controller reads changed elsewhere (another
 // window's Not Now, a removed account's offers pruned).
@@ -272,6 +302,7 @@ func (b *Bridge) SettingsChanged() {
 	if b.started {
 		b.changed()
 	}
+	b.tasksDisplayChanged()
 }
 
 // Stop ends the calendar: no answer is taken any more.
@@ -281,6 +312,7 @@ func (b *Bridge) Stop() {
 	b.closeCalDAV()
 	b.prefsLeave()
 	b.closeCards()
+	b.stopTasks()
 	if b.ctl != nil {
 		b.ctl.Stop()
 	}

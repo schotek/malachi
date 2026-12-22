@@ -179,7 +179,14 @@ extension Board {
         /// The calendar event the user made of the deadline
         /// (`board.linkEvent`); nil when none.
         public var dueEvent: EventID?
+        /// The task the user made of the deadline (`board.linkTask`); nil
+        /// when none. `dueTaskDone`: that task is done (or cancelled).
+        public var dueTask: TaskID?
+        public var dueTaskDone: Bool
         public var tasks: [String]
+        /// The tasks the user made of items of `tasks` (`item` indexes
+        /// `tasks`).
+        public var taskLinks: [BoardTaskLink]
         /// Names the assistant (a model name); "" when unknown.
         public var source: String
         /// When it was made; nil for the samples.
@@ -191,7 +198,8 @@ extension Board {
         public init(
             state: State?, title: String, summary: String = "", why: String = "", due: Date? = nil,
             dueQuote: String = "", dueMessage: MessageID? = nil, dueAllDay: Bool = false, dueStarts: Bool = false,
-            dueEvent: EventID? = nil, tasks: [String] = [], source: String = "", at: Date? = nil, stale: Bool = false
+            dueEvent: EventID? = nil, dueTask: TaskID? = nil, dueTaskDone: Bool = false, tasks: [String] = [],
+            taskLinks: [BoardTaskLink] = [], source: String = "", at: Date? = nil, stale: Bool = false
         ) {
             self.state = state
             self.title = title
@@ -203,7 +211,10 @@ extension Board {
             self.dueAllDay = dueAllDay
             self.dueStarts = dueStarts
             self.dueEvent = dueEvent
+            self.dueTask = dueTask
+            self.dueTaskDone = dueTaskDone
             self.tasks = tasks
+            self.taskLinks = taskLinks
             self.source = source
             self.at = at
             self.stale = stale
@@ -402,11 +413,20 @@ extension Board {
         /// The tokens triage runs used in the last 24 hours, as the daemon
         /// summed them when it listed; nil when no run reported any.
         public var usage24h: BoardUsageTotal?
+        /// Another computer of the sync group triages the board until then;
+        /// nil none. `elsewhereName` is its name (foreign text).
+        public var elsewhereUntil: Date?
+        public var elsewhereName: String
 
-        public init(queue: Int = 0, annotatedToday: Int = 0, usage24h: BoardUsageTotal? = nil) {
+        public init(
+            queue: Int = 0, annotatedToday: Int = 0, usage24h: BoardUsageTotal? = nil, elsewhereUntil: Date? = nil,
+            elsewhereName: String = ""
+        ) {
             self.queue = queue
             self.annotatedToday = annotatedToday
             self.usage24h = usage24h
+            self.elsewhereUntil = elsewhereUntil
+            self.elsewhereName = elsewhereName
         }
     }
 

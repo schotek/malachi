@@ -105,6 +105,8 @@ public enum Integrations {
     /// integrations.AIIcon: the icon of an AI provider account and of the
     /// local AI integrations (the assistant's sparkle).
     public static let aiIcon = "malachi-assistant-symbolic"
+    /// integrations.StorageIcon: a web storage account's (kind `storage`).
+    public static let storageIcon = "folder-remote-symbolic"
 
     /// integrations.Section: a section of the catalogue: its order, not a
     /// heading of the page.
@@ -219,9 +221,30 @@ public enum Integrations {
 
     /// integrations.Catalog: the services that can be added, in the order
     /// the page lists them in its one group: the services first, then the
-    /// AI section.
+    /// AI section. It has no web storage: a client that offers it asks for
+    /// `catalogWithStorage` (docs/plans/web-storage.md W6).
     public static func catalog() -> [Service] {
         services() + aiServices()
+    }
+
+    /// integrations.CatalogWithStorage: `catalog` with the web storage
+    /// (`storageService`) as the last of the services. This client offers
+    /// it.
+    public static func catalogWithStorage() -> [Service] {
+        services() + [storageService()] + aiServices()
+    }
+
+    /// integrations.StorageService: the catalogue entry of a web storage
+    /// account (kind `storage`, docs/api.md §4.24): one folder of a
+    /// Nextcloud or another WebDAV server (`StorageWizardController`).
+    public static func storageService() -> Service {
+        Service(
+            section: .services, kind: .storage,
+            // TRANSLATORS: Preferences → Integrations: the name of the service (a Nextcloud or WebDAV server) in the list of services that can be added.
+            name: L10n.T("Web Storage"),
+            // TRANSLATORS: Preferences → Integrations: what a web storage account brings: Malachi Mail uses one folder of it.
+            description: L10n.T("Nextcloud and WebDAV: one folder for Malachi Mail"),
+            icon: storageIcon)
     }
 
     /// integrations.CatalogSection: the entries of one section of the
@@ -323,6 +346,9 @@ public enum Integrations {
         /// Key…), the server of an OpenAI-compatible one; the provider
         /// stays.
         case ai
+        /// A web storage account's assistant in its edit mode
+        /// (`StorageWizardController`): the folder, Sign In Again.
+        case storage
         /// The settings of Claude Desktop: its Register with Claude switch
         /// (and the pending restart).
         case claudeDesktop
@@ -403,6 +429,17 @@ public enum Integrations {
             r.badge = badges().apiKey
             // TRANSLATORS: %s is the AI provider account's name; its API key leaves the keyring with it.
             r.removeBody = L10n.T("%s will be removed from Malachi Mail, and its API key with it.", r.title)
+        case .storage:
+            r.icon = storageIcon
+            r.editor = .storage
+            r.editLabel = L10n.T("Edit Account")
+            r.offersSwitch = false
+            if r.title.isEmpty {
+                r.title = host(a)
+            }
+            r.subtitle = storageSubtitle(a)
+            // TRANSLATORS: %s is the web storage account's name (or its server's host); the files on the server are not deleted.
+            r.removeBody = L10n.T("%s will be removed from Malachi Mail. The files on the server stay.", r.title)
         default:
             // TRANSLATORS: %s is the account's name.
             r.removeBody = L10n.T("%s will be removed from Malachi Mail.", t)
@@ -427,6 +464,32 @@ public enum Integrations {
     static func subtitle(_ a: Account) -> String {
         let h = host(a)
         return !h.isEmpty && h != title(a) ? h : a.config.email
+    }
+
+    /// integrations.WithoutStorageEditor: `r` without its Edit button when
+    /// it is a web storage account's: what a client that does not offer web
+    /// storage shows, so that an account added by another client can still
+    /// be removed.
+    public static func withoutStorageEditor(_ r: Row) -> Row {
+        var r = r
+        if r.editor == .storage {
+            r.editor = .none
+            r.editLabel = ""
+        }
+        return r
+    }
+
+    /// integrations.storageSubtitle: "<host> · <folder>" of a web storage
+    /// account, the folder "/" for the file root; the host alone without a
+    /// configuration.
+    static func storageSubtitle(_ a: Account) -> String {
+        let h = host(a)
+        guard let sc = a.config.storage else { return h }
+        var folder = Jira.clean(sc.folder)
+        if folder.isEmpty {
+            folder = "/"
+        }
+        return h.isEmpty ? folder : h + " · " + folder
     }
 
     /// integrations.aiProvider: the name of an AI provider account's
@@ -465,6 +528,9 @@ public enum Integrations {
             return Jira.clean(u.hostname.lowercased())
         case .eway:
             return CRM.serviceHost(a)
+        case .storage:
+            guard let sc = a.config.storage, let u = Jira.parseURL(Jira.trimSpace(sc.serverUrl)) else { return "" }
+            return Jira.clean(u.hostname.lowercased())
         default:
             return ""
         }

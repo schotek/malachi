@@ -66,6 +66,9 @@ const (
 	// CreateRule opens the rule editor prefilled from the message
 	// (ui/internal/rules FromMessage); one message of a mail account.
 	CreateRule ItemID = "createRule"
+	// CreateTask opens New Task prefilled from the message
+	// (ui/internal/tasks FromMessage); one message, not a Jira event.
+	CreateTask ItemID = "createTask"
 )
 
 // The items of the sidebar's menus.
@@ -137,6 +140,9 @@ type MessageState struct {
 	// message outside the outbox, drafts and sent mail:
 	// rules.CanCreateFrom); it is offered for one row only.
 	OfferRule bool
+	// OfferTask: Create Task… applies (a message, not an issue's event);
+	// it is offered for one row outside the outbox and the drafts only.
+	OfferTask bool
 	// MixedAccounts: several rows of more than one account, which only
 	// the All Inboxes list allows (selection.CombineAccounts,
 	// ui/internal/unified). Forward, Move To and Save to eWay-CRM, which
@@ -152,7 +158,7 @@ func (s *MessageState) SetCrm(o crm.Offer) {
 
 // MessageItems is the message menu in its groups: opening and printing;
 // answering;
-// eWay-CRM; read, star and status; where the message goes; Create Rule
+// eWay-CRM; read, star and status; Create Task…; where the message goes; Create Rule
 // from Message…; the Assistant. Empty groups are left out. For several rows Open opens each
 // (Labels.Count), Forward forwards them in one message, Save to eWay-CRM
 // saves them together (Labels.Count), and Reply, Reply All, Change Status
@@ -201,6 +207,10 @@ func MessageItems(s MessageState) [][]Item {
 	if s.ChangeStatus && !several {
 		mark = append(mark, Item{ChangeStatus, true})
 	}
+	var task []Item
+	if s.OfferTask && !several && !s.Outbox && !s.Draft {
+		task = []Item{{CreateTask, true}}
+	}
 	var move []Item
 	if s.OfferArchive {
 		move = append(move, Item{Archive, s.Archive})
@@ -222,7 +232,7 @@ func MessageItems(s MessageState) [][]Item {
 	if s.Assistant {
 		assistant = []Item{{Assistant, true}}
 	}
-	return groups(opening, answer, crmItems, mark, move, rule, assistant)
+	return groups(opening, answer, crmItems, mark, task, move, rule, assistant)
 }
 
 // FolderState is what the sidebar knows of the folder clicked.

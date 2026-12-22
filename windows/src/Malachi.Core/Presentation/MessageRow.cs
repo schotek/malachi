@@ -90,6 +90,7 @@ public sealed partial class MessageRow : ObservableObject
         DraftText = "";
         CrmPillText = "";
         CrmPillTooltip = "";
+        TaskText = "";
         SignatureIcon = "";
         SignatureStyle = "";
         SignatureTooltip = "";
@@ -299,6 +300,14 @@ public sealed partial class MessageRow : ObservableObject
     public partial string CrmPillTooltip { get; private set; }
 
     /// <summary>
+    /// The Task pill (Tsk.MessagePill, Tsk.ThreadPill; GTK
+    /// widget/task_pill.go): an open task is linked to the message, or to a
+    /// member of the conversation in scope; "" hides it.
+    /// </summary>
+    [ObservableProperty]
+    public partial string TaskText { get; private set; }
+
+    /// <summary>
     /// The icon of a signed message's verdict, next to the paper clip
     /// (<see cref="Signatures.SignatureView.ListIconFor"/>: only a valid,
     /// key-only-seen, invalid, revoked or mismatching signature; a
@@ -393,6 +402,7 @@ public sealed partial class MessageRow : ObservableObject
             issue = t.Issue;
             tag = t.Tag;
             DraftText = t.Draft;
+            TaskText = Tasks.Tsk.ThreadPill(summary);
         }
         else
         {
@@ -416,6 +426,7 @@ public sealed partial class MessageRow : ObservableObject
             issue = message.Issue;
             tag = message.Tag;
             DraftText = "";
+            TaskText = Tasks.Tsk.MessagePill(row.Message);
         }
         // The invitation pill (MessageCellView.applyInvitation): the row's
         // message's, a conversation's newest member's.
@@ -468,6 +479,7 @@ public sealed partial class MessageRow : ObservableObject
             parts.Add(CrmPillTooltip);
             parts.Add(InternalText);
             parts.Add(DraftText);
+            parts.Add(TaskText);
         }
         if (Unread)
         {

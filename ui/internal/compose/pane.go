@@ -329,7 +329,7 @@ func NewPane(m *Manager, p Params, opts PaneOptions) *Pane {
 	pn.editorSlot.Append(pn.editor)
 	pn.editor.OnState = pn.applyState
 	pn.editor.OnChanged = pn.editorChanged
-	pn.editor.OnDropFiles, pn.editor.OnPaste = pn.attachGioFiles, pn.pasteMarkdown
+	pn.editor.OnDropFiles, pn.editor.OnPaste, pn.editor.OnPasteImage = pn.attachGioFiles, pn.pasteMarkdown, pn.pasteImage
 	pn.editor.OnReady = func() {
 		if p.Kind != KindNew && p.Kind != KindEdit {
 			pn.editor.FocusStart()

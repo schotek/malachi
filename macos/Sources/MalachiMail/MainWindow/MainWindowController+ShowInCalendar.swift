@@ -16,6 +16,10 @@ extension MainWindowController {
         window?.makeKeyAndOrderFront(nil)
         setMode(.calendar)
         guard mode == .calendar else { return }
+        // An event shows in the calendar's views, not the Tasks view.
+        if tasksPageShown {
+            hideTasks()
+        }
         let key = eventID.map { $0.rawValue + "|" + (recurrenceID?.wire ?? "") }
         calendarController.show(day: day ?? Date(), view: .day, select: key)
         guard let eventID else { return }

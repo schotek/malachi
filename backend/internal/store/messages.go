@@ -94,6 +94,10 @@ type Message struct {
 	// (crm_links, migration 0021), filled by the listings with Invitation
 	// for api.MessageSummary.CrmSaved. Read only.
 	CrmSaved bool
+	// HasTask: an open task links the message's key in its account
+	// (task_links, migration 0032), for api.MessageSummary.HasTask. Read
+	// only.
+	HasTask bool
 
 	// Signature is the message's verdict (message_signatures, migration
 	// 0026), filled by the listings with Invitation for

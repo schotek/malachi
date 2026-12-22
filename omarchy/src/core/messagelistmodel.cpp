@@ -191,6 +191,8 @@ QVariant MessageListModel::data(const QModelIndex &index, int role) const {
             return listformat::threadCountText(t.count);
         case DraftPillRole:
             return t.draft;
+        case TaskPillRole:
+            return t.task;
         case TagRole:
             // A row of an issue has no bulk pill.
             return t.issue ? QString() : t.tag;
@@ -258,6 +260,8 @@ QVariant MessageListModel::data(const QModelIndex &index, int role) const {
     case CountTextRole:
     case DraftPillRole:
         return QString();
+    case TaskPillRole:
+        return m.task;
     case OriginRole:
         return m.origin;
     case OriginTooltipRole:
@@ -313,6 +317,7 @@ QHash<int, QByteArray> MessageListModel::roleNames() const {
         {CountRole, "count"},
         {CountTextRole, "countText"},
         {DraftPillRole, "draftPill"},
+        {TaskPillRole, "taskPill"},
         {OriginRole, "origin"},
         {OriginTooltipRole, "originTooltip"},
         {TagRole, "tag"},

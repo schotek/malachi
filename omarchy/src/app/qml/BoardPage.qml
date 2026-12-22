@@ -814,6 +814,124 @@ Item {
                                     }
                                 }
                             }
+                            // Today's tasks under the calendar's (board_tasks.go):
+                            // a row for every overdue task and every task of
+                            // today in a frame like the calendar's; a row
+                            // opens the Tasks view on its task, "+N" and the
+                            // heading's button the Today group.
+                            ColumnLayout {
+                                id: todayTasks
+                                objectName: "boardTodayTasks"
+                                readonly property var line: todayPage.today.tasks || ({})
+                                visible: !!line.shown
+                                Layout.fillWidth: true
+                                Layout.topMargin: root.px(12)
+                                Layout.leftMargin: root.px(20)
+                                Layout.rightMargin: root.px(20)
+                                spacing: root.px(4)
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: root.px(8)
+                                    Txt {
+                                        Layout.fillWidth: true
+                                        text: todayTasks.line.heading || ""
+                                        color: look.dim
+                                        font.pixelSize: root.px(11)
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                    }
+                                    Txt {
+                                        objectName: "boardTasksMore"
+                                        visible: text !== ""
+                                        text: todayTasks.line.more || ""
+                                        color: look.dim
+                                        font.pixelSize: root.px(12)
+                                    }
+                                    KeyHint {
+                                        objectName: "boardTasksOpen"
+                                        action: "boardOpenTasks"
+                                        label: todayTasks.line.open || ""
+                                        onActivated: board.action("openTodayTasks", { task: "" })
+                                    }
+                                }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    implicitHeight: taskRows.implicitHeight + root.px(8)
+                                    radius: theme.radius
+                                    color: "transparent"
+                                    border.width: 1
+                                    border.color: Qt.alpha(theme.foreground, 0.12)
+                                    ColumnLayout {
+                                        id: taskRows
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 0
+                                        Repeater {
+                                            model: todayTasks.line.rows || []
+                                            delegate: Item {
+                                                id: taskRow
+                                                required property var modelData
+                                                required property int index
+                                                objectName: "boardTaskRow" + index
+                                                Layout.fillWidth: true
+                                                implicitHeight: taskLine.implicitHeight + root.px(8)
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 1
+                                                    radius: theme.radius
+                                                    color: taskMouse.containsMouse ? Qt.alpha(theme.foreground, 0.06) : "transparent"
+                                                }
+                                                Accessible.role: Accessible.Button
+                                                Accessible.name: modelData.title || ""
+                                                Accessible.onPressAction: board.action("openTodayTasks", { task: modelData.id })
+                                                MouseArea {
+                                                    id: taskMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: board.action("openTodayTasks", { task: taskRow.modelData.id })
+                                                }
+                                                RowLayout {
+                                                    id: taskLine
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    anchors.leftMargin: root.px(10)
+                                                    anchors.rightMargin: root.px(10)
+                                                    spacing: root.px(8)
+                                                    Rectangle {
+                                                        readonly property color tint: taskRow.modelData.color || theme.accent
+                                                        Layout.preferredWidth: root.px(8)
+                                                        Layout.preferredHeight: root.px(8)
+                                                        radius: width / 2
+                                                        color: tint
+                                                    }
+                                                    Txt {
+                                                        objectName: "boardTaskTitle" + taskRow.index
+                                                        Layout.fillWidth: true
+                                                        text: taskRow.modelData.title || ""
+                                                        color: theme.foreground
+                                                        elide: Text.ElideRight
+                                                    }
+                                                    Pill {
+                                                        visible: (taskRow.modelData.list || "") !== ""
+                                                        text: taskRow.modelData.list || ""
+                                                        Layout.maximumWidth: root.px(160)
+                                                    }
+                                                    Txt {
+                                                        objectName: "boardTaskDue" + taskRow.index
+                                                        visible: text !== ""
+                                                        text: taskRow.modelData.due || ""
+                                                        color: taskRow.modelData.overdue ? look.danger : look.dim
+                                                        font.pixelSize: root.px(12)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             Flow {
                                 Layout.fillWidth: true
                                 Layout.margins: root.px(20)

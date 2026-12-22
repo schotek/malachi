@@ -73,6 +73,9 @@ enum class ItemId {
     // Opens the rule editor prefilled from the message; one message of a
     // mail account.
     CreateRule,
+    // Opens New Task prefilled from the message (tasks.FromMessage); one
+    // message outside the outbox and drafts, not a Jira event.
+    CreateTask,
 
     // The items of the sidebar's menus.
 
@@ -164,6 +167,9 @@ struct MessageState {
     // Create Rule from Message… applies (a mail account's message outside
     // the outbox, drafts and sent mail); it is offered for one row only.
     bool offerRule = false;
+    // Create Task… applies (the client has tasks; not a Jira event); it is
+    // offered for one row outside the outbox and drafts only.
+    bool offerTask = false;
     // Several rows of more than one account, which only the All Inboxes
     // list allows. Forward, Move To and Save to eWay-CRM, which need one
     // account, stay in the menu but are disabled; the other items act per

@@ -50,7 +50,8 @@ import (
 // application attached the assistant (AttachAssistant, from
 // omassistantAttach: MailApp in a real run, never the C++ tests nor the
 // samples): before that the Assistant is not shown and nothing is looked
-// up or run.
+// up or run. Over the samples main.cpp's run attaches the sample assistant
+// instead (assistant_samples.go), which looks nothing up either.
 
 // What the Assistant hands the window (Host.Emit), each kind prefixed
 // "assistant.": assistantbridge.h lists them for the QML side.
@@ -126,9 +127,12 @@ type AssistantBridge struct {
 	loop    *Loop
 	samples bool
 	stopped bool
-	// attached: AttachAssistant ran.
+	// attached: AttachAssistant (or AttachSampleAssistant) ran.
 	attached bool
-	cfg      AssistantConfig
+	// sample is the sample assistant over the samples
+	// (assistant_samples.go); nil in a real run.
+	sample *sampleAssistant
+	cfg    AssistantConfig
 	// locator finds Claude Code (AssistantConfig.Locator); language is
 	// the UI language the panel's model answers in.
 	locator  *assistantpanel.Locator
@@ -344,6 +348,9 @@ func (a *AssistantBridge) source() assistant.ProviderSource {
 // provider is the panel's and the one-shot requests' provider
 // (Assistant.Provider): nil for Claude Code.
 func (a *AssistantBridge) provider() assistantpanel.Provider {
+	if a.sample != nil {
+		return a.sample.provider
+	}
 	if a.ai == nil {
 		return nil
 	}
@@ -424,7 +431,7 @@ func queryStatus(bridge string, done func(st mcpsetup.Status, ok bool)) {
 // (Assistant.Refresh); the menu and the settings use the last known one
 // meanwhile.
 func (a *AssistantBridge) refresh() {
-	if !a.attached || a.stopped {
+	if !a.attached || a.stopped || a.sample != nil {
 		return
 	}
 	a.refreshHandlers()
@@ -435,9 +442,9 @@ func (a *AssistantBridge) refresh() {
 // each target this client opens, and for In App whether the panel finds
 // Claude Code and the bridge (RefreshHandlers).
 func (a *AssistantBridge) refreshHandlers() {
-	// Nothing to look up with before the attach (the samples never
-	// attach): a setting changed then has no handler to ask.
-	if !a.attached {
+	// Nothing to look up with before the attach, nor over the samples: a
+	// setting changed then has no handler to ask.
+	if !a.attached || a.sample != nil {
 		return
 	}
 	changed := false
@@ -507,6 +514,10 @@ func supportedTarget(t assistant.Target) bool { return t == assistant.Code || t 
 // open reads as Claude Code (gtkTarget); not stored, the gschema's
 // default, In App.
 func (a *AssistantBridge) target() assistant.Target {
+	if a.sample != nil {
+		// The sample assistant is the panel's, whatever is stored.
+		return assistant.App
+	}
 	nick := a.readString(keyAssistantTarget)
 	if nick == "" {
 		return assistant.App
@@ -529,6 +540,9 @@ func (a *AssistantBridge) shown() bool {
 	if !a.attached || a.stopped {
 		return false
 	}
+	if a.sample != nil {
+		return true
+	}
 	if a.source() != assistant.SourceClaude && a.target() == assistant.App {
 		return a.readBool(keyAssistantMenu, true)
 	}
@@ -543,6 +557,9 @@ func (a *AssistantBridge) availability(t assistant.Target) assistant.Availabilit
 		return assistant.Availability{}
 	}
 	if t == assistant.App {
+		if a.sample != nil {
+			return assistant.Availability{Handler: true, Registered: true}
+		}
 		if a.source() != assistant.SourceClaude {
 			// The provider's own: no registration needed.
 			return assistant.Availability{Handler: a.appReady(), Registered: true}
@@ -758,6 +775,8 @@ type AssistantArgs struct {
 	// chosen on it (panelEventCalendar).
 	Index    int    `json:"index"`
 	Calendar string `json:"calendar"`
+	// List is a task list's id (panelTaskList).
+	List string `json:"list"`
 }
 
 // Action runs an action of the window with its arguments' JSON; true when
@@ -841,7 +860,9 @@ func (a *AssistantBridge) pickItem(args AssistantArgs) bool {
 	switch item := args.Item; {
 	case strings.HasPrefix(item, "target:"):
 		t := assistant.Target(strings.TrimPrefix(item, "target:"))
-		if !supportedTarget(t) {
+		if !supportedTarget(t) || a.sample != nil {
+			// Over the samples the target stays In App, and nothing is
+			// written.
 			return false
 		}
 		if t != a.target() || a.readString(keyAssistantTarget) != string(t) {

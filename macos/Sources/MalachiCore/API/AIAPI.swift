@@ -899,11 +899,14 @@ public struct AssistantFailureClass: WireEnum {
     public static let limit: AssistantFailureClass = "limit"
     /// assistant.sessionStop, the connection closed, the daemon stops.
     public static let stopped: AssistantFailureClass = "stopped"
+    /// The server cut the request to the model's context window without
+    /// saying so (Ollama's num_ctx); `contextWindow` when known.
+    public static let promptTruncated: AssistantFailureClass = "promptTruncated"
 
-    /// The fifteen classes, in the order of ai.go.
+    /// The sixteen classes, in the order of ai.go.
     public static let all: [AssistantFailureClass] = [
         .auth, .permission, .rateLimit, .overloaded, .quota, .model, .invalidRequest, .toolsUnsupported,
-        .network, .`protocol`, .contextFull, .bridge, .timeout, .limit, .stopped,
+        .network, .`protocol`, .contextFull, .bridge, .timeout, .limit, .stopped, .promptTruncated,
     ]
 }
 
@@ -943,26 +946,31 @@ public struct AssistantResult: Codable, Sendable, Equatable {
 }
 
 /// api.AssistantFailure: the class of a failure, `retryAfter` seconds when
-/// the provider said so, and the daemon's technical message (never shown).
+/// the provider said so, `contextWindow` the model's context window in
+/// tokens (`promptTruncated`) when the server reported it, and the
+/// daemon's technical message (never shown).
 public struct AssistantFailure: Codable, Sendable, Equatable {
     public var `class`: AssistantFailureClass
     public var retryAfter: Int
+    public var contextWindow: Int
     public var message: String
 
-    public init(class: AssistantFailureClass, retryAfter: Int = 0, message: String = "") {
+    public init(class: AssistantFailureClass, retryAfter: Int = 0, contextWindow: Int = 0, message: String = "") {
         self.class = `class`
         self.retryAfter = retryAfter
+        self.contextWindow = contextWindow
         self.message = message
     }
 
     private enum CodingKeys: String, CodingKey {
-        case `class`, retryAfter, message
+        case `class`, retryAfter, contextWindow, message
     }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         `class` = try c.decode(AssistantFailureClass.self, forKey: .class)
         retryAfter = try c.decodeIfPresent(Int.self, forKey: .retryAfter) ?? 0
+        contextWindow = try c.decodeIfPresent(Int.self, forKey: .contextWindow) ?? 0
         message = try c.decodeIfPresent(String.self, forKey: .message) ?? ""
     }
 
@@ -970,6 +978,7 @@ public struct AssistantFailure: Codable, Sendable, Equatable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(`class`, forKey: .class)
         if retryAfter != 0 { try c.encode(retryAfter, forKey: .retryAfter) }
+        if contextWindow != 0 { try c.encode(contextWindow, forKey: .contextWindow) }
         if !message.isEmpty { try c.encode(message, forKey: .message) }
     }
 }

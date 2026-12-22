@@ -354,10 +354,11 @@ func (b *Bridge) cardChanged(s *cardSession) {
 // the window turns to Calendar mode (showInCalendar; it sends enter),
 // the Day view of day (nil: today) with the occurrence of eventID
 // selected and its detail opened once the day has loaded and the
-// Calendar shows.
+// Calendar shows. A Tasks view left open gives way to the calendar.
 func (b *Bridge) revealInCalendar(eventID api.EventID, rec api.DateOrTime, day *time.Time) {
 	b.emit(eventShowInCalendar, struct{}{})
 	b.ensure()
+	b.hideTasks()
 	if !b.started {
 		b.started = true
 		b.ctl.Start()

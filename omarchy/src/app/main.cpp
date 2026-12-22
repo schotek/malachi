@@ -25,6 +25,7 @@
 #include <memory>
 
 #include "app/accountwindows.h"
+#include "app/heaptrim.h"
 #include "app/keytable.h"
 #include "app/look.h"
 #include "app/mailapp.h"
@@ -152,6 +153,9 @@ void pressLookKey(QQuickWindow *window, const QString &token) {
 } // namespace
 
 int main(int argc, char *argv[]) {
+    // The heap's thresholds before anything allocates much (app/heaptrim.h).
+    tuneHeap();
+
     // The locked HTML view (README.md): the browser engine's command line
     // and the application's URL schemes are read once per process, before
     // the application object exists. Nothing of the engine starts here; it
@@ -179,6 +183,10 @@ int main(int argc, char *argv[]) {
     app.setApplicationName("malachi-omarchy");
     app.setApplicationDisplayName("Malachi Mail");
     app.setApplicationVersion(QStringLiteral(MALACHI_OMARCHY_VERSION));
+
+    // What a closed window leaves in the heap goes back to the system.
+    HeapTrim heapTrim;
+    app.installEventFilter(&heapTrim);
 
     // Matches the window to malachi-omarchy.desktop, so the compositor (Wayland
     // app_id) and the launcher pick up the installed icon; the compiled-in
@@ -227,6 +235,9 @@ int main(int argc, char *argv[]) {
         options.calendarSamples = true;
         options.boardSamples = true;
         options.contactsSamples = true;
+        // The Assistant's panel with the sample assistant, which answers
+        // inside this process: nothing is looked up, run or sent.
+        options.assistantSamples = true;
         options.mcpBridge = QStringLiteral("/nonexistent.invalid/bin/malachi-mcp");
         options.mcpRunner = [&sampleMcp, &app](const QString &program, const QStringList &args, int,
                                                malachi::McpSetup::Done done) {

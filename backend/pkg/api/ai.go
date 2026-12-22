@@ -423,6 +423,10 @@ const (
 	FailureTimeout          AssistantFailureClass = "timeout"          // the turn exceeded its timeout
 	FailureLimit            AssistantFailureClass = "limit"            // the turn exceeded MaxAssistantTurnTools tool rounds
 	FailureStopped          AssistantFailureClass = "stopped"          // assistant.sessionStop, the connection closed, the daemon stops
+	// FailurePromptTruncated: the server cut the request to the model's
+	// context window without saying so (Ollama's num_ctx), so the model
+	// saw only part of it; ContextWindow is that window when known.
+	FailurePromptTruncated AssistantFailureClass = "promptTruncated"
 )
 
 // AssistantResult is the end of a turn: whether the model finished
@@ -436,11 +440,14 @@ type AssistantResult struct {
 }
 
 // AssistantFailure is the class of a failure, RetryAfter seconds when
-// the provider said so, and the daemon's technical message.
+// the provider said so, ContextWindow the model's context window in
+// tokens (FailurePromptTruncated) when the server reported it, and the
+// daemon's technical message.
 type AssistantFailure struct {
-	Class      AssistantFailureClass `json:"class"`
-	RetryAfter int                   `json:"retryAfter,omitempty"`
-	Message    string                `json:"message,omitempty"`
+	Class         AssistantFailureClass `json:"class"`
+	RetryAfter    int                   `json:"retryAfter,omitempty"`
+	ContextWindow int                   `json:"contextWindow,omitempty"`
+	Message       string                `json:"message,omitempty"`
 }
 
 // AssistantEvent is the params of notify.assistantEvent.

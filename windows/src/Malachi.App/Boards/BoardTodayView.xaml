@@ -127,6 +127,9 @@ string of the view model, set as TextBlock.Text.
                          BoardTodayViewController's calendar row), while some
                          account has the calendar capability. -->
                     <boards:BoardTodayCalendarStrip x:Name="CalendarStrip" Margin="0,12,0,0" />
+                    <!-- Today's tasks under the calendar's strip (BoardTodayTasksLine;
+                         board_tasks.go todayTasksLine), while there is one to show. -->
+                    <boards:BoardTodayTasksLine x:Name="TasksLine" />
                     <Grid
                         x:Name="Tiles"
                         Margin="0,12,0,0"

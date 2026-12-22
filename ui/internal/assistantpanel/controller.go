@@ -59,6 +59,11 @@ const (
 	// shows the card of EventProposalStore's proposal
 	// (calendar.ProposalCardOf) with Add, Edit… and Dismiss.
 	ContentEventProposal
+	// ContentTaskProposal is tasks the assistant proposed (propose_task),
+	// by the proposal's id (Proposal): the view shows the card of
+	// TaskProposalStore's proposal (tasks.ProposalCardOf) with Add, Edit…
+	// and Dismiss. Only a controller with ShowsTaskProposals adds it.
+	ContentTaskProposal
 )
 
 // Offer is the button of an error item beyond Try Again.
@@ -388,6 +393,10 @@ type Controller struct {
 	Language func() string
 	// ResolveTimeout is how long ResolveContext is waited for.
 	ResolveTimeout time.Duration
+	// ShowsTaskProposals: the view shows the card of tasks the assistant
+	// proposed (ContentTaskProposal); without it a propose_task result
+	// adds nothing, as for a client that has no tasks yet.
+	ShowsTaskProposals bool
 
 	tr        assistant.Translator
 	settings  Settings
@@ -1760,6 +1769,10 @@ func (c *Controller) handle(events []assistant.Event) {
 			} else if tool == "propose_event" && !e.IsError {
 				if id, ok := assistant.ParseEventProposalResult(e.ResultText); ok {
 					c.append(Content{Kind: ContentEventProposal, Proposal: id})
+				}
+			} else if tool == "propose_task" && !e.IsError {
+				if id, ok := ParseTaskProposalResult(e.ResultText); ok && c.ShowsTaskProposals {
+					c.append(Content{Kind: ContentTaskProposal, Proposal: id})
 				}
 			} else if tool != "" && !e.IsError && !c.calendarCarded {
 				// The first event a list_events or get_event result of the

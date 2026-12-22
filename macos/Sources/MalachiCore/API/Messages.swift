@@ -71,6 +71,9 @@ public struct MessageSummary: Codable, Sendable, Equatable {
     /// Message-ID) is saved in an enabled CRM account (§4.17); a display
     /// cache, the CRM is the truth.
     @DefaultFalse public var crmSaved: Bool
+    /// An open task (not done or cancelled) is linked to the message, by
+    /// its Message-ID and account, so every copy has it (§4.23).
+    @DefaultFalse public var hasTask: Bool
     /// The verdict of the message's signature (§4.22): the list's icon.
     /// Absent without a signature that is the verdict of the whole message
     /// and while it is pending. In `message.get` the same JSON key carries
@@ -83,7 +86,7 @@ public struct MessageSummary: Codable, Sendable, Equatable {
         from: [Address], to: [Address]? = nil, subject: String, date: Date, snippet: String,
         flags: [Flag], hasAttachments: Bool, size: Int, outbox: OutboxInfo? = nil, issue: MessageIssue? = nil,
         bulk: BulkInfo? = nil, invitation: InvitationSummary? = nil, crmSaved: Bool = false,
-        signature: MessageSignature? = nil
+        hasTask: Bool = false, signature: MessageSignature? = nil
     ) {
         self.id = id
         self.accountId = accountId
@@ -102,6 +105,7 @@ public struct MessageSummary: Codable, Sendable, Equatable {
         self.bulk = bulk
         self.invitation = invitation
         self.crmSaved = crmSaved
+        self.hasTask = hasTask
         self.signature = signature
     }
 }
@@ -339,10 +343,19 @@ public struct MessageListParams: Codable, Sendable, Equatable {
 public struct MessageListResult: Codable, Sendable, Equatable {
     @NullAsEmpty public var messages: [MessageSummary]
     public var page: PageInfo
+    /// The account's drafts that belong to the listed Drafts folder and
+    /// have no row in it yet (saved a moment ago, their copy not uploaded or
+    /// not read back), newest `updatedAt` first, at most
+    /// `API.Limits.maxPendingDrafts`; only on the first page of a Drafts
+    /// folder with the filter "all", nil otherwise and when there are none.
+    /// They are not messages: no message.* method takes their ids
+    /// (`PendingDraft`).
+    public var drafts: [Draft]?
 
-    public init(messages: [MessageSummary], page: PageInfo) {
+    public init(messages: [MessageSummary], page: PageInfo, drafts: [Draft]? = nil) {
         self.messages = messages
         self.page = page
+        self.drafts = drafts
     }
 }
 

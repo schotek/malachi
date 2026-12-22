@@ -844,6 +844,35 @@
 //                                before its link, an activation the
 //                                archive could not read)
 //
+// --- the Tasks view (gobridge/tasks.go, tasks_detail.go, tasks_prefs.go) ----
+//
+// tasks        the view: {shown, title, scope, sidebar {heading, groups
+//              [{scope, title, count, overdue, selected}], listsHeading,
+//              lists [{scope, id, title, capsule, color, visible, count,
+//              selected…}]}, sections [{kind, title, rows [{id, title,
+//              checked, cancelled, canToggle, toggleNote, chips [text],
+//              due, overdue, important, color, listName, subtasks}]}],
+//              selected, empty {kind (-1: the search found nothing), title,
+//              body} | null, failed, consents [{account, text, button,
+//              signIn, advice}], quickAdd {placeholder, enabled, busy,
+//              serial}, keys [{key, text}], search, searching, texts}.
+//              While it shows, state.page is "tasks".
+// taskDetail   {open, id, title, checked, rows [{label, value, warn,
+//              color}], notes, links, message, case, canEdit, canDelete,
+//              canShowInMail, texts…}
+// taskEditor   {open, serial, windowTitle, ready, focus, title, list,
+//              lists, dueDate, dueTime, dueText, reminder, reminders,
+//              importance, importances, repeat, repeatNote, notes,
+//              message, problems, conflict, canSave, saving, texts…}
+// Every string is plain text. Actions: tasksShow {scope?}, tasksSelect,
+// taskToggle, taskOpen, taskOpenFromCalendar {task}, tasksQuickAdd {text},
+// tasksNew, tasksSignIn {account}, tasksSetVisible {list, visible},
+// taskDetail* and taskEditor* (gobridge/tasks_detail.go); Preferences →
+// Calendar's rows tasks… and taskList go through prefsSet/prefsActivate.
+// taskEditorRaised() brings the editor up; showTaskMessage(accountId,
+// messageId) is a task's Show in Mail. A reminder's notification is an
+// alertShow with the key task-alert-…, activated as taskAlertActivated.
+//
 // --- the calendar's notifications (this object and MailApp wire them) ------
 //
 // events (handled here, not QML's):
@@ -896,6 +925,11 @@ class CalendarBridge : public QObject {
     Q_PROPERTY(QStringList timeZones READ timeZones NOTIFY timeZonesChanged)
     Q_PROPERTY(QVariantMap prefs READ prefs NOTIFY prefsChanged)
     Q_PROPERTY(QVariantMap caldav READ caldav NOTIFY caldavChanged)
+    // The Tasks view (gobridge/tasks.go): its state, the task detail and
+    // the task editor (Preferences → Calendar's tasks are rows of prefs).
+    Q_PROPERTY(QVariantMap tasks READ tasks NOTIFY tasksChanged)
+    Q_PROPERTY(QVariantMap taskDetail READ taskDetail NOTIFY taskDetailChanged)
+    Q_PROPERTY(QVariantMap taskEditor READ taskEditor NOTIFY taskEditorChanged)
 
 public:
     struct Options {
@@ -922,6 +956,9 @@ public:
     QStringList timeZones() const { return m_timeZones; }
     QVariantMap prefs() const { return m_prefs; }
     QVariantMap caldav() const { return m_caldav; }
+    QVariantMap tasks() const { return m_tasks; }
+    QVariantMap taskDetail() const { return m_taskDetail; }
+    QVariantMap taskEditor() const { return m_taskEditor; }
     Q_INVOKABLE bool action(const QString &name, const QVariantMap &args = {});
     // The state of the invitation card handle (empty: none).
     Q_INVOKABLE QVariantMap invitation(const QString &handle) const { return m_invitations.value(handle); }
@@ -964,6 +1001,12 @@ signals:
     // Show the main window (a Join of an alert, an activation it could not
     // read).
     void presentRequested();
+    void tasksChanged();
+    void taskDetailChanged();
+    void taskEditorChanged();
+    void taskEditorRaised();
+    // A task's Show in Mail: the window turns to Mail and opens it.
+    void showTaskMessage(const QString &accountId, const QString &messageId);
 
 private:
     friend class GoHost;
@@ -985,6 +1028,9 @@ private:
     QStringList m_timeZones;
     QVariantMap m_prefs;
     QVariantMap m_caldav;
+    QVariantMap m_tasks;
+    QVariantMap m_taskDetail;
+    QVariantMap m_taskEditor;
     // The invitation cards' states by handle.
     QHash<QString, QVariantMap> m_invitations;
     QPointer<malachi::NotificationSink> m_sink;

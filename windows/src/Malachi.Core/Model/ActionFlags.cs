@@ -42,6 +42,14 @@ public readonly record struct ActionFlags
     public bool Outbox { get; init; }
 
     /// <summary>
+    /// A selected row is a draft without a copy in the Drafts folder yet
+    /// (<see cref="PendingDraft"/>), no message: alone it opens and goes to
+    /// Trash, among others nothing is allowed. Print follows it, which the
+    /// other flags do not name.
+    /// </summary>
+    public bool Pending { get; init; }
+
+    /// <summary>
     /// The state the star button shows: a conversation row is flagged when
     /// any member is.
     /// </summary>

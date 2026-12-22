@@ -1026,14 +1026,7 @@ func (ctx viewContext) detail(c Case) Detail {
 			due = ctx.dueLabel(*a.Due)
 			dueQuote = CleanLine(a.DueQuote, capQuote)
 		}
-		for _, task := range a.Tasks[:min(len(a.Tasks), capTaskScan)] {
-			if len(tasks) == capTasks {
-				break
-			}
-			if s := CleanLine(task, capTask); s != "" {
-				tasks = append(tasks, s)
-			}
-		}
+		tasks, _ = shownTasks(a)
 	}
 	var issue *IssueInfo
 	if c.Issue != nil {
@@ -1161,4 +1154,31 @@ func sentences(parts []string) string {
 		out = append(out, p)
 	}
 	return strings.Join(out, " ")
+}
+
+// shownTasks are the to-dos of a the detail shows (Detail.Tasks) and the
+// index into a.Tasks of each.
+func shownTasks(a *Annotation) (tasks []string, items []int) {
+	for i, task := range a.Tasks[:min(len(a.Tasks), capTaskScan)] {
+		if len(tasks) == capTasks {
+			break
+		}
+		if s := CleanLine(task, capTask); s != "" {
+			tasks = append(tasks, s)
+			items = append(items, i)
+		}
+	}
+	return tasks, items
+}
+
+// TaskItems is, for each to-do the case's detail shows (Detail.Tasks),
+// its index into the annotation's Tasks (what board.linkTask names);
+// nil when the notes do not count.
+func TaskItems(c Case, annotated bool) []int {
+	a := AnnotationOf(c, annotated)
+	if a == nil {
+		return nil
+	}
+	_, items := shownTasks(a)
+	return items
 }

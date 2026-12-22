@@ -158,6 +158,8 @@ func CSS(textZoomPercent int, monospace, monochromeAvatars bool) string {
 	// The quick reply under the reading pane: the card draws the box, the
 	// field inside it has none.
 	b.WriteString("box.action-card.quick-reply-card { padding: 6px 8px; }\n")
+	// The strength of a weak sync password (window/syncgroup_sheet.go).
+	b.WriteString("levelbar.sync-strength-weak block.filled { background-color: var(--error-bg-color); }\n")
 	b.WriteString("scrolledwindow.quick-reply-input textview, scrolledwindow.quick-reply-input textview > text { background: none; }\n")
 	b.WriteString("scrolledwindow.quick-reply-input > scrollbar.vertical slider { min-height: 8px; }\n")
 	b.WriteString("box.action-card dropdown > button { background: none; box-shadow: none; font-weight: normal; }\n")
@@ -287,6 +289,8 @@ func CSS(textZoomPercent int, monospace, monochromeAvatars bool) string {
 	b.WriteString("label.issue-pill.status-in-progress { background-color: alpha(@blue_3, 0.3); }\n")
 	b.WriteString("label.issue-pill.status-done { background-color: alpha(@green_4, 0.3); }\n")
 	b.WriteString("label.issue-pill.internal-pill { background-color: alpha(@orange_3, 0.35); }\n")
+	// A message with an open linked task (widget/task_pill.go): accent.
+	b.WriteString("label.issue-pill.task-pill { color: @accent_color; background-color: alpha(@accent_bg_color, 0.15); }\n")
 	// The Draft badge of a conversation with the user's unsent reply (the
 	// list row and the draft card of the conversation view), red as in
 	// mail clients that show drafts in their threads.

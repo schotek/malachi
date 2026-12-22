@@ -14,6 +14,7 @@ import (
 
 	"github.com/schotek/malachi/backend/internal/board"
 	"github.com/schotek/malachi/backend/internal/store"
+	"github.com/schotek/malachi/backend/internal/syncgroup"
 	"github.com/schotek/malachi/backend/pkg/api"
 )
 
@@ -154,6 +155,18 @@ func (s *boardService) caseOf(ctx context.Context, id api.BoardCaseID) (store.Bo
 	return c, nil
 }
 
+// boardSyncDone has the sync group publish the case's done after
+// board.archive and board.trash even when the case was done already: the
+// user decided it again, after whatever another instance decided
+// meanwhile (concurrent with "back to the board" there, it is a conflict
+// to ask about, not a decision lost). Without a group nothing is marked;
+// boardWritten after it wakes the round.
+func (b *Backend) boardSyncDone(ctx context.Context, caseID string) {
+	if err := b.store.MarkSyncDirty(ctx, store.SyncKindBoardDone, caseID, store.SyncGroupOf(store.SyncKindBoardDone)); err != nil {
+		b.log.Warn("board: mark the done for the sync group", "err", err)
+	}
+}
+
 // toAPIBoardCase projects a stored case at now.
 func toAPIBoardCase(c store.BoardCase, now time.Time) api.BoardCase {
 	out := api.BoardCase{
@@ -197,12 +210,15 @@ func toAPIBoardCase(c store.BoardCase, now time.Time) api.BoardCase {
 		}
 		if a.Due != nil {
 			an.Due = &api.BoardDue{At: a.Due.At, Quote: a.Due.Quote, MessageID: api.MessageID(a.Due.MessageID),
-				EventID: api.EventID(a.Due.EventID)}
+				EventID: api.EventID(a.Due.EventID), TaskID: api.TaskID(a.Due.TaskID), TaskDone: a.Due.TaskDone}
 			if a.Due.AllDay {
 				an.Due.AllDay, an.Due.Date = true, api.Date(a.Due.At.UTC().Format(time.DateOnly))
 			} else {
 				an.Due.Starts = a.Due.Starts
 			}
+		}
+		for _, l := range a.TaskLinks {
+			an.TaskLinks = append(an.TaskLinks, api.BoardTaskLink{Item: l.Item, TaskID: api.TaskID(l.TaskID), Done: l.Done})
 		}
 		out.Annotation = an
 	}
@@ -284,7 +300,7 @@ func (b *Backend) triageAccounts(ctx context.Context, p api.BoardPreferences) (m
 	}
 	out := map[string]store.Account{}
 	for _, a := range list {
-		if !a.Enabled || isCalendarOnlyAccount(a) || isCrmAccount(a) || isAIAccount(a) {
+		if !a.Enabled || isCalendarOnlyAccount(a) || isCrmAccount(a) || isAIAccount(a) || isStorageAccount(a) {
 			continue
 		}
 		if len(named) == 0 && isIssueAccount(a) {
@@ -376,6 +392,20 @@ func (s *boardService) List(ctx context.Context, p api.BoardListParams) (*api.Bo
 	usage, err := s.b.store.BoardRunUsage(ctx, now.Add(-boardUsageWindow))
 	if err != nil {
 		return nil, boardErr(err)
+	}
+	// the other instances of a sync group triage the same board
+	groupAnnotated, groupUsage := s.b.syncGroupRunFigures(ctx, dayStart, now.Add(-boardUsageWindow))
+	out.Triage.AnnotatedTodayAuto += groupAnnotated
+	if groupUsage.Runs > 0 {
+		usage.Runs += groupUsage.Runs
+		usage.InputTokens += groupUsage.InputTokens
+		usage.OutputTokens += groupUsage.OutputTokens
+		usage.CacheCreationInputTokens += groupUsage.CacheCreationInputTokens
+		usage.CacheReadInputTokens += groupUsage.CacheReadInputTokens
+		usage.LowerBound = usage.LowerBound || groupUsage.LowerBound
+	}
+	if name, until := s.b.syncGroupElsewhere(ctx); !until.IsZero() {
+		out.Triage.ElsewhereUntil, out.Triage.ElsewhereName = &until, name
 	}
 	if usage.Runs > 0 {
 		out.Triage.Usage24h = &usage
@@ -569,6 +599,7 @@ func (s *boardService) Archive(ctx context.Context, p api.BoardArchiveParams) (*
 	if err != nil {
 		return nil, boardErr(err)
 	}
+	s.b.boardSyncDone(ctx, c.ID)
 	s.b.boardWritten(ctx, c)
 	out.Case = toAPIBoardCase(c, s.b.boardNow())
 	return out, nil
@@ -642,6 +673,7 @@ func (s *boardService) Trash(ctx context.Context, p api.BoardTrashParams) (*api.
 	if err != nil {
 		return nil, boardErr(err)
 	}
+	s.b.boardSyncDone(ctx, c.ID)
 	s.b.boardWritten(ctx, c)
 	out.Case = toAPIBoardCase(c, s.b.boardNow())
 	return out, nil
@@ -858,6 +890,7 @@ func (s *boardService) LinkEvent(ctx context.Context, p api.BoardLinkEventParams
 	}
 	if stored.Version != c.Version {
 		s.b.notifyBoard(false, c.AccountID)
+		s.b.syncGroupChanged()
 	}
 	return &api.BoardLinkEventResult{Case: toAPIBoardCase(stored, s.b.boardNow())}, nil
 }
@@ -1274,6 +1307,7 @@ func (s *boardService) Commit(ctx context.Context, p api.BoardCommitParams) (*ap
 		// changed the case.
 		if !in.Due.IsZero() {
 			s.b.notifyBoard(false, c.AccountID)
+			s.b.syncGroupChanged()
 		}
 		return &api.BoardCommitResult{Commitment: toAPICommitment(k), Existing: true}, nil
 	}
@@ -1312,54 +1346,76 @@ func (s *boardService) Preferences(ctx context.Context, _ api.BoardPreferencesPa
 }
 
 func (s *boardService) SetPreferences(ctx context.Context, p api.BoardSetPreferencesParams) (*api.BoardSetPreferencesResult, error) {
-	next := p.Preferences
+	next, _, err := s.b.putBoardPrefs(ctx, p.Preferences, false)
+	if err != nil {
+		return nil, err
+	}
+	return &api.BoardSetPreferencesResult{Preferences: next}, nil
+}
+
+// putBoardPrefs checks and stores the board's preferences, from a client
+// or (fromSync) from another instance of the sync group, and reports
+// whether they changed. A client's change goes to the group; either
+// notifies the clients.
+func (b *Backend) putBoardPrefs(ctx context.Context, next api.BoardPreferences, fromSync bool) (api.BoardPreferences, bool, error) {
 	w := next.Windows
 	for _, d := range []int{w.Hot, w.You, w.Them, w.Info} {
 		if d < 1 || d > api.MaxBoardWindowDays {
-			return nil, boardInvalid("a window must be 1..%d days", api.MaxBoardWindowDays)
+			return next, false, boardInvalid("a window must be 1..%d days", api.MaxBoardWindowDays)
 		}
 	}
 	if next.AutoTriageMinutes < api.MinBoardAutoTriageMinutes || next.AutoTriageMinutes > api.MaxBoardAutoTriageMinutes {
-		return nil, boardInvalid("autoTriageMinutes must be %d..%d", api.MinBoardAutoTriageMinutes, api.MaxBoardAutoTriageMinutes)
+		return next, false, boardInvalid("autoTriageMinutes must be %d..%d", api.MinBoardAutoTriageMinutes, api.MaxBoardAutoTriageMinutes)
 	}
 	if next.AutoTriageDailyCases < 0 || next.AutoTriageDailyCases > api.MaxBoardAutoTriageDailyCases {
-		return nil, boardInvalid("autoTriageDailyCases must be 0..%d", api.MaxBoardAutoTriageDailyCases)
+		return next, false, boardInvalid("autoTriageDailyCases must be 0..%d", api.MaxBoardAutoTriageDailyCases)
 	}
 	if len(next.TriageAccounts) > maxBoardTriageAccounts {
-		return nil, boardInvalid("triageAccounts names more than %d accounts", maxBoardTriageAccounts)
+		return next, false, boardInvalid("triageAccounts names more than %d accounts", maxBoardTriageAccounts)
 	}
 	for _, id := range next.TriageAccounts {
 		if !wellFormedAccountID(id) {
-			return nil, boardInvalid("a malformed account id in triageAccounts")
+			return next, false, boardInvalid("a malformed account id in triageAccounts")
 		}
 	}
-	list, err := s.b.store.ListAccounts(ctx)
+	list, err := b.store.ListAccounts(ctx)
 	if err != nil {
-		return nil, api.NewError(api.CodeStorageError, "%v", err)
+		return next, false, api.NewError(api.CodeStorageError, "%v", err)
 	}
 	// An account that no longer exists drops out quietly: a client sends
 	// back what it read, and an account removed meanwhile must not make
 	// every other preference unwritable.
 	next.TriageAccounts = liveTriageAccounts(next.TriageAccounts, list)
-	prev, err := s.b.boardPrefs(ctx)
+	prev, err := b.boardPrefs(ctx)
 	if err != nil {
-		return nil, err
+		return next, false, err
 	}
 	raw, err := json.Marshal(next)
 	if err != nil {
-		return nil, api.NewError(api.CodeInternalError, "%v", err)
+		return next, false, api.NewError(api.CodeInternalError, "%v", err)
 	}
-	if err := s.b.store.SetMeta(ctx, metaBoardPrefs, string(raw)); err != nil {
-		return nil, api.NewError(api.CodeStorageError, "%v", err)
+	prevRaw, _ := json.Marshal(prev)
+	changed := !sameJSON(raw, prevRaw)
+	if fromSync && !changed {
+		return next, false, nil
+	}
+	if err := b.store.SetMeta(ctx, metaBoardPrefs, string(raw)); err != nil {
+		return next, false, api.NewError(api.CodeStorageError, "%v", err)
+	}
+	if changed && !fromSync {
+		if err := b.store.MarkSyncDirty(ctx, store.SyncKindSettings, syncgroup.BoardPrefsKey, store.SyncSettingsGroup); err != nil {
+			return next, false, api.NewError(api.CodeStorageError, "%v", err)
+		}
+		b.syncGroupChanged()
 	}
 	if next.Enabled && (!prev.Enabled || maxBoardWindow(next.Windows) > maxBoardWindow(prev.Windows)) {
 		// Turned on, or a window reaches further back: the stored mail is
 		// evaluated again.
-		s.b.restartBoardBackfill(ctx)
+		b.restartBoardBackfill(ctx)
 	}
-	s.b.notifyBoard(true)
-	s.b.wakeBoard()
-	return &api.BoardSetPreferencesResult{Preferences: next}, nil
+	b.notifyBoard(true)
+	b.wakeBoard()
+	return next, changed, nil
 }
 
 // --- runs --------------------------------------------------------------------
@@ -1378,10 +1434,16 @@ func (s *boardService) RunStart(ctx context.Context, p api.BoardRunStartParams) 
 	if src == "" || !fits {
 		return nil, boardInvalid("source must be one line of 1..%d bytes", api.MaxBoardSourceBytes)
 	}
+	if p.Trigger == api.TriggerAuto {
+		if _, until := s.b.syncGroupElsewhere(ctx); !until.IsZero() {
+			return nil, api.NewError(api.CodeConflict, "another instance of the sync group triages the board")
+		}
+	}
 	id, err := s.b.store.StartBoardRun(ctx, p.Trigger, src, s.b.boardNow())
 	if err != nil {
 		return nil, boardErr(err)
 	}
+	s.b.syncGroupTriage(true)
 	s.b.notifyBoard(true)
 	return &api.BoardRunStartResult{RunID: api.BoardRunID(id)}, nil
 }
@@ -1411,6 +1473,10 @@ func (s *boardService) RunEnd(ctx context.Context, p api.BoardRunEndParams) (*ap
 	case err != nil:
 		return nil, boardErr(err)
 	}
+	if err := s.b.store.MarkSyncDirty(ctx, store.SyncKindBoardRun, string(p.RunID), store.SyncGroupOf(store.SyncKindBoardRun)); err != nil {
+		s.b.log.Warn("sync group: mark the run", "err", err)
+	}
+	s.b.syncGroupTriage(false)
 	s.b.notifyBoard(true)
 	return &api.BoardRunEndResult{}, nil
 }

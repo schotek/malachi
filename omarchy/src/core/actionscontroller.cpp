@@ -8,7 +8,9 @@
 #include "core/attachmentrules.h"
 #include "core/capabilities.h"
 #include "core/composeopen.h"
+#include "core/conversationdrafts.h"
 #include "core/listrows.h"
+#include "core/pendingdraft.h"
 #include "core/readerformat.h"
 #include "core/selection.h"
 #include "core/settings.h"
@@ -177,7 +179,10 @@ bool ActionsController::splitByAccount(const QStringList &ids, const std::functi
 
 // --- flags -----------------------------------------------------------------------
 
-void ActionsController::setSeen(const QStringList &ids, bool seen) {
+void ActionsController::setSeen(const QStringList &given, bool seen) {
+    const QStringList ids = messagesOnly(given);
+    if (ids.isEmpty())
+        return;
     if (splitByAccount(ids, [this, seen](const QStringList &g) { setSeen(g, seen); }))
         return; // the All Inboxes list: one call per account
     ListState &m = m_list->state();
@@ -237,7 +242,10 @@ void ActionsController::setSeen(const QStringList &ids, bool seen) {
              });
 }
 
-void ActionsController::setFlagged(const QStringList &ids, bool on) {
+void ActionsController::setFlagged(const QStringList &given, bool on) {
+    const QStringList ids = messagesOnly(given);
+    if (ids.isEmpty())
+        return;
     if (splitByAccount(ids, [this, on](const QStringList &g) { setFlagged(g, on); }))
         return;
     ListState &m = m_list->state();
@@ -320,7 +328,10 @@ QList<MessageSummary> ActionsController::movable(const QStringList &ids) const {
     return out;
 }
 
-void ActionsController::trashIds(const QStringList &ids, const QString &subject) {
+void ActionsController::trashIds(const QStringList &given, const QString &subject) {
+    const QStringList ids = messagesOnly(given);
+    if (ids.isEmpty())
+        return;
     ListState &m = m_list->state();
     const QList<MessageSummary> list = m_list->summaries(ids);
     if (list.isEmpty())
@@ -415,7 +426,10 @@ void ActionsController::archiveIds(const QStringList &ids) {
         c.t(T("This account has no archive folder")));
 }
 
-void ActionsController::junkIds(const QStringList &ids, const QString &subject) {
+void ActionsController::junkIds(const QStringList &given, const QString &subject) {
+    const QStringList ids = messagesOnly(given);
+    if (ids.isEmpty())
+        return;
     QList<MessageSummary> list = m_list->summaries(ids);
     if (list.isEmpty())
         return;
@@ -445,8 +459,11 @@ void ActionsController::junkIds(const QStringList &ids, const QString &subject) 
     });
 }
 
-void ActionsController::moveIdsToRole(const QStringList &ids, FolderRole role, undo::Kind kind,
+void ActionsController::moveIdsToRole(const QStringList &given, FolderRole role, undo::Kind kind,
                                       const std::function<QString(int)> &what, const QString &missing) {
+    const QStringList ids = messagesOnly(given);
+    if (ids.isEmpty())
+        return;
     const QList<MessageSummary> list = movable(ids);
     if (list.isEmpty())
         return;
@@ -470,7 +487,10 @@ void ActionsController::moveIdsToRole(const QStringList &ids, FolderRole role, u
         moveListTo(mv.items, mv.target, kind, what, group);
 }
 
-void ActionsController::moveIdsTo(const QStringList &ids, const QString &targetFolderId) {
+void ActionsController::moveIdsTo(const QStringList &given, const QString &targetFolderId) {
+    const QStringList ids = messagesOnly(given);
+    if (ids.isEmpty())
+        return;
     if (targetFolderId.isEmpty())
         return;
     const Catalog &c = tr();
@@ -508,15 +528,34 @@ void ActionsController::moveListTo(QList<MessageSummary> list, const QString &ta
 
 // --- on the selection --------------------------------------------------------------
 
+// A pending draft's row (core/pendingdraft.h) is the draft, not a
+// message: no message.* call takes its id. Every action on given messages
+// leaves such ids out.
+QStringList ActionsController::messagesOnly(const QStringList &ids) {
+    QStringList out;
+    out.reserve(ids.size());
+    for (const QString &id : ids) {
+        if (!pendingdraft::is(id))
+            out.append(id);
+    }
+    return out;
+}
+
 void ActionsController::markRead() {
+    if (m_list->pendingSelected())
+        return;
     m_list->selectedIds([this](const QList<ListRow> &, const QStringList &ids) { setSeen(ids, true); });
 }
 
 void ActionsController::markUnread() {
+    if (m_list->pendingSelected())
+        return;
     m_list->selectedIds([this](const QList<ListRow> &, const QStringList &ids) { setSeen(ids, false); });
 }
 
 void ActionsController::toggleFlag() {
+    if (m_list->pendingSelected())
+        return;
     m_list->selectedIds(
         [this](const QList<ListRow> &rows, const QStringList &ids) { setFlagged(ids, m_list->flagTargetOf(rows)); });
 }
@@ -539,11 +578,22 @@ void ActionsController::junk() {
 void ActionsController::trash() {
     if (!canTrash())
         return;
+    // A pending draft alone goes as a conversation's draft card's Discard.
+    if (const std::optional<ListRow> row = m_list->selectedRow()) {
+        if (const std::optional<Draft> d = m_list->pendingDraft(row->message.id)) {
+            discardPendingDraft(*d);
+            return;
+        }
+    }
+    if (m_list->pendingSelected())
+        return;
     m_list->selectedIds(
         [this](const QList<ListRow> &rows, const QStringList &ids) { trashIds(ids, rowSubject(tr(), rows)); });
 }
 
 void ActionsController::moveTo(const QString &folderId) {
+    if (m_list->pendingSelected())
+        return;
     m_list->selectedIds([this, folderId](const QList<ListRow> &, const QStringList &ids) { moveIdsTo(ids, folderId); });
 }
 
@@ -641,7 +691,28 @@ contextmenu::MessageState ActionsController::messageMenuState() const {
     const std::optional<Folder> f = m.folder(FolderKey{first.accountId, first.folderId});
     if (a && f && !st.mixed)
         s.offerRule = rulesOffer(*a, *f, st.count).value(QStringLiteral("createRule")).toBool();
+    // Create Task… (U15): one message, not a Jira event; the outbox and
+    // drafts are left out by messageItems.
+    s.offerTask = m_tasksOffered && !st.mixed && !(first.issue && first.issue->item == IssueItemKind::Event);
+    // A pending draft's row is no message: none of these takes it.
+    if (m_list->pendingSelected()) {
+        s.print = false;
+        s.offerRule = false;
+        s.offerTask = false;
+    }
     return s;
+}
+
+QVariantMap ActionsController::taskMessage() const {
+    const QList<ListRow> rows = m_list->selectedRows();
+    if (rows.size() != 1 || !m_tasksOffered)
+        return {};
+    const MessageSummary &msg = rows.first().message;
+    if (state().outbox || m_list->state().inDrafts(msg) || (msg.issue && msg.issue->item == IssueItemKind::Event))
+        return {};
+    return {{QStringLiteral("accountId"), msg.accountId},
+            {QStringLiteral("messageId"), msg.id},
+            {QStringLiteral("subject"), msg.subject}};
 }
 
 QVariantMap ActionsController::rulesOffer(const Account &account, const Folder &folder, int count) const {
@@ -659,7 +730,7 @@ QVariantMap ActionsController::rulesOffer(const Account &account, const Folder &
 
 QVariantMap ActionsController::ruleMessage() const {
     const QList<ListRow> rows = m_list->selectedRows();
-    if (rows.size() != 1)
+    if (rows.size() != 1 || m_list->pendingSelected())
         return {};
     const MessageSummary &msg = rows.first().message;
     QVariantList from;
@@ -1044,9 +1115,18 @@ void ActionsController::discardThreadDraft(const QString &heading, const QString
     });
 }
 
+// The Trash of a pending draft's row: as the Discard of a conversation's
+// draft card (conversation_draft.go discardThreadDraft), a draft a compose
+// window edits comes forward there instead.
+void ActionsController::discardPendingDraft(const Draft &draft) {
+    if (m_raiseDraft && m_raiseDraft(draft))
+        return;
+    discardThreadDraft(conversation::discardQuestion(tr()), conversation::draftDiscardLabel(tr()), draft);
+}
+
 // message_view.go openMessage
 void ActionsController::openMessage(const MessageSummary &s) {
-    if (m_list->state().inDrafts(s)) {
+    if (pendingdraft::is(s.id) || m_list->state().inDrafts(s)) {
         openDraft(s.id);
         return;
     }
@@ -1056,6 +1136,8 @@ void ActionsController::openMessage(const MessageSummary &s) {
 // compose_open.go openComposeWith
 void ActionsController::openCompose(ComposeKind kind, const QString &id, const QString &ownHtml, std::function<void()> opened) {
     if (kind != ComposeKind::Reply && kind != ComposeKind::ReplyAll && kind != ComposeKind::Forward)
+        return;
+    if (pendingdraft::is(id))
         return;
     const std::optional<MessageSummary> s = m_list->summary(id);
     if (!s || m_composing.contains(id))
@@ -1229,6 +1311,19 @@ void ActionsController::forwardMessages(const QStringList &ids) {
 
 // drafts.go openDraft
 void ActionsController::openDraft(const QString &id) {
+    // A pending draft's row: the draft itself, read with draft.get by the
+    // compose session as a conversation's draft card's Edit opens it (a
+    // window that edits it already comes forward).
+    if (const std::optional<Draft> d = m_list->pendingDraft(id)) {
+        ComposeParams p;
+        p.kind = ComposeKind::Edit;
+        p.accountId = d->accountId;
+        p.draftId = d->id;
+        emit composeRequested(p);
+        return;
+    }
+    if (pendingdraft::is(id))
+        return;
     const std::optional<MessageSummary> s = m_list->summary(id);
     if (!s || m_composing.contains(id))
         return;

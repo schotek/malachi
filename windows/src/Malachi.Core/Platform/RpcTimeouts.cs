@@ -155,4 +155,11 @@ public static class RpcTimeouts
     /// <c>modelsTimeout</c>).
     /// </summary>
     public static readonly TimeSpan AssistantModels = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Every call of the tasks (<c>taskList.*</c>, <c>task.*</c>,
+    /// <c>board.linkTask</c>): a write goes to the server first (Go
+    /// tasksdata.DaemonSource, board.DefaultCallTimeout).
+    /// </summary>
+    public static readonly TimeSpan Tasks = TimeSpan.FromSeconds(30);
 }

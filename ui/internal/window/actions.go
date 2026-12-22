@@ -308,6 +308,9 @@ func (w *Window) trashFrom(parent gtk.Widgetter, id api.MessageID) {
 // ones it cancels the sending of them all after one question
 // (cancelSends). A message already in Trash is expunged.
 func (w *Window) trashIDs(parent gtk.Widgetter, ids []api.MessageID, subject string) {
+	if w.discardPending(ids) {
+		return
+	}
 	if len(ids) == 1 {
 		if s, ok := w.summary(ids[0]); ok && w.model.inOutbox(s) {
 			w.cancelSendFrom(parent, ids[0])
@@ -653,6 +656,7 @@ func (w *Window) setMessageActionsSensitive(on bool) {
 	w.refreshPrint()
 	// eWay-CRM follows the selection explicitly (crm.go refreshCRM).
 	w.refreshCRM()
+	w.refreshCreateTask(st.on)
 }
 
 // presentReply labels a Reply button: "Comment" with its own icon on an

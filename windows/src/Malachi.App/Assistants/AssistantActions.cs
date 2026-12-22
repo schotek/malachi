@@ -69,7 +69,8 @@ internal sealed partial class AssistantActions
     /// when not known yet), or the one message; several rows (one account)
     /// every message they stand for, newest first, but Draft a Reply…, which
     /// answers one message (Assistant.MessageActionsFor). Never an Outbox
-    /// message: it is not on the server yet.
+    /// message or a pending draft: it is not on the server yet
+    /// (MailModel.IsMail).
     /// </summary>
     public void Ask(AssistantAction action, Window? window)
     {
@@ -84,7 +85,7 @@ internal sealed partial class AssistantActions
         }
         list.SelectedIds((rows, ids) =>
         {
-            if (rows.Count == 0 || rows.Any(r => Model.InOutbox(r.Message)))
+            if (rows.Count == 0 || !rows.All(r => Model.IsMail(r.Message)))
             {
                 return;
             }
@@ -106,7 +107,7 @@ internal sealed partial class AssistantActions
     /// <summary>A message action on one message (a message window).</summary>
     public void AskAbout(AssistantAction action, MessageSummary s, Window? window)
     {
-        if (Model.InOutbox(s))
+        if (!Model.IsMail(s))
         {
             return;
         }

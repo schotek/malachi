@@ -39,7 +39,10 @@
 //   command), except that the bridge holds plain text that looks like
 //   Markdown, with no files and no rich HTML beside it, and posts it as
 //   "paste"; the compose window answers through Pasted with the daemon's
-//   sanitised HTML (draft.markdown) or the text as it is.
+//   sanitised HTML (draft.markdown) or the text as it is; and a picture
+//   among the pasted files (a screenshot), which Chromium would insert as a
+//   data: image the daemon removes from the draft: the bridge posts
+//   "pasteImage" and the compose window reads the clipboard itself.
 //
 // Keys (docs/windows-port.md §11.5): with the WebView2 focused no XAML key
 // event fires; every key passes the window's pre-translate handler first.
@@ -119,7 +122,7 @@ public sealed partial class ComposeWebView : HardenedWebView
         ArgumentNullException.ThrowIfNull(registry);
         Registry = registry;
         IsReadOnly = readOnly;
-        Channel = new EditorChannel(sized);
+        Channel = new EditorChannel(sized, readOnly);
         // A new document starts without the room under its last line.
         Channel.Ready += (_, _) => ApplyBottomPadding();
     }
@@ -149,7 +152,8 @@ public sealed partial class ComposeWebView : HardenedWebView
 
     /// <summary>
     /// The bridge's state and events: <c>Ready</c>, <c>Changed</c>,
-    /// <c>StateChanged</c>, <c>KeyPressed</c>, <c>PasteRequested</c>.
+    /// <c>StateChanged</c>, <c>KeyPressed</c>, <c>PasteRequested</c>,
+    /// <c>PasteImageRequested</c>.
     /// </summary>
     public EditorChannel Channel { get; }
 

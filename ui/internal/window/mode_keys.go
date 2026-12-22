@@ -10,6 +10,7 @@ import (
 	"github.com/schotek/malachi/ui/internal/board"
 	"github.com/schotek/malachi/ui/internal/calendar"
 	"github.com/schotek/malachi/ui/internal/i18n"
+	"github.com/schotek/malachi/ui/internal/tasks"
 )
 
 // wireModeKeys makes Ctrl+1, Ctrl+2 and Ctrl+3 (win.show-mail,
@@ -49,6 +50,13 @@ func (w *Window) wireModeKeys() {
 		press := calendar.Press{Rune: digit, Primary: true, Shift: shift, ShiftModifier: true}
 		ctx := calendar.KeyContext{Mode: w.mode}
 		if shift {
+			// Ctrl+Shift+5 shows the Tasks view (tasks.KeyFor: in Calendar
+			// mode, as the views' keys).
+			if a, ok := tasks.KeyFor(press, tasks.KeyContext{InCalendar: w.mode == board.ModeCalendar}, i18n.Tr); ok &&
+				a == tasks.KeyTasksView {
+				w.showTasks()
+				return true
+			}
 			k, ok := calendar.KeyFor(press, ctx, i18n.Tr)
 			if !ok {
 				return false

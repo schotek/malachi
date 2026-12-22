@@ -6,7 +6,7 @@ package contextmenu
 import "github.com/schotek/malachi/ui/internal/rules"
 
 // rulesLabel is the label of the mail rules' items (CreateRule,
-// ApplyRules), "" for any other id. Their texts are the rules package's.
+// ApplyRules), else tasksLabel's. Their texts are the rules package's.
 func rulesLabel(tr Translator, id ItemID) string {
 	switch id {
 	case CreateRule:
@@ -14,5 +14,5 @@ func rulesLabel(tr Translator, id ItemID) string {
 	case ApplyRules:
 		return rules.ApplyLabel(tr)
 	}
-	return ""
+	return tasksLabel(tr, id)
 }

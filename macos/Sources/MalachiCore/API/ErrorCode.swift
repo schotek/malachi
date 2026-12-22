@@ -73,6 +73,18 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable, Expressi
     /// No event proposal with that id (it expired, the daemon restarted;
     /// docs/api.md §4.18).
     public static let eventProposalNotFound: ErrorCode = 1114
+    /// No stored task with that id (docs/api.md §4.23).
+    public static let taskNotFound: ErrorCode = 1115
+    /// No task list with that id.
+    public static let taskListNotFound: ErrorCode = 1116
+    /// No task proposal with that id (it expired, the daemon restarted).
+    public static let taskProposalNotFound: ErrorCode = 1117
+    /// The folder of a web storage account (or one a `storage.*` call
+    /// names) is not on the server (docs/api.md §4.24).
+    public static let remoteFolderNotFound: ErrorCode = 1118
+    /// The instance is in no sync group, or the group's folder is gone
+    /// (docs/api.md §4.25).
+    public static let syncGroupNotFound: ErrorCode = 1119
 
     // 1200–1299: authentication.
     /// Credentials missing or token expired; see notify.authRequired.
@@ -97,6 +109,14 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable, Expressi
     /// (`AIConfig.consent` below `API.Limits.assistantConsentVersion`), so
     /// no session starts (docs/api.md §4.18).
     public static let assistantConsentRequired: ErrorCode = 1207
+    /// The account's sign-in does not allow tasks access; `data` is
+    /// `TasksConsentRequiredData` (`RPCError.tasksConsentRequired`).
+    public static let tasksConsentRequired: ErrorCode = 1208
+    /// The instance is in a sync group whose key it does not know:
+    /// syncGroup.unlock with the password.
+    public static let syncGroupLocked: ErrorCode = 1209
+    /// The password does not open the sync group.
+    public static let syncGroupWrongPassword: ErrorCode = 1210
 
     // 1300–1399: network and remote servers.
     public static let offline: ErrorCode = 1300
@@ -116,6 +136,20 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable, Expressi
     /// The contact changed on the server since the revision the write
     /// names; `data` is `ContactConflictData` (`RPCError.contactConflict`).
     public static let contactConflict: ErrorCode = 1308
+    /// The task changed on the server since the version the write names;
+    /// `data` is `TaskConflictData` (`RPCError.taskConflict`).
+    public static let taskConflict: ErrorCode = 1309
+    /// The web storage server does not let the account read or write the
+    /// folder (docs/api.md §4.24).
+    public static let remoteAccessDenied: ErrorCode = 1310
+    /// The account's storage on the web storage server is full.
+    public static let remoteQuotaExceeded: ErrorCode = 1311
+    /// A newer Malachi Mail made the sync group; this one does not read it.
+    public static let syncGroupFormatUnsupported: ErrorCode = 1312
+    /// syncGroup.create, but the folder holds a group already.
+    public static let syncGroupExists: ErrorCode = 1313
+    /// A file of the sync group does not open or does not verify.
+    public static let syncGroupCorrupt: ErrorCode = 1314
 
     // 1400–1499: local storage.
     public static let storageError: ErrorCode = 1400
@@ -163,6 +197,9 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable, Expressi
     /// (the provider refused the tool definitions); the one-shot purposes
     /// without tools still work.
     public static let assistantToolsUnsupported: ErrorCode = 1513
+    /// The task list or the task cannot be changed by the user; `data` is
+    /// `TaskListReadOnlyData` (`RPCError.taskListReadOnly`).
+    public static let taskListReadOnly: ErrorCode = 1514
 
     /// The stable symbolic name (api.ErrorCode.String): `"attachmentTooBig"`,
     /// or `"unknown(1234)"` for a code this client does not know.
@@ -180,15 +217,18 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable, Expressi
         .readOnly, .invitationsUnavailable,
         .accountNotFound, .folderNotFound, .messageNotFound, .threadNotFound, .draftNotFound, .attachmentNotFound,
         .caseNotFound, .calendarNotFound, .eventNotFound, .crmItemNotFound, .contactNotFound, .addressBookNotFound,
-        .ruleNotFound, .assistantSessionNotFound, .eventProposalNotFound,
+        .ruleNotFound, .assistantSessionNotFound, .eventProposalNotFound, .taskNotFound, .taskListNotFound, .taskProposalNotFound,
+        .remoteFolderNotFound, .syncGroupNotFound,
         .authRequired, .authFailed, .keyringError, .oauthClientMissing, .calendarConsentRequired,
-        .crmSignInUnsupported, .contactsConsentRequired, .assistantConsentRequired,
+        .crmSignInUnsupported, .contactsConsentRequired, .assistantConsentRequired, .tasksConsentRequired,
+        .syncGroupLocked, .syncGroupWrongPassword,
         .offline, .networkError, .serverError, .tlsError, .serverTimeout, .messageGone, .eventGone, .crmDuplicate,
-        .contactConflict,
+        .contactConflict, .taskConflict, .remoteAccessDenied, .remoteQuotaExceeded,
+        .syncGroupFormatUnsupported, .syncGroupExists, .syncGroupCorrupt,
         .storageError, .migrationFailed,
         .malformedMessage, .sanitizeFailed, .attachmentTooBig, .partNotFound, .partNotDownloaded,
         .unsubscribeFailed, .quoteNotFound, .malformedCalendar, .recurrenceUnsupported, .addressBookReadOnly, .revocationFailed,
-        .assistantUnavailable, .assistantSessionBusy, .assistantToolsUnsupported,
+        .assistantUnavailable, .assistantSessionBusy, .assistantToolsUnsupported, .taskListReadOnly,
     ]
 
     private static let names: [ErrorCode: String] = [
@@ -253,6 +293,21 @@ public struct ErrorCode: RawRepresentable, Hashable, Codable, Sendable, Expressi
         .assistantUnavailable: "assistantUnavailable",
         .assistantSessionBusy: "assistantSessionBusy",
         .assistantToolsUnsupported: "assistantToolsUnsupported",
+        .taskNotFound: "taskNotFound",
+        .taskListNotFound: "taskListNotFound",
+        .taskProposalNotFound: "taskProposalNotFound",
+        .tasksConsentRequired: "tasksConsentRequired",
+        .taskConflict: "taskConflict",
+        .taskListReadOnly: "taskListReadOnly",
+        .remoteFolderNotFound: "remoteFolderNotFound",
+        .remoteAccessDenied: "remoteAccessDenied",
+        .remoteQuotaExceeded: "remoteQuotaExceeded",
+        .syncGroupNotFound: "syncGroupNotFound",
+        .syncGroupLocked: "syncGroupLocked",
+        .syncGroupWrongPassword: "syncGroupWrongPassword",
+        .syncGroupFormatUnsupported: "syncGroupFormatUnsupported",
+        .syncGroupExists: "syncGroupExists",
+        .syncGroupCorrupt: "syncGroupCorrupt",
     ]
 }
 

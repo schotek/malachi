@@ -479,6 +479,7 @@ public sealed partial class AssistantPanel : UserControl
             CalendarContent => new CalendarRow(() => controller?.OpenCalendarItem(id)),
             ProposalContent => MakeProposalRow(),
             EventProposalContent => MakeEventProposalRow(),
+            TaskProposalContent => MakeTaskProposalRow(),
             _ => new LineRow(() => controller?.Retry(id), offer => Offered(id, offer)),
         };
         row.Kind = item.Content.GetType();

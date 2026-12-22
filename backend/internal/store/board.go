@@ -529,6 +529,20 @@ func (s *Store) evaluateBoardThread(ctx context.Context, tx *sql.Tx, accountID, 
 	}
 	inputKey, membersKey := boardKeys(members)
 
+	// The annotation in force stays in force over members that changed
+	// with no message newer than the ones it was made over
+	// (board_shared.go).
+	annValid, annRefresh := false, false
+	if cur != nil && cur.Annotation != nil {
+		annValid = cur.Annotation.InputKey == inputKey
+		if !annValid && cur.Annotation.InputKey == cur.InputKey {
+			if annValid, err = annotationCoversTx(ctx, tx, cur.ID, members); err != nil {
+				return false, n, err
+			}
+			annRefresh = annValid
+		}
+	}
+
 	var issueKey, issueStatus, issueCategory string
 	if t.Issue != nil {
 		issueKey, issueStatus, issueCategory = t.Issue.Key, t.Issue.Status, string(t.Issue.StatusCategory)
@@ -585,6 +599,12 @@ func (s *Store) evaluateBoardThread(ctx context.Context, tx *sql.Tx, accountID, 
 			d.replyID, d.replyFolder, d.latestID, d.issueKey, d.issueStatus, d.issueCategory, d.memberIDs, nowStr, nowStr, nowStr); err != nil {
 			return false, n, fmt.Errorf("board: create case: %w", err)
 		}
+		if _, err := tx.ExecContext(ctx, `UPDATE board_cases SET local_state = rule_state, local_reason = rule_reason WHERE id = ?`, id); err != nil {
+			return false, n, fmt.Errorf("board: create case: %w", err)
+		}
+		if err := markSyncDirtyTx(ctx, tx, SyncKindBoardVerdict, id, SyncGroupOf(SyncKindBoardVerdict)); err != nil {
+			return false, n, err
+		}
 		return true, n, nil
 	}
 
@@ -625,6 +645,10 @@ func (s *Store) evaluateBoardThread(ctx context.Context, tx *sql.Tx, accountID, 
 	// the board stays live however often its archived thread is judged
 	// again (read, flagged, the rules revised).
 	closedDone := 0
+	// archived: done changed by the archive in the mail view, which the
+	// sync group publishes as the user's done (the other instances' mail
+	// follows only when they fetch it).
+	archived := false
 	newest := boardNewestInbound(members, v.ReplyMessageID)
 	if d.doneAt == "" && v.Archived {
 		// Archived now; last time no member that counted was in the
@@ -638,6 +662,7 @@ func (s *Store) evaluateBoardThread(ctx context.Context, tx *sql.Tx, accountID, 
 			}
 			d.doneAt, d.doneSeen = nowStr, boardDoneSeen(members)
 			d.remindAt, d.reminded = "", false
+			archived = true
 		}
 	} else if d.doneAt != "" && v.NewestInboundInInbox && newest != nil {
 		// The newest inbound member, one the case had when it was marked
@@ -646,6 +671,7 @@ func (s *Store) evaluateBoardThread(ctx context.Context, tx *sql.Tx, accountID, 
 		// SetBoardDone with done false: the user's state stays.
 		if f := boardCopyFolder(members, newest, api.RoleInbox); f != "" && f != cur.ReplyFolderID && cur.SeenAtDone(newest.RFCMessageID) {
 			d.doneAt, d.doneSeen = "", ""
+			archived = true
 			if reopened, err = reopenDoneCommitmentsCountTx(ctx, tx, *cur); err != nil {
 				return false, n, err
 			}
@@ -658,13 +684,24 @@ func (s *Store) evaluateBoardThread(ctx context.Context, tx *sql.Tx, accountID, 
 		// just went is deleted now, not kept for its window.
 		// A linked suggested reply that still exists keeps its case too:
 		// unstarring it or replying elsewhere never orphans the draft.
-		kept := d.userState != "" || d.remindAt != "" || t.OpenCommitments+reopened-closed-closedDone > 0 || cur.Draft != nil ||
-			(opt.Assistant && cur.Annotation != nil && cur.Annotation.InputKey == inputKey && cur.Annotation.Due != nil &&
+		// So does done: a case the user finished (board.trash moved all
+		// its mail to the trash) stays done for its retention, where an
+		// undo finds it and the sync group can still publish it.
+		kept := d.userState != "" || d.remindAt != "" || d.doneAt != "" || t.OpenCommitments+reopened-closed-closedDone > 0 || cur.Draft != nil ||
+			(opt.Assistant && cur.Annotation != nil && annValid && cur.Annotation.Due != nil &&
 				cur.Annotation.Due.At.After(now))
 		if !kept {
 			return true, n, deleteBoardCaseTx(ctx, tx, cur.ID)
 		}
 		d.ruleState, d.ruleReason = string(cur.RuleState), string(api.BoardReasonKept)
+	}
+	if annRefresh {
+		if _, err := tx.ExecContext(ctx, `UPDATE board_annotations SET input_key = ? WHERE case_id = ?`, inputKey, cur.ID); err != nil {
+			return false, n, fmt.Errorf("board: keep annotation: %w", err)
+		}
+	}
+	if err := settleVerdictTx(ctx, tx, cur, members, string(v.State), string(v.Reason), &d); err != nil {
+		return false, n, err
 	}
 	if d == derivedOf(*cur) {
 		return closed > 0 || reopened > 0, n, nil
@@ -683,6 +720,11 @@ func (s *Store) evaluateBoardThread(ctx context.Context, tx *sql.Tx, accountID, 
 		d.memberIDs, d.userState, d.userAt, d.remindAt, boolInt(d.reminded),
 		nowStr, nowStr, cur.ID); err != nil {
 		return false, n, fmt.Errorf("board: update case: %w", err)
+	}
+	if archived && (d.doneAt == "") != cur.DoneAt.IsZero() {
+		if err := markSyncDirtyTx(ctx, tx, SyncKindBoardDone, cur.ID, SyncGroupOf(SyncKindBoardDone)); err != nil {
+			return false, n, err
+		}
 	}
 	return true, n, nil
 }

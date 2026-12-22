@@ -7,10 +7,15 @@
 #include "app/keytable.h"
 #include "app/translator.h"
 #include "core/apimethods.h"
+#include "core/attachmentfiles.h"
 #include "webview/editorweb.h"
 #include "webview/lockdown.h"
 
+#include <QBuffer>
 #include <QClipboard>
+#include <QDateTime>
+#include <QImage>
+#include <QMimeData>
 #include <QDir>
 #include <QGuiApplication>
 #include <QQmlComponent>
@@ -677,6 +682,60 @@ void ComposeHost::pasted(QObject *editor, int id, const QString &text) {
                 answer(QString());
         },
         MarkdownTimeoutMs);
+}
+
+namespace {
+
+// The picture the clipboard holds, as a file: its own bytes when it is in
+// a type the editor shows, else encoded as PNG. Empty data when it holds
+// none.
+struct ClipboardPicture {
+    QByteArray data;
+    QString extension;
+};
+
+ClipboardPicture clipboardPicture() {
+    const QClipboard *clipboard = QGuiApplication::clipboard();
+    const QMimeData *mime = clipboard ? clipboard->mimeData() : nullptr;
+    if (!mime)
+        return {};
+    static const std::pair<const char *, const char *> types[] = {
+        {"image/png", "png"}, {"image/jpeg", "jpg"}, {"image/gif", "gif"}, {"image/webp", "webp"}};
+    for (const auto &[type, extension] : types) {
+        const QString t = QString::fromLatin1(type);
+        if (mime->hasFormat(t)) {
+            const QByteArray data = mime->data(t);
+            if (!data.isEmpty())
+                return {data, QString::fromLatin1(extension)};
+        }
+    }
+    if (!mime->hasImage())
+        return {};
+    const QImage image = qvariant_cast<QImage>(mime->imageData());
+    QByteArray data;
+    QBuffer buffer(&data);
+    if (image.isNull() || !buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG"))
+        return {};
+    return {data, QStringLiteral("png")};
+}
+
+} // namespace
+
+void ComposeHost::pastedImage() {
+    if (m_done || !m_manager->m_wiring.pasteDirectory)
+        return;
+    const ClipboardPicture picture = clipboardPicture();
+    if (picture.data.isEmpty())
+        return;
+    const QString name = QStringLiteral("picture-%1.%2")
+                             .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss")), picture.extension);
+    QString error;
+    const QString path = reading::writeOpenFile(m_manager->m_wiring.pasteDirectory(), name, picture.data, &error);
+    if (path.isEmpty()) {
+        qWarning("malachi.compose: a pasted picture was not written: %s", qPrintable(error));
+        return;
+    }
+    m_session.insertImage(QUrl::fromLocalFile(path));
 }
 
 // --- the windows ------------------------------------------------------------------

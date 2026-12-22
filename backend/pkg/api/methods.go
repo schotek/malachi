@@ -144,6 +144,31 @@ const (
 	MethodInvitationRespond     = "invitation.respond"
 	MethodInvitationApplyCancel = "invitation.applyCancel"
 
+	// Web storage (docs/api.md §4.24).
+	MethodStorageDetect       = "storage.detect"
+	MethodStorageLoginStart   = "storage.loginStart"
+	MethodStorageLoginWait    = "storage.loginWait"
+	MethodStorageLoginCancel  = "storage.loginCancel"
+	MethodStorageBrowse       = "storage.browse"
+	MethodStorageCreateFolder = "storage.createFolder"
+	MethodStorageTest         = "storage.test"
+
+	MethodSyncGroupStatus         = "syncGroup.status"
+	MethodSyncGroupProbe          = "syncGroup.probe"
+	MethodSyncGroupCreate         = "syncGroup.create"
+	MethodSyncGroupJoin           = "syncGroup.join"
+	MethodSyncGroupUnlock         = "syncGroup.unlock"
+	MethodSyncGroupLock           = "syncGroup.lock"
+	MethodSyncGroupLeave          = "syncGroup.leave"
+	MethodSyncGroupChangePassword = "syncGroup.changePassword"
+	MethodSyncGroupNow            = "syncGroup.now"
+	MethodSyncGroupConflicts      = "syncGroup.conflicts"
+	MethodSyncGroupResolve        = "syncGroup.resolve"
+	MethodSyncGroupRemoveDevice   = "syncGroup.removeDevice"
+	MethodSyncGroupSetScopes      = "syncGroup.setScopes"
+	MethodSyncGroupSettingsGet    = "syncGroup.settingsGet"
+	MethodSyncGroupSettingsPut    = "syncGroup.settingsPut"
+
 	// CRM accounts (docs/api.md §4.1).
 	MethodAccountDetectEway = "account.detectEway"
 
@@ -205,6 +230,24 @@ const (
 	MethodPGPKeyVerify               = "pgp.keyVerify"
 	MethodPGPKeyList                 = "pgp.keyList"
 	MethodPGPKeyRemove               = "pgp.keyRemove"
+
+	// Task lists and tasks (docs/api.md §4.23), the board's link to a
+	// task (§4.13) and tasks an assistant proposed (§4.18).
+	MethodTaskListList                 = "taskList.list"
+	MethodTaskListSet                  = "taskList.set"
+	MethodTaskList                     = "task.list"
+	MethodTaskGet                      = "task.get"
+	MethodTaskCreate                   = "task.create"
+	MethodTaskUpdate                   = "task.update"
+	MethodTaskComplete                 = "task.complete"
+	MethodTaskDelete                   = "task.delete"
+	MethodTaskSearch                   = "task.search"
+	MethodTaskSnoozeAlert              = "task.snoozeAlert"
+	MethodTaskDismissAlert             = "task.dismissAlert"
+	MethodBoardLinkTask                = "board.linkTask"
+	MethodAssistantTaskPropose         = "assistant.taskPropose"
+	MethodAssistantTaskProposalGet     = "assistant.taskProposalGet"
+	MethodAssistantTaskProposalResolve = "assistant.taskProposalResolve"
 )
 
 // Notification names (backend → client, no reply expected).
@@ -233,6 +276,13 @@ const (
 
 	NotifyRulesChanged      = "notify.rulesChanged"
 	NotifySignaturesChanged = "notify.signaturesChanged"
+
+	NotifySyncGroupState      = "notify.syncGroupState"
+	NotifySyncSettingsChanged = "notify.syncSettingsChanged"
+
+	NotifyTasksChanged        = "notify.tasksChanged"
+	NotifyTaskAlert           = "notify.taskAlert"
+	NotifyTaskProposalChanged = "notify.taskProposalChanged"
 )
 
 // AllMethods lists every callable method. The RPC server uses it to register
@@ -283,6 +333,17 @@ var AllMethods = []string{
 	MethodRulesReorder, MethodRulesTest, MethodRulesApply,
 	MethodMessageSignature, MethodMessageSignatureRevocation,
 	MethodPGPKeyImport, MethodPGPKeyVerify, MethodPGPKeyList, MethodPGPKeyRemove,
+	MethodTaskListList, MethodTaskListSet,
+	MethodTaskList, MethodTaskGet, MethodTaskCreate, MethodTaskUpdate, MethodTaskComplete,
+	MethodTaskDelete, MethodTaskSearch, MethodTaskSnoozeAlert, MethodTaskDismissAlert,
+	MethodBoardLinkTask,
+	MethodAssistantTaskPropose, MethodAssistantTaskProposalGet, MethodAssistantTaskProposalResolve,
+	MethodStorageDetect, MethodStorageLoginStart, MethodStorageLoginWait, MethodStorageLoginCancel,
+	MethodStorageBrowse, MethodStorageCreateFolder, MethodStorageTest,
+	MethodSyncGroupStatus, MethodSyncGroupProbe, MethodSyncGroupCreate, MethodSyncGroupJoin,
+	MethodSyncGroupUnlock, MethodSyncGroupLock, MethodSyncGroupLeave, MethodSyncGroupChangePassword,
+	MethodSyncGroupNow, MethodSyncGroupConflicts, MethodSyncGroupResolve, MethodSyncGroupRemoveDevice,
+	MethodSyncGroupSetScopes, MethodSyncGroupSettingsGet, MethodSyncGroupSettingsPut,
 }
 
 // AllNotifications lists every server-initiated notification.
@@ -295,4 +356,6 @@ var AllNotifications = []string{
 	NotifyUpdateChanged,
 	NotifyRulesChanged,
 	NotifySignaturesChanged,
+	NotifyTasksChanged, NotifyTaskAlert, NotifyTaskProposalChanged,
+	NotifySyncGroupState, NotifySyncSettingsChanged,
 }

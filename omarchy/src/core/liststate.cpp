@@ -26,6 +26,7 @@ void ListState::clearMessages() {
     page.total = -1;
     setMessages({}, page);
     clearThreads();
+    pendingDrafts.clear();
 }
 
 void ListState::setMessages(const QList<MessageSummary> &list, const PageInfo &page) {

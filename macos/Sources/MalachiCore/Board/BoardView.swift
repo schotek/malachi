@@ -892,8 +892,7 @@ extension Board {
                     key: cleanLine($0.key, max: Cap.issueKey), status: cleanLine($0.status, max: Cap.status),
                     style: $0.style)
             }
-            let tasks = (a?.tasks ?? []).prefix(Cap.taskScan).lazy.map { cleanLine($0, max: Cap.task) }
-                .filter { !$0.isEmpty }
+            let tasks = a.map { Board.shownTasks($0).tasks } ?? []
             let messages = newest(c.messages ?? [], Cap.messages).map { m in
                 let sender = cleanLine(m.from, max: Cap.person)
                 return MessageCard(
@@ -929,7 +928,7 @@ extension Board {
                 titleIsAssistant: title.assistant, spokenTitle: title.spoken,
                 subject: title.text == subject ? "" : subject, due: a?.due.map { dueLabel($0) } ?? "",
                 dueQuote: a?.due == nil ? "" : cleanLine(a?.dueQuote ?? "", max: Cap.quote), summary: summary,
-                tasks: Array(tasks.prefix(Cap.tasks)), draft: draft, draftID: c.draft?.id,
+                tasks: tasks, draft: draft, draftID: c.draft?.id,
                 canUnstar: Board.canUnstar(c),
                 staleNote: stale ? Text.staleNotes : "", isDone: c.visibility.isDone,
                 isSnoozed: c.visibility.remindAt != nil,
@@ -974,5 +973,33 @@ extension Board {
                 return p + "."
             }.joined(separator: " ")
         }
+    }
+}
+
+extension Board {
+    /// The to-dos of `a` the detail shows (`Detail.tasks`) and the index
+    /// into `a.tasks` of each (ui/internal/board view.go shownTasks).
+    static func shownTasks(_ a: Annotation) -> (tasks: [String], items: [Int]) {
+        var tasks: [String] = []
+        var items: [Int] = []
+        for (i, task) in a.tasks.prefix(Cap.taskScan).enumerated() {
+            if tasks.count == Cap.tasks {
+                break
+            }
+            let s = cleanLine(task, max: Cap.task)
+            if !s.isEmpty {
+                tasks.append(s)
+                items.append(i)
+            }
+        }
+        return (tasks, items)
+    }
+
+    /// For each to-do the case's detail shows (`Detail.tasks`), its index
+    /// into the annotation's `tasks` (what board.linkTask names); nil when
+    /// the notes do not count (ui/internal/board TaskItems).
+    public static func taskItems(_ c: Case, annotated: Bool) -> [Int]? {
+        guard let a = annotation(of: c, annotated: annotated) else { return nil }
+        return shownTasks(a).items
     }
 }

@@ -135,7 +135,8 @@ public sealed partial class MainWindow
     internal void CloseAssistantConversation() => assistantHost?.Controller.Close();
 
     // assistant.go syncAssistantActions: something is selected and nothing
-    // of it is queued in the Outbox (not on the server yet).
+    // of it is queued in the Outbox or a draft without a copy yet (not on
+    // the server).
     private static bool CanAsk(Core.Controllers.ListController list)
     {
         var rows = list.SelectedRows;
@@ -145,7 +146,7 @@ public sealed partial class MainWindow
         }
         foreach (var row in rows)
         {
-            if (list.Mailbox.Model.InOutbox(row.Message))
+            if (!list.Mailbox.Model.IsMail(row.Message))
             {
                 return false;
             }

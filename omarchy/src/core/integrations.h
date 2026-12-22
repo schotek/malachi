@@ -6,8 +6,9 @@
 // aiProvider, aiSubtitle, host, Badges; the icons and editors; Catalog,
 // RegisterSwitchFor and Texts) with their tests, for Preferences →
 // Integrations. The catalogue has the entries this client can add: Jira,
-// CalDAV (the calendar bridge's Add CalDAV Calendar sheet) and the three
-// AI providers. Not ported: the catalogue's eWay-CRM entry (this client
+// CalDAV (the calendar bridge's Add CalDAV Calendar sheet), the web
+// storage (CatalogWithStorage: the storage bridge's assistant,
+// gobridge/storage.go) and the three AI providers. Not ported: the catalogue's eWay-CRM entry (this client
 // has no CRM yet) and the
 // local integrations as rows and catalogue entries (LocalRowFor,
 // Offered): Claude Desktop and Claude Code are the two switches of the
@@ -54,9 +55,11 @@ inline constexpr char JiraIcon[] = "checkbox-checked-symbolic";
 inline constexpr char CalDAVIcon[] = "x-office-calendar-symbolic";
 inline constexpr char EwayIcon[] = "x-office-address-book-symbolic";
 inline constexpr char AIIcon[] = "malachi-assistant-symbolic";
+inline constexpr char StorageIcon[] = "folder-remote-symbolic";
 
 // What a row's Edit opens.
-enum class Editor { None, MailWizard, Jira, CalendarPage, Eway, AI };
+// Storage: the web storage assistant in its edit mode (gobridge/storage.go).
+enum class Editor { None, MailWizard, Jira, CalendarPage, Eway, AI, Storage };
 
 // An account's row on either page.
 struct Row {
@@ -76,9 +79,20 @@ struct Row {
 // host, else the address (an AI provider account: its provider).
 // Subtitle: the host of the Jira site, the CalDAV server or an AI
 // provider's base URL, host and path of the eWay-CRM service, provider and
-// model of an AI account; else (and when the title is the host) the
-// address.
+// model of an AI account, host and folder of a web storage
+// ("cloud.example.com · Backups", "/" for the file root; the title is
+// the host when the account has no name); else (and when the title is
+// the host) the address.
 Row rowFor(const Account &account, const Catalog &tr);
+
+// This client's rows have no capsule: the line under the name starts with
+// the service in words ("CalDAV Calendar · cloud.example.com",
+// "Nextcloud · Folder Backups", "IMAP · jane@example.com"). What the
+// title says already is left out.
+QString serviceLine(const Account &account, const Catalog &tr);
+
+// The icon of a kind (app/actionicons).
+QString serviceGlyph(AccountKind kind);
 
 // The host a row's subtitle shows; empty for a mail account.
 QString host(const Account &account);
@@ -95,12 +109,13 @@ QString providerName(const QString &provider, const Catalog &tr);
 // An entry of Available Services: an account kind to add (for an AI
 // provider account also its provider). Plain texts; Jira is a brand.
 struct Service {
-    QString key; // "jira", "caldav", "ai:anthropic", … (Service.Key)
+    QString key; // "jira", "caldav", "storage", "ai:anthropic", … (Service.Key)
     AccountKind kind = AccountKind::Unknown;
     QString provider;
     QString name;
     QString description;
     QString badge; // "API key" on an AI provider; empty for a service
+    QString icon;  // the GTK symbolic icon name (StorageIcon); may be empty
 };
 // The entries this client can add, in the order of the catalogue.
 QList<Service> catalog(const Catalog &tr);

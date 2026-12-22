@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Vladislav Janeček
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Port of ui/data/ui/sync_sheet.blp (GTK; Swift: none yet): the content of
+a sheet of the sync group (SyncSheetPresenter's ContentDialog, whose title
+and buttons are the sheet's title, primary action and Cancel). The parts a
+sheet shows are Core's SyncView.FieldsOf: the sentence; the current, the
+(new) password and its repeat with the strength meter (four levels, the
+weak one and its line in the error colour) and the problem under them;
+Remove…'s Change the password; this computer's name, Remember for 30
+days, Leave's Delete this computer's files; what joining does with this
+computer's decisions; what is shared; the conflicts with All as on "…"
+(rows built in code); the error and the spinner of a call under way. Every
+text is Core's (SyncText) and set in code; names of other computers and
+subjects are plain text.
+-->
+<UserControl
+    x:Class="Malachi.App.SyncGroups.SyncSheetContent"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+    <UserControl.Resources>
+        <!-- A conflict's row (SyncSheetContent.xaml.cs ConflictRow): a card's frame. -->
+        <Style x:Key="SyncConflictRowStyle" TargetType="Border">
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel MinWidth="360" Spacing="12">
+        <TextBlock
+            x:Name="BodyText"
+            AutomationProperties.AutomationId="SyncSheetBody"
+            IsTextSelectionEnabled="True"
+            TextWrapping="Wrap" />
+
+        <StackPanel x:Name="PasswordPanel" Spacing="8">
+            <PasswordBox x:Name="CurrentField" AutomationProperties.AutomationId="SyncSheetCurrent" />
+            <PasswordBox x:Name="PasswordField" AutomationProperties.AutomationId="SyncSheetPassword" />
+            <PasswordBox x:Name="AgainField" AutomationProperties.AutomationId="SyncSheetAgain" />
+            <StackPanel x:Name="StrengthPanel" Spacing="4">
+                <!-- Weak shows as an error, fair as paused (the caution colour), good and strong in the accent. -->
+                <ProgressBar
+                    x:Name="StrengthBar"
+                    AutomationProperties.AutomationId="SyncSheetStrength"
+                    Maximum="4"
+                    Minimum="0" />
+                <TextBlock
+                    x:Name="StrengthText"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    x:Name="StrengthWeakText"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock
+                x:Name="ProblemText"
+                AutomationProperties.AutomationId="SyncSheetProblem"
+                AutomationProperties.LiveSetting="Polite"
+                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel x:Name="NewKeyPanel" Spacing="2">
+            <CheckBox x:Name="NewKeyCheck" AutomationProperties.AutomationId="SyncSheetNewKey" />
+            <TextBlock
+                x:Name="NewKeyHint"
+                Margin="28,0,0,0"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel x:Name="OptionsPanel" Spacing="8">
+            <TextBox x:Name="DeviceField" AutomationProperties.AutomationId="SyncSheetDevice" />
+            <StackPanel x:Name="RememberPanel" Spacing="2">
+                <CheckBox x:Name="RememberCheck" AutomationProperties.AutomationId="SyncSheetRemember" />
+                <TextBlock
+                    x:Name="RememberHint"
+                    Margin="28,0,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+            <CheckBox x:Name="DeleteFilesCheck" AutomationProperties.AutomationId="SyncSheetDeleteFiles" />
+        </StackPanel>
+
+        <!-- What joining does with this computer's decisions. -->
+        <StackPanel x:Name="InitialPanel" Spacing="4">
+            <TextBlock x:Name="InitialHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <RadioButton x:Name="InitialGroup" AutomationProperties.AutomationId="SyncSheetInitialGroup" GroupName="SyncInitial">
+                <StackPanel>
+                    <TextBlock x:Name="InitialGroupTitle" TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="InitialGroupHint"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </RadioButton>
+            <RadioButton x:Name="InitialMerge" AutomationProperties.AutomationId="SyncSheetInitialMerge" GroupName="SyncInitial">
+                <StackPanel>
+                    <TextBlock x:Name="InitialMergeTitle" TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="InitialMergeHint"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </RadioButton>
+            <RadioButton x:Name="InitialLocal" AutomationProperties.AutomationId="SyncSheetInitialLocal" GroupName="SyncInitial">
+                <StackPanel>
+                    <TextBlock x:Name="InitialLocalTitle" TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="InitialLocalHint"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </RadioButton>
+        </StackPanel>
+
+        <!-- What is shared, for a daemon that knows the scopes. -->
+        <StackPanel x:Name="SharePanel" Spacing="4">
+            <TextBlock x:Name="ShareHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <CheckBox x:Name="ShareBoardCheck" AutomationProperties.AutomationId="SyncSheetShareBoard" />
+            <CheckBox x:Name="ShareSettingsCheck" AutomationProperties.AutomationId="SyncSheetShareSettings" />
+            <CheckBox x:Name="ShareTasksCheck" AutomationProperties.AutomationId="SyncSheetShareTasks" />
+        </StackPanel>
+
+        <!-- The conflicts: All as on "…" and a row each (SyncSheetContent.xaml.cs). -->
+        <StackPanel x:Name="TakeAllPanel" Orientation="Horizontal" Spacing="8" />
+        <ScrollViewer
+            x:Name="ConflictsScroller"
+            MaxHeight="440"
+            HorizontalScrollBarVisibility="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel
+                x:Name="ConflictsPanel"
+                AutomationProperties.AutomationId="SyncSheetConflicts"
+                Spacing="8" />
+        </ScrollViewer>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <ProgressRing
+                x:Name="BusyRing"
+                Width="16"
+                Height="16" />
+            <TextBlock
+                x:Name="ErrorText"
+                AutomationProperties.AutomationId="SyncSheetError"
+                AutomationProperties.LiveSetting="Assertive"
+                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                IsTextSelectionEnabled="True"
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

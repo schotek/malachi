@@ -125,7 +125,7 @@ final class MainSplitViewController: NSSplitViewController {
         splitView.dividerStyle = .thin
 
         let sidebar = NSSplitViewItem(sidebarWithViewController: sidebarContainer)
-        sidebar.minimumThickness = 200
+        sidebar.minimumThickness = ModeSwitch.sidebarMinimum
         sidebar.maximumThickness = 320
         sidebar.preferredThicknessFraction = 0.2
         sidebar.holdingPriority = NSLayoutConstraint.Priority(260)

@@ -36,5 +36,11 @@ public sealed partial class BoardTriageController
 
         /// <summary>The tokens triage runs used in the last 24 hours; null when none reported any.</summary>
         public BoardUsageTotal? Usage24h { get; init; }
+
+        /// <summary>Until when another computer of the sync group triages the board; null: none.</summary>
+        public DateTimeOffset? ElsewhereUntil { get; init; }
+
+        /// <summary>The name of that computer (untrusted display text); null: none.</summary>
+        public string? ElsewhereName { get; init; }
     }
 }

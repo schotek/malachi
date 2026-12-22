@@ -314,7 +314,7 @@ func (b *bridge) createDraftChecked(ctx context.Context, in createDraftIn, att *
 	d.Local = b.boardDraft()
 	saveCtx, cancel := b.callCtx(ctx)
 	defer cancel()
-	res, err := callRPC[api.DraftSaveResult](saveCtx, b.rpc, api.MethodDraftSave, api.DraftSaveParams{Draft: d})
+	res, err := callRPC[api.DraftSaveResult](saveCtx, b.rpc, api.MethodDraftSave, api.DraftSaveParams{Draft: d, Assistant: true})
 	if err != nil {
 		nothing := att.saveFailed(err)
 		if nothing {
@@ -579,7 +579,7 @@ func (b *bridge) createComment(ctx context.Context, in createDraftIn, att *draft
 	}
 	saveCtx, cancel := b.callCtx(ctx)
 	defer cancel()
-	res, err := callRPC[api.DraftSaveResult](saveCtx, b.rpc, api.MethodDraftSave, api.DraftSaveParams{Draft: d})
+	res, err := callRPC[api.DraftSaveResult](saveCtx, b.rpc, api.MethodDraftSave, api.DraftSaveParams{Draft: d, Assistant: true})
 	if err != nil {
 		return saveError(err, att.saveFailed(err)), nil, nil
 	}

@@ -212,6 +212,11 @@ public sealed partial class MessageCache : IDisposable, IActionsCache, IReaderCa
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(done);
         scope.VerifyAccess();
+        if (PendingDraft.Is(s.Id))
+        {
+            done(FillPending(s));
+            return;
+        }
         var lm = Cache.LoadedFor(s.Id);
         lm.AccountId = s.AccountId;
         SwitchQuoted(s.Id, lm, quoted);
@@ -286,6 +291,11 @@ public sealed partial class MessageCache : IDisposable, IActionsCache, IReaderCa
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(done);
         scope.VerifyAccess();
+        if (PendingDraft.Is(s.Id))
+        {
+            done(FillPending(s));
+            return;
+        }
         var lm = Cache.LoadedFor(s.Id);
         lm.AccountId = s.AccountId;
         SwitchQuoted(s.Id, lm, quoted);
@@ -299,6 +309,26 @@ public sealed partial class MessageCache : IDisposable, IActionsCache, IReaderCa
         {
             StartBody(s, lm);
         }
+    }
+
+    /// <summary>
+    /// The draft whose row a message id is (<see cref="MailModel.PendingDraft"/>),
+    /// set by the application: what the entry of such a row holds.
+    /// </summary>
+    public Func<MessageId, Draft?>? PendingDraftOf { get; set; }
+
+    // pending_drafts.go fillPending: the entry of a pending draft's row holds
+    // the draft's headers and plain text, as they are now; the daemon has no
+    // message of that id, so nothing is ever asked for (a row whose draft is
+    // gone shows what the row says).
+    private LoadedMessage FillPending(MessageSummary s)
+    {
+        var draft = PendingDraftOf?.Invoke(s.Id)
+            ?? new Draft { Id = PendingDraft.DraftOf(s.Id), AccountId = s.AccountId, Subject = s.Subject, TextBody = s.Snippet };
+        var (message, body) = PendingDraft.Message(draft, s);
+        var lm = new LoadedMessage { AccountId = s.AccountId, Msg = message, Body = body };
+        Cache.Store(s.Id, lm);
+        return lm;
     }
 
     // Shows the variant quoted of the body of lm (null: as it is); a variant

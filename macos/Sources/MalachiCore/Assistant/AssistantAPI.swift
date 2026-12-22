@@ -312,6 +312,9 @@ extension Assistant {
         public var limit: String
         /// The session ended (stopped, the connection closed).
         public var stopped: String
+        /// The server cut the request to the model's context window
+        /// (Ollama's num_ctx), so the model saw only part of it.
+        public var promptTruncated: String
     }
 
     /// assistant.APIFailureTexts: the sentences, translated.
@@ -348,7 +351,9 @@ extension Assistant {
             // TRANSLATORS: An error line of the assistant: the model called too many tools in one turn.
             limit: L10n.T("The model made too many tool calls in one turn."),
             // TRANSLATORS: An error line of the assistant: the session ended.
-            stopped: L10n.T("The assistant's session ended.")
+            stopped: L10n.T("The assistant's session ended."),
+            // TRANSLATORS: An error line of the assistant and the body of the board's triage failure: a local AI server (Ollama) cut the request to the model's context window without saying so, so the model saw only part of the instructions and the mail. OLLAMA_CONTEXT_LENGTH is the name of a setting, do not translate it.
+            promptTruncated: L10n.T("The AI server cut the request to fit the model’s context window, so the model saw only part of the instructions and the mail. Raise the model’s context size on the server (in Ollama, OLLAMA_CONTEXT_LENGTH, at least 32768), or choose a model with a larger context under Integrations in the preferences.")
         )
     }
 
@@ -378,6 +383,7 @@ extension Assistant {
         case "timeout": return t.timeout
         case "limit": return t.limit
         case "stopped": return t.stopped
+        case "promptTruncated": return t.promptTruncated
         default: return nil
         }
     }

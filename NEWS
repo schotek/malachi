@@ -1,3 +1,36 @@
+Version 0.9.0
+~~~~~~~~~~~~~
+Released: 2026-12-22
+
+Features:
+ * Tasks: Microsoft To Do, CalDAV task lists and a local list of your own
+   in a new Tasks view of the Calendar, with All Tasks as a smart group
+   of every task. A task can be made from a message, from a case on the
+   Board or from the assistant's proposal, and today's tasks show on the
+   Board.
+ * Web storage: a Nextcloud or WebDAV folder can be connected in
+   Preferences → Integrations, signing in through the browser or with an
+   app password.
+ * Several computers can join a sync group in that folder and share the
+   Board, the local task list and the client's settings, so every
+   instance shows the same cases, reminders and deadlines. The group
+   catches up when a computer wakes up and when its window is activated.
+ * A draft the assistant writes shows at once, and the status bar keeps
+   it until you open it.
+ * The assistant in the app reads your tasks and can propose new ones.
+ * Omarchy: conversation cards download their pictures, d moves a message
+   to Trash and D downloads its pictures.
+
+Bugfixes:
+ * A picture pasted into the compose window goes out with the message.
+ * A Board triage cut short by the model's context window ends with advice
+   instead of a bare failure.
+ * An event written to a CalDAV calendar keeps the server's copy.
+ * A rule deleted while the rules are being reordered stays deleted.
+ * New Task has a shortcut in every mode on macOS and Windows.
+ * Downloaded pictures no longer reload a message that did not change.
+ * The Omarchy client gives memory back after a window closes.
+
 Version 0.8.0
 ~~~~~~~~~~~~~
 Released: 2026-12-12

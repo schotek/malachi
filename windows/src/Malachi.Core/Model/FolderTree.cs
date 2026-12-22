@@ -107,7 +107,8 @@ public static class FolderTree
     /// Whether Mail shows account <paramref name="a"/> once it is enabled,
     /// the rule of <see cref="MailSidebarAccounts"/>: every kind with mail,
     /// that is every kind but a calendar-only CalDAV account, an eWay-CRM
-    /// account and an AI provider account (never among the board's triage
+    /// account, an AI provider account and a web storage account (as the
+    /// Omarchy client's Account::showsInMail; never among the board's triage
     /// accounts either). The mailbox asks it of switched-off accounts too, so that
     /// such accounts alone count as no account in
     /// Mail (the empty sidebar, the reader's No Accounts page); the account
@@ -119,7 +120,7 @@ public static class FolderTree
     {
         ArgumentNullException.ThrowIfNull(a);
         var k = a.Config.ProtocolKind;
-        return k != AccountKind.CalDAV && k != AccountKind.Eway && k != AccountKind.Ai;
+        return k != AccountKind.CalDAV && k != AccountKind.Eway && k != AccountKind.Ai && k != AccountKind.Storage;
     }
 
     /// <summary>

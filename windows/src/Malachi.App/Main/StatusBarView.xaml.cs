@@ -14,7 +14,9 @@
 // the button's tooltip while the line is empty (no account), where GTK's
 // label would leave the button nameless. In the Calendar mode the line's
 // text is the calendars' state and the note leads with the unanswered
-// invitations (SetCalendar, macOS setCalendar).
+// invitations (SetCalendar, macOS setCalendar). Between the line and the
+// report button, the hint of the drafts an assistant left
+// (waiting_drafts.go; AttachWaiting).
 
 using System;
 using Malachi.App.Resources;
@@ -54,6 +56,8 @@ public sealed partial class StatusBarView : UserControl
         AccountRows.ItemsSource = popover.Rows;
         ReportIcon.Glyph = Icons.Glyph("malachi-report");
         ReportIcon.FontFamily = Icons.SymbolFont;
+        WaitingIcon.Glyph = Icons.Glyph("document-edit-symbolic");
+        WaitingIcon.FontFamily = Icons.SymbolFont;
     }
 
     /// <summary>Report an Issue was clicked (main.go app.report-issue): the window opens the report form.</summary>
@@ -77,6 +81,36 @@ public sealed partial class StatusBarView : UserControl
         syncController.StatusLineChanged += (_, line) => Show(line);
         Show(syncController.Line);
     }
+
+    /// <summary>The hint of waiting drafts was clicked (waiting_drafts.go openWaitingDrafts).</summary>
+    public event EventHandler? WaitingRequested;
+
+    /// <summary>
+    /// Shows <paramref name="controller"/>'s hint of the drafts an assistant
+    /// left, in every mode, and follows it (waiting_drafts.go
+    /// showWaitingDrafts): hidden while none waits. The subject it names is
+    /// plain text.
+    /// </summary>
+    public void AttachWaiting(WaitingDraftsController controller)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        void Show()
+        {
+            var text = controller.Text;
+            WaitingLabel.Text = text;
+            AutomationProperties.SetName(WaitingButton, text);
+            ToolTipService.SetToolTip(WaitingButton, controller.Tooltip);
+            WaitingButton.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        controller.Changed += (_, _) => Show();
+        Show();
+    }
+
+    private void OnWaitingClick(object sender, RoutedEventArgs e) => WaitingRequested?.Invoke(this, EventArgs.Empty);
+
+    // The hint gives way in a narrow window, so that the line keeps its part.
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e) =>
+        WaitingLabel.MaxWidth = Math.Clamp(e.NewSize.Width * 0.4, 80, 360);
 
     /// <summary>A row's button: the flyout closes, then its action runs.</summary>
     internal void RunAction(StatusPopoverRow row)

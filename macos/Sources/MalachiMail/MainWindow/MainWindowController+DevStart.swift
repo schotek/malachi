@@ -49,6 +49,9 @@ import MalachiCore
 //   and dumps the page's main frames (sidebar, content, assistant slot),
 //   the calendar split view's divider and where the toolbar's sidebar
 //   separator sits against it (`developmentCalendarLines`).
+//   `waiting-drafts` puts the status bar's hint of drafts an assistant
+//   left into the bar for invented drafts and dumps the parts' widths;
+//   the hint for the long subject stays for the next steps.
 //   `event-popover` (Calendar, best with MALACHI_CALENDAR_SAMPLES=1) shows
 //   the Week, clicks the block of the sample's "Call with the supplier"
 //   (else the first block) and dumps the detail popover's frame and rows;
@@ -79,7 +82,9 @@ import MalachiCore
 //   pending, with the dates unfolded, after an accept (one added with a
 //   kept day, one failed), while adding, done and gone
 //   (`DevelopmentEventProposal`; nothing is asked of the daemon).
-//   `crm-dialog` and `eway-wizard`: MainWindowController+DevStartCRM.swift.
+//   `task-proposal`: the card of proposed tasks likewise
+//   (Assistant/AssistantTaskProposalDevStart.swift).
+//   `crm-dialog`, `eway-wizard` and `storage-sheet`: MainWindowController+DevStartCRM.swift.
 //   `signature-popover`, `signature-popover:pgp`, `signature-popover:bad`
 //   and `prefs-security`: MainWindowController+DevStartSignature.swift.
 //   `contacts`, `contacts:edit`, `contacts:new`, `contacts:narrow`, `contacts:add` and
@@ -351,12 +356,22 @@ extension MainWindowController {
             DevelopmentEventProposal.run(state: state)
             return
         }
+        if step == "task-proposal" {
+            DevelopmentTaskProposal.run(state: state) { developmentPrint($0) }
+            return
+        }
         if step == "quick-reply-message" {
             DevelopmentQuickReplyMessage.run(in: self)
             return
         }
         if step == "reader-quoted" {
             DevelopmentReaderQuoted.run(in: self)
+            return
+        }
+        if DevelopmentTaskLinks.step(step, in: self) {
+            return
+        }
+        if DevelopmentTasks.step(step, in: self) {
             return
         }
         if DevelopmentCalendar.step(step, in: self) {
@@ -428,6 +443,9 @@ extension MainWindowController {
         }
         if first == "calendar" {
             setMode(.calendar)
+            if tasksPageShown {
+                hideTasks()
+            }
             let nick = parts.count > 1 ? parts[1] : Cal.defaultView.nick
             if let v = Cal.View.allCases.first(where: { $0.nick == nick }), calendarController.view != v {
                 calendarController.setView(v)
@@ -579,6 +597,9 @@ extension MainWindowController {
             lines.append("  calendar view \(c.view.nick) title '\(c.title)' subtitle '\(c.subtitle)' status '\(c.statusLine)'"
                 + " unanswered '\(c.unansweredLine)' samples \(state.calendar.samples)")
             lines += DevelopmentCalendar.pageLayout(page)
+            if tasksPageShown {
+                lines += DevelopmentTasks.pageLayout(self)
+            }
             if let bar = content.statusBar as? StatusBarViewController {
                 lines.append("  status bar '\(bar.shownTexts.line)' note '\(bar.shownTexts.note)'")
             }
@@ -1273,9 +1294,21 @@ enum DevelopmentCalendar {
         case "prefs-integrations": prefsIntegrations(main)
         case "claude-desktop-integration": claudeIntegration(.claudeDesktop, step, main)
         case "claude-code-integration": claudeIntegration(.claudeCode, step, main)
+        case "waiting-drafts": waitingDrafts(main)
         default: return false
         }
         return true
+    }
+
+    /// The status bar's hint of the drafts an assistant left, for a long
+    /// subject, two drafts and none, with the bar as wide as the window is.
+    private static func waitingDrafts(_ main: MainWindowController) {
+        guard let bar = main.content.statusBar as? StatusBarViewController else { return }
+        func draft(_ id: DraftID, _ subject: String) -> Draft { Draft(id: id, accountId: "dev", subject: subject) }
+        let long = draft("d1", "Re: Minutes of the quarterly meeting with the supplier, and the next steps")
+        for drafts in [[], [draft("d2", "Offer"), long], [draft("d2", "Offer")], [long]] {
+            developmentPrint("LAYOUT: waiting-drafts \(bar.developmentShowWaiting(drafts))")
+        }
     }
 
     /// The `calendar:*` dumps' layout lines.

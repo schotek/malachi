@@ -170,7 +170,8 @@ public final class BoardAutoTriageScheduler {
     /// Whether a failed automatic run makes the next one wait longer.
     static func countsAsFailure(_ f: Board.TriageFailure) -> Bool {
         switch f {
-        case .notSignedIn, .notFound, .toolsMissing, .timeout, .backend, .stopped, .notesRefused, .noProgress, .limit:
+        case .notSignedIn, .notFound, .toolsMissing, .timeout, .backend, .stopped, .notesRefused, .noProgress, .limit,
+             .promptTruncated:
             return true
         case .cancelled, .declined, .assistantOff, .nothingToDo: return false
         }
@@ -273,7 +274,7 @@ extension BoardTriageController: BoardAutoTriageTarget {
             countedAt: board.countedAt,
             dailyCap: p?.autoTriageDailyCases ?? API.Limits.defaultBoardAutoTriageDailyCases,
             minutes: p?.autoTriageMinutes ?? API.Limits.defaultBoardAutoTriageMinutes, lastAttempt: lastAuto,
-            failures: 0, now: Date())
+            failures: 0, elsewhereUntil: board.elsewhereUntil, now: Date())
     }
 
     public func recheckSignIn() {

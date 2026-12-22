@@ -89,6 +89,10 @@ extension Board.Text {
         case .notesRefused: return L10n.T("the board refused the assistant’s notes")
         case .noProgress: return L10n.T("the assistant added no notes")
         case .limit: return L10n.T("the assistant’s usage limit was reached")
+        // TRANSLATORS: why a triage failed, inside a sentence such as
+        // "Triage failed: %s.": the AI server cut the request to the
+        // model's context window.
+        case .promptTruncated: return L10n.T("the request did not fit the model’s context window")
         }
     }
 

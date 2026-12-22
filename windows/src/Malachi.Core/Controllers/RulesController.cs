@@ -223,13 +223,21 @@ public sealed class RulesController
             return new RuleResult(RuleResultKind.Done);
         }
         var before = rules;
-        generation++;
+        var g = ++generation;
         rules = [.. order.Select(id => before.First(r => r.Id == id))];
         RaiseChanged();
         try
         {
             var result = await caller.CallAsync(
                 API.RulesReorder, new RulesReorderParams { Ids = order }, API.RulesReorder.Timeout, CancellationToken.None);
+            if (g != generation)
+            {
+                // Another change was made while the order was on its way (a
+                // rule removed): the answer describes the rules before it,
+                // so the list is read again.
+                await ReloadAsync();
+                return new RuleResult(RuleResultKind.Done);
+            }
             rules = [.. result.Rules];
             RaiseChanged();
             return new RuleResult(RuleResultKind.Done);
@@ -238,9 +246,15 @@ public sealed class RulesController
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            rules = before;
-            RaiseChanged();
-            return await FailedAsync(e, RulesText.SaveFailedText);
+            if (g == generation)
+            {
+                rules = before;
+                RaiseChanged();
+                return await FailedAsync(e, RulesText.SaveFailedText);
+            }
+            var failed = await FailedAsync(e, RulesText.SaveFailedText);
+            await ReloadAsync();
+            return failed;
         }
     }
 

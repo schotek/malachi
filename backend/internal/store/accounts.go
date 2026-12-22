@@ -53,7 +53,12 @@ const accountColumns = `id, email, realm, name, enabled, config, position, creat
 // ("ai:api.anthropic.com", "ai:192.168.1.20:11434/v1"); the stored
 // realm of such an account carries its id as well (accountRealm), so
 // that several ai accounts of one provider can exist beside each other:
-// RealmOf alone names the endpoint, which core compares.
+// RealmOf alone names the endpoint, which core compares. A web storage
+// account (storage, no migration) "storage:", the form above of its
+// StorageConfig.ServerURL, and its user name and folder, each
+// query-escaped after a "|" ("storage:cloud.example.org/nc|alice|Backups%2FMail"):
+// two accounts of one server and user with different folders are
+// distinct accounts, the same folder twice is a duplicate.
 func RealmOf(cfg api.AccountConfig) string {
 	var site string
 	switch {
@@ -63,6 +68,12 @@ func RealmOf(cfg api.AccountConfig) string {
 		site = cfg.CalDAV.ServerURL
 	case cfg.Protocol() == api.AccountEway && cfg.Eway != nil:
 		site = cfg.Eway.ServiceURL
+	case cfg.Protocol() == api.AccountStorage && cfg.Storage != nil:
+		r := siteRealm(cfg.Storage.ServerURL)
+		if r == "" {
+			return ""
+		}
+		return "storage:" + r + "|" + url.QueryEscape(cfg.Storage.Username) + "|" + url.QueryEscape(cfg.Storage.Folder)
 	case cfg.Protocol() == api.AccountAI && cfg.AI != nil:
 		if r := siteRealm(cfg.AI.EffectiveBaseURL()); r != "" {
 			return "ai:" + r
@@ -105,6 +116,9 @@ func accountRealm(a *Account) error {
 	if a.Realm == "" && a.Config.Protocol() == api.AccountEway {
 		return fmt.Errorf("eway account without a service URL")
 	}
+	if a.Realm == "" && a.Config.Protocol() == api.AccountStorage {
+		return fmt.Errorf("storage account without a server URL")
+	}
 	if a.Config.Protocol() == api.AccountAI {
 		if a.Realm == "" {
 			return fmt.Errorf("ai account without a base URL")
@@ -118,11 +132,11 @@ func accountRealm(a *Account) error {
 }
 
 // noAddress reports a kind without an address: an eway account (its user
-// may have none in the CRM) and an ai account (a model API has none);
-// their realm alone tells them apart.
+// may have none in the CRM), an ai account (a model API has none) and a
+// storage account; their realm alone tells them apart.
 func noAddress(cfg api.AccountConfig) bool {
 	k := cfg.Protocol()
-	return k == api.AccountEway || k == api.AccountAI
+	return k == api.AccountEway || k == api.AccountAI || k == api.AccountStorage
 }
 
 // CheckAccountID reports an account id that cannot name the account's
@@ -498,6 +512,11 @@ func (s *Store) DeleteAccount(ctx context.Context, id string, deleteLocalData bo
 	// Its address books with their contacts (migration 0023, cascade).
 	if _, err := tx.ExecContext(ctx, `DELETE FROM ab_books WHERE account_id = ?`, id); err != nil {
 		return fmt.Errorf("delete account address books: %w", err)
+	}
+	// Its task lists with their tasks, and the links of other tasks to
+	// its messages (migration 0032); the local list stays whole.
+	if err := deleteTasksAccountTx(ctx, tx, id); err != nil {
+		return err
 	}
 	if checkPathSegment(id) == nil {
 		// The raw files go after the commit, and what a reader keeps open

@@ -20,6 +20,9 @@ final class CalendarWeekView: NSView {
     /// A double click on empty time or on the all-day row: New Event with
     /// these defaults' origin at that instant.
     var onNewEvent: ((Date, Cal.Origin) -> Void)?
+    /// The window's tasks, for the days' lines of tasks in the all-day row
+    /// (nil none).
+    weak var tasks: TasksPageController?
 
     let header = CalendarDayHeaderView()
     let allDay = CalendarAllDayView()
@@ -149,7 +152,18 @@ final class CalendarWeekView: NSView {
             grid.setSelection(c.selection)
             allDay.setSelection(c.selection)
         }
+        updateTaskLines(days: days)
         needsLayout = true
+    }
+
+    /// The days' lines of tasks (U5): asked again at every update and
+    /// when the tasks' answer arrives (`TasksPageController
+    /// .onCalendarLinesChange`); none with "Tasks in Week and Month" off.
+    func updateTaskLines(days: [Date]? = nil) {
+        let days = days ?? allDay.days
+        let lines = tasks?.weekLines(days: days) ?? []
+        allDay.setTaskLines(lines)
+        allDayHeight.constant = CalendarAllDayView.height(lanes: allDay.lanes, tasks: allDay.hasTaskLines)
     }
 
     override func layout() {
@@ -230,6 +244,11 @@ final class CalendarWeekView: NSView {
         ]
         if let b = grid.blocks.first {
             lines.append("  calendar first block \(r(b)) '\(b.accessibilityLabel() ?? "")'")
+        }
+        for (i, v) in allDay.taskViews.enumerated() {
+            if let v {
+                lines.append("  calendar task line day \(i) \(r(v)) '\(v.line.text)' more '\(v.line.more)' hidden \(v.isHidden)")
+            }
         }
         return lines
     }

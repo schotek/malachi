@@ -180,7 +180,7 @@ func CanComposeNew(accounts []api.Account) bool {
 // it as well. macOS `inMail`, Windows `FolderTree.InMail`.
 func InMail(a api.Account) bool {
 	switch a.Config.Protocol() {
-	case api.AccountCalDAV, api.AccountEway, api.AccountAI:
+	case api.AccountCalDAV, api.AccountEway, api.AccountAI, api.AccountStorage:
 		return false
 	}
 	return true

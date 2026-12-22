@@ -27,6 +27,8 @@ type eventProposalState struct {
 // AttachEventProposals makes the application's event proposal store over
 // rpc, once (main.go, next to AttachProfile).
 func (a *Assistant) AttachEventProposals(rpc *client.Client) *assistantpanel.EventProposalStore {
+	// The task proposals' store comes with it (main.go is left as is).
+	a.AttachTaskProposals(rpc)
 	if a.proposals.store != nil {
 		return a.proposals.store
 	}

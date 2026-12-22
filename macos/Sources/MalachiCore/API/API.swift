@@ -617,7 +617,8 @@ public enum API {
         BoardArchive.self, BoardTrash.self, BoardUnflag.self, BoardDiscardDraft.self, BoardSetDraft.self, BoardLinkEvent.self, BoardQueue.self, BoardAnnotate.self,
         BoardCommit.self, BoardSetCommitment.self, BoardPreferencesGet.self, BoardSetPreferences.self,
         BoardRunStart.self, BoardRunEnd.self,
-    ] + calendarMethods + crmMethods + assistantProfileMethods + assistantMethods + contactsMethods + updateMethods + rulesMethods + signatureMethods
+    ] + calendarMethods + crmMethods + assistantProfileMethods + assistantMethods + contactsMethods + updateMethods + rulesMethods + signatureMethods + taskMethods + storageMethods
+        + syncGroupMethods
 
     /// api.AllMethods: every callable method name.
     public static let allMethods: [String] = methods.map { $0.name }
@@ -676,6 +677,20 @@ public enum API {
         /// `SignatureState` bumps its generation, so the messages on
         /// display, an open details popover and the key list ask again.
         public static let signaturesChanged = "notify.signaturesChanged"
+        /// `TasksChangedNotification`: the lists or tasks of an account
+        /// changed (`TasksNotification`).
+        public static let tasksChanged = "notify.tasksChanged"
+        /// `TaskAlertNotification`: a task reminder is due or dismissed.
+        public static let taskAlert = "notify.taskAlert"
+        /// `TaskProposalChangedNotification`: a task proposal's items
+        /// changed state; the application's `TaskProposalStore` reads it
+        /// again.
+        public static let taskProposalChanged = "notify.taskProposalChanged"
+        /// `SyncGroupStateNotification`: the sync group's status changed.
+        public static let syncGroupState = "notify.syncGroupState"
+        /// `SyncSettingsChangedNotification`: shared settings another
+        /// instance changed.
+        public static let syncSettingsChanged = "notify.syncSettingsChanged"
     }
 
     /// api.AllNotifications: every server-initiated notification name.
@@ -688,6 +703,8 @@ public enum API {
         Notify.updateChanged,
         Notify.rulesChanged,
         Notify.signaturesChanged,
+        Notify.tasksChanged, Notify.taskAlert, Notify.taskProposalChanged,
+        Notify.syncGroupState, Notify.syncSettingsChanged,
     ]
 
     /// The limits the daemon enforces (types.go constants), for pre-checks.
@@ -711,6 +728,10 @@ public enum API {
         public static let maxThreadMessages = 500
         public static let maxThreadParticipants = 8
         public static let maxThreadDrafts = 20
+        /// The drafts the listing of a Drafts folder returns beside its rows.
+        public static let maxPendingDrafts = 50
+        /// The drafts draft.list returns with `assistant`.
+        public static let maxAssistantDrafts = 20
         public static let maxDraftAttributionBytes = 2048
         public static let maxDraftAttributionLines = 16
         /// The smallest non-zero `Preferences.syncIntervalSeconds`.

@@ -46,6 +46,7 @@ public:
         CountRole,          // conversations: members in the folder
         CountTextRole,      // the badge, "" below two
         DraftPillRole,      // "Draft" on a conversation with unsent replies
+        TaskPillRole,       // "Task" on a row with an open linked task
         OriginRole,         // search and All Inboxes: where the message is
         OriginTooltipRole,
         TagRole,            // "Newsletter", …

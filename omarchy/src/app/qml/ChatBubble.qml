@@ -37,6 +37,10 @@ Item {
     required property string meta
     // Who and when, for the screen reader (chatAccessibleName).
     required property string accessible
+    // Grows when the message's pictures arrived (downloaded from a card or
+    // the reading pane): the HTML bubble's view loads the page anew. A
+    // bubble has no bars of its own (conversation_chat_row.go setHTML).
+    required property int revision
 
     function px(n) { return Math.round(n * look.scale) }
 
@@ -188,6 +192,7 @@ Item {
                             messageId: row.messageId
                             html: row.html
                             prefix: row.prefix
+                            revision: row.revision
                             wantWeb: row.web
                             bubble: true
                             // The view ends where the fade starts: a click

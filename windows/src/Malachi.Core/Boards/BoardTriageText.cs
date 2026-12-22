@@ -95,6 +95,10 @@ public static partial class Board
             // sentence such as "Triage failed: %s.": the user's plan allows no
             // more use of the assistant for now.
             TriageFailure.Limit => L10n.T("the assistant’s usage limit was reached"),
+            // TRANSLATORS: why a triage failed, inside a sentence such as
+            // "Triage failed: %s.": the AI server cut the request to the
+            // model's context window.
+            TriageFailure.PromptTruncated => L10n.T("the request did not fit the model’s context window"),
             _ => "",
         };
 

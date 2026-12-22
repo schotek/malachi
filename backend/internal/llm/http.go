@@ -72,7 +72,7 @@ func New(cfg Config) (Provider, error) {
 	case api.AIOpenAI:
 		return &openai{c}, nil
 	case api.AIOpenAICompatible:
-		return &openaiCompat{c}, nil
+		return &openaiCompat{client: c}, nil
 	}
 	return nil, fmt.Errorf("llm: unknown provider %q", string(cfg.Provider))
 }

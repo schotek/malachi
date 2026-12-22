@@ -79,6 +79,13 @@ public static partial class Board
         /// run ends as failed and the back-off doubles once.
         /// </summary>
         Limit,
+
+        /// <summary>
+        /// The AI server cut the request to the model's context window
+        /// (<see cref="AssistantFailureClass.PromptTruncated"/>), so the
+        /// model saw only part of the instructions and the queue.
+        /// </summary>
+        PromptTruncated,
     }
 
     /// <summary>The control the Triage button is.</summary>
@@ -112,7 +119,7 @@ public static partial class Board
         TriageFailure.NotSignedIn, TriageFailure.NotFound, TriageFailure.ToolsMissing, TriageFailure.Timeout,
         TriageFailure.Cancelled, TriageFailure.Declined, TriageFailure.AssistantOff, TriageFailure.Backend,
         TriageFailure.Stopped, TriageFailure.NothingToDo, TriageFailure.NotesRefused, TriageFailure.NoProgress,
-        TriageFailure.Limit,
+        TriageFailure.Limit, TriageFailure.PromptTruncated,
     ];
 
     /// <summary>Where the application's triage run is.</summary>

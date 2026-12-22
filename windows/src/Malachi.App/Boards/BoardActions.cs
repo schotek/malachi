@@ -16,7 +16,12 @@
 // them: Reply and Show in Mail say Board.Text.Later there. Add to
 // Calendar… of a deadline opens New Event filled from it (OnAddToCalendar)
 // and its In Calendar leads to the event (OnShowEvent); the samples say
-// Board.Text.Later for Add to Calendar… too.
+// Board.Text.Later for Add to Calendar… too. The tasks' ways in (GTK
+// board_tasks.go; docs/plans/tasks.md U11, U16): Add to Tasks… beside each
+// to-do the assistant noted, To Tasks… at the deadline (and Add Deadline to
+// Tasks… in the case's menu) open New Task prefilled (OnAddTaskFromItem,
+// OnAddTaskFromDue); once a task was made of it, its In Tasks mark shows it
+// (OnShowTask). The board's samples without the tasks' say Board.Text.Later.
 
 using System;
 using System.Collections.Generic;
@@ -60,6 +65,22 @@ public sealed class BoardActions
 
     /// <summary>Shows the event made of the case's deadline in Calendar on the deadline's day (In Calendar's link).</summary>
     public Action<CalendarEventId, DateTimeOffset?>? OnShowEvent { get; set; }
+
+    /// <summary>Opens New Task prefilled from the case's to-do (an index into its annotation's Tasks); null offers no Add to Tasks….</summary>
+    public Action<Board.Case, int>? OnAddTaskFromItem { get; set; }
+
+    /// <summary>Opens New Task prefilled from the case's deadline; null offers no To Tasks….</summary>
+    public Action<Board.Case>? OnAddTaskFromDue { get; set; }
+
+    /// <summary>Shows the task an In Tasks mark names in the Tasks view.</summary>
+    public Action<Malachi.Core.Tasks.Tsk.CaseMark>? OnShowTask { get; set; }
+
+    /// <summary>
+    /// A new task of the board can be saved and linked (Go
+    /// <c>tasksOffered</c>): the daemon's board, or the tasks' samples; else
+    /// Add to Tasks… says Board.Text.Later.
+    /// </summary>
+    public Func<bool>? TasksOffered { get; set; }
 
     /// <summary>A short message over the page.</summary>
     public Action<string>? OnToast { get; set; }
@@ -295,6 +316,70 @@ public sealed class BoardActions
         }
         OnShowEvent?.Invoke(calendarEvent, c.Annotation?.Due);
     }
+
+    // Tasks (board_tasks.go)
+
+    // Whether the assistant's notes count (board.get's).
+    private bool Annotated => Controller.Source.Snapshot.Annotated;
+
+    /// <summary>The mark of case <paramref name="id"/>'s deadline (Tsk.CaseDueMark).</summary>
+    public Malachi.Core.Tasks.Tsk.CaseMark DueTaskMark(BoardCaseId id) =>
+        Case(id) is { } c ? Malachi.Core.Tasks.Tsk.CaseDueMark(c, Annotated) : default;
+
+    /// <summary>
+    /// For each to-do the detail of case <paramref name="id"/> lists, its
+    /// index into the annotation's Tasks and its mark (Go <c>caseTaskMarks</c>);
+    /// -1 and the zero mark for a to-do without one.
+    /// </summary>
+    public IReadOnlyList<(int Item, Malachi.Core.Tasks.Tsk.CaseMark Mark)> TaskMarks(BoardCaseId id, int count)
+    {
+        var c = Case(id);
+        var items = c is null ? null : Board.TaskItems(c, Annotated);
+        var marks = new List<(int, Malachi.Core.Tasks.Tsk.CaseMark)>(count);
+        for (var i = 0; i < count; i++)
+        {
+            marks.Add(c is not null && items is not null && i < items.Count
+                ? (items[i], Malachi.Core.Tasks.Tsk.CaseItemMark(c, Annotated, items[i]))
+                : (-1, default));
+        }
+        return marks;
+    }
+
+    /// <summary>The deadline offers To Tasks… (Add Deadline to Tasks… in the menu).</summary>
+    public bool CanAddDueTask(BoardCaseId id) => OnAddTaskFromDue is not null && DueTaskMark(id).Offered;
+
+    /// <summary>To Tasks… of case <paramref name="id"/>'s deadline.</summary>
+    public void AddTaskFromDue(BoardCaseId id)
+    {
+        if (!CanAddDueTask(id) || Case(id) is not { } c)
+        {
+            return;
+        }
+        if (TasksOffered?.Invoke() != true)
+        {
+            OnToast?.Invoke(Board.Text.Later);
+            return;
+        }
+        OnAddTaskFromDue?.Invoke(c);
+    }
+
+    /// <summary>Add to Tasks… of case <paramref name="id"/>'s to-do <paramref name="item"/>.</summary>
+    public void AddTaskFromItem(BoardCaseId id, int item)
+    {
+        if (OnAddTaskFromItem is not { } add || Case(id) is not { } c || !Malachi.Core.Tasks.Tsk.CaseItemMark(c, Annotated, item).Offered)
+        {
+            return;
+        }
+        if (TasksOffered?.Invoke() != true)
+        {
+            OnToast?.Invoke(Board.Text.Later);
+            return;
+        }
+        add(c, item);
+    }
+
+    /// <summary>A click on an In Tasks mark: the task in the Tasks view.</summary>
+    public void ShowTask(Malachi.Core.Tasks.Tsk.CaseMark mark) => OnShowTask?.Invoke(mark);
 
     // Menus
 

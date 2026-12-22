@@ -16,8 +16,8 @@ Item {
     id: root
     // The Calendar is the mode on show.
     property bool shown: false
-    // A popover of the Calendar is open: the detail.
-    readonly property bool popoverOpen: detailOpen
+    // A popover of the Calendar is open: the event's or the task's detail.
+    readonly property bool popoverOpen: detailOpen || taskDetailOpen
     // A menu for the window's picker: Add Calendar…, "+N more".
     signal pickRequested(string purpose, string title, var items)
     // The keyboard goes back to the window (out of the search field).
@@ -29,11 +29,39 @@ Item {
 
     function px(n) { return Math.round(n * look.scale) }
 
+    // A task's context menu in the picker: an item's id is its action and
+    // the task ("taskEdit:<id>"), a done task's Done is marked.
+    function openTaskMenu(row) {
+        const items = []
+        const menu = row.menu || []
+        for (let i = 0; i < menu.length; i++) {
+            const it = menu[i]
+            items.push({ id: it.id + ":" + row.id, label: (it.checked ? "● " : "") + it.label, detail: "",
+                         enabled: it.enabled, section: it.section, depth: 0 })
+        }
+        if (items.length > 0)
+            root.pickRequested("taskMenu", row.title, items)
+    }
+
     readonly property var st: calendar.state
     readonly property var texts: st.texts || ({})
     readonly property var metrics: st.metrics || ({})
     readonly property string page: st.page || ""
     readonly property bool narrow: width < px(720)
+    // The sidebar's divider drags (PaneDivider.qml), in the Calendar and
+    // in Tasks alike: the width the user gave is kept (Omarchy-only
+    // setting pane-calendar-sidebar-width, 0 while never dragged) and held
+    // within the page so that the view keeps sidebarRest; a double click
+    // goes back to the width of its own.
+    property int sidebarDragged: settings.value("pane-calendar-sidebar-width") || 0
+    readonly property int sidebarOwn: px(240)
+    readonly property int sidebarMin: px(160)
+    readonly property int sidebarRest: px(400)
+    readonly property int sidebarMax: Math.max(sidebarMin, Math.min(px(480), width - 1 - sidebarRest))
+    readonly property int sidebarWidth: Math.max(sidebarMin, Math.min(sidebarMax, sidebarDragged > 0 ? sidebarDragged : sidebarOwn))
+    // The Tasks view (calendar.tasks): no range to step through, its own
+    // search, no type-to-search (its letters are keys of tasks.KeyFor).
+    readonly property bool tasksView: page === "tasks"
 
     // The keys of calendar.KeyFor (ui/internal/calendar/keys.go,
     // CalendarKeys) as the hints show them. They are the Go table's, not
@@ -88,6 +116,7 @@ Item {
         case Qt.Key_Delete:
         case Qt.Key_Backspace: a.special = "delete"; return a
         case Qt.Key_Escape: a.special = "escape"; return a
+        case Qt.Key_Space: a.special = "space"; return a
         }
         // xkb's keycodes 10–18 are the number row's 1–9.
         if (a.ctrl && event.nativeScanCode >= 10 && event.nativeScanCode <= 18)
@@ -113,7 +142,7 @@ Item {
         if (sendKey(event, false))
             return true
         const plain = (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0
-        if (plain && event.text.length === 1 && event.text.trim() !== "" && event.text.charCodeAt(0) > 32) {
+        if (plain && !root.tasksView && event.text.length === 1 && event.text.trim() !== "" && event.text.charCodeAt(0) > 32) {
             startSearch(event.text)
             return true
         }
@@ -197,23 +226,29 @@ Item {
 
             KeyHint {
                 objectName: "calendarToday"
+                visible: !root.tasksView
                 action: "calToday"
                 keys: root.keyNames.today
                 label: root.texts.today || ""
+                enabled_: !root.tasksView
                 onActivated: calendar.action("today")
             }
             KeyHint {
                 objectName: "calendarPrevious"
+                visible: !root.tasksView
                 action: "calPrevious"
                 keys: root.keyNames.previous
                 label: root.texts.previous || ""
+                enabled_: !root.tasksView
                 onActivated: calendar.action("previous")
             }
             KeyHint {
                 objectName: "calendarNext"
+                visible: !root.tasksView
                 action: "calNext"
                 keys: root.keyNames.next
                 label: root.texts.next || ""
+                enabled_: !root.tasksView
                 onActivated: calendar.action("next")
             }
 
@@ -221,7 +256,7 @@ Item {
             // its tooltip.
             Row {
                 objectName: "calendarViews"
-                visible: actionStyle.icons
+                visible: actionStyle.icons && !root.tasksView
                 Layout.leftMargin: root.px(10)
                 spacing: -1
                 Repeater {
@@ -244,7 +279,7 @@ Item {
             // next one (as Mail's filter hint cycles).
             KeyHint {
                 objectName: "calendarViewHint"
-                visible: !actionStyle.icons && label !== ""
+                visible: !actionStyle.icons && label !== "" && !root.tasksView
                 keys: root.viewKey(0) + "–" + (root.views.length || 4)
                 label: root.viewTitle
                 onActivated: root.cycleView()
@@ -279,15 +314,24 @@ Item {
                 objectName: "calendarSearch"
                 action: "search"
                 keys: root.keyNames.search
-                label: root.texts.searchEvents || ""
+                label: root.tasksView ? qsTr("Search Tasks") : root.texts.searchEvents || ""
                 onActivated: root.searchOpen && field.activeFocus ? root.closeSearch() : root.startSearch()
             }
             KeyHint {
                 objectName: "calendarNewEvent"
+                visible: !root.tasksView
                 action: "calNewEvent"
                 keys: root.keyNames.newEvent
                 label: root.texts.newEvent || ""
                 onActivated: calendar.action("newEvent")
+            }
+            KeyHint {
+                objectName: "tasksNewTask"
+                visible: root.tasksView
+                action: "calNewEvent"
+                keys: root.keyNames.newEvent
+                label: root.tasksState.texts ? root.tasksState.texts.newTask || "" : ""
+                onActivated: calendar.action("tasksNew")
             }
             // ✦ (calendar_page.blp calendar_assistant_button): shown while
             // the Assistant's panel may be shown; Alt+A as in Mail.
@@ -310,13 +354,27 @@ Item {
             CalendarSidebar {
                 objectName: "calendarSidebar"
                 visible: !root.narrow
-                Layout.preferredWidth: root.px(240)
+                Layout.preferredWidth: root.sidebarWidth
                 Layout.fillHeight: true
                 model: root.st.sidebar || ({})
                 texts: root.texts
+                tasks: root.tasksState.sidebar || ({})
+                tasksShown: root.tasksView
                 onAddCalendarRequested: root.addCalendar()
             }
-            Rule { visible: !root.narrow; Layout.preferredWidth: 1; Layout.fillHeight: true }
+            PaneDivider {
+                objectName: "calendarSidebarSplit"
+                visible: !root.narrow
+                size: root.sidebarWidth
+                minimum: root.sidebarMin
+                maximum: root.sidebarMax
+                onResized: function (size) { root.sidebarDragged = size }
+                onFinished: settings.setValue("pane-calendar-sidebar-width", root.sidebarDragged)
+                onReset: {
+                    root.sidebarDragged = 0
+                    settings.setValue("pane-calendar-sidebar-width", 0)
+                }
+            }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -380,7 +438,7 @@ Item {
                             visible: field.text === ""
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            text: root.texts.searchEvents || ""
+                            text: root.tasksView ? qsTr("Search Tasks") : root.texts.searchEvents || ""
                             color: look.dim
                             elide: Text.ElideRight
                         }
@@ -477,6 +535,16 @@ Item {
                     }
                     Loader {
                         anchors.fill: parent
+                        active: root.tasksView
+                        sourceComponent: CalendarTasks {
+                            objectName: "calendarTasks"
+                            tasks: root.tasksState
+                            onKeyboardReleased: root.keyboardReleased()
+                            onMenuRequested: function (row) { root.openTaskMenu(row) }
+                        }
+                    }
+                    Loader {
+                        anchors.fill: parent
                         active: root.page === "search"
                         sourceComponent: CalendarAgenda {
                             objectName: "calendarResults"
@@ -531,6 +599,91 @@ Item {
             }
         }
     }
+    // --- the task's detail -------------------------------------------------------
+
+    // calendar.tasks and calendar.taskDetail (gobridge/tasks.go): the
+    // detail stands beside the task's row or line, else in the upper third.
+    readonly property var tasksState: calendar.tasks || ({})
+    readonly property var taskDetail: calendar.taskDetail || ({})
+    readonly property bool taskDetailOpen: !!taskDetail.open && shown
+    property rect taskAnchor: Qt.rect(0, 0, 0, 0)
+    property bool taskAnchored: false
+    function findTask(item, id) {
+        for (let i = 0; i < item.children.length; ++i) {
+            const c = item.children[i]
+            if (!c.visible)
+                continue
+            if (c.objectName === "taskRow" && c.modelData && c.modelData.id === id)
+                return c
+            if (c.objectName === "calendarTaskLine" && c.line && c.line.id === id)
+                return c
+            const found = findTask(c, id)
+            if (found)
+                return found
+        }
+        return null
+    }
+    function placeTaskDetail() {
+        if (!taskDetailOpen)
+            return
+        const found = taskDetail.id ? findTask(viewArea, taskDetail.id) : null
+        if (found) {
+            const at = found.mapToItem(viewArea, 0, 0)
+            if (at.y + found.height > 0 && at.y < viewArea.height) {
+                const r = found.mapToItem(root, 0, 0)
+                taskAnchor = Qt.rect(r.x, r.y, found.width, found.height)
+                taskAnchored = true
+                return
+            }
+        }
+        taskAnchored = false
+    }
+    onTaskDetailOpenChanged: Qt.callLater(placeTaskDetail)
+    MouseArea {
+        objectName: "taskDetailBeside"
+        anchors.fill: parent
+        z: 10
+        visible: taskCard.visible
+        onPressed: function (mouse) {
+            calendar.action("taskDetailClose")
+            mouse.accepted = false
+        }
+    }
+    TaskDetail {
+        id: taskCard
+        objectName: "taskDetail"
+        z: 11
+        visible: root.taskDetailOpen
+        detail: root.taskDetail
+        width: implicitWidth
+        height: implicitHeight
+        maxHeight: root.height - 2 * root.px(8)
+        readonly property real margin: root.px(8)
+        function clampX(v) { return Math.max(margin, Math.min(root.width - width - margin, v)) }
+        function clampY(v) { return Math.max(margin, Math.min(root.height - height - margin, v)) }
+        readonly property bool beside: root.taskAnchor.x + root.taskAnchor.width + margin + width <= root.width - margin
+        x: {
+            const r = root.taskAnchor
+            if (!root.taskAnchored) {
+                const p = viewArea.mapToItem(root, 0, 0)
+                return clampX(p.x + (viewArea.width - width) / 2)
+            }
+            return beside ? r.x + r.width + margin : clampX(r.x + r.width - width)
+        }
+        y: {
+            const r = root.taskAnchor
+            if (!root.taskAnchored) {
+                const p = viewArea.mapToItem(root, 0, 0)
+                return clampY(p.y + viewArea.height / 3 - height / 3)
+            }
+            if (beside)
+                return clampY(r.y)
+            if (r.y + r.height + margin + height <= root.height - margin)
+                return r.y + r.height + margin
+            return clampY(r.y - margin - height)
+        }
+    }
+
     // --- the detail ------------------------------------------------------------
 
     // calendar.detail: one at a time, beside the occurrence it points at
@@ -580,6 +733,7 @@ Item {
         target: calendar
         // Another occurrence's detail, or the views drawn anew.
         function onDetailChanged() { Qt.callLater(root.placeDetail) }
+        function onTaskDetailChanged() { Qt.callLater(root.placeTaskDetail) }
     }
 
     // A click beside the card closes it; the click goes on to what is

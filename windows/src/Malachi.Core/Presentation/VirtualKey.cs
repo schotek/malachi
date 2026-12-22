@@ -68,6 +68,9 @@ public static class VirtualKey
     /// <summary>'S'.</summary>
     public const int S = 0x53;
 
+    /// <summary>'T'.</summary>
+    public const int T = 0x54;
+
     /// <summary>'U'.</summary>
     public const int U = 0x55;
 

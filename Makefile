@@ -70,6 +70,11 @@ PO_DIR      := po
 POT         := $(PO_DIR)/malachi.pot
 LINGUAS     := $(shell grep -v '^\#' $(PO_DIR)/LINGUAS 2>/dev/null)
 PO_FILES    := $(foreach l,$(LINGUAS),$(PO_DIR)/$(l).po)
+# The ITS rules of metainfo files: appstream installs them into gettext's
+# own directory (Fedora), gettext 1.0 ships them in its versioned one
+# (Arch). The first that exists; METAINFO_ITS=<file> overrides.
+METAINFO_ITS ?= $(firstword $(wildcard /usr/share/gettext/its/metainfo.its \
+	/usr/share/gettext-*/its/metainfo.its) /usr/share/gettext/its/metainfo.its)
 LOCALE_DIR  := $(BUILD_DIR)/locale
 MO_OUT      := $(foreach l,$(LINGUAS),$(LOCALE_DIR)/$(l)/LC_MESSAGES/malachi.mo)
 LOCALE_ENV  := MALACHI_LOCALE_DIR=$(CURDIR)/$(LOCALE_DIR)
@@ -200,7 +205,7 @@ pot: blueprint
 	$(XGETTEXT) --language=C --keyword=T --keyword=N:1,2 --keyword=C:1c,2 -o $(POT) $(POTFILES_GO)
 	$(XGETTEXT) -j -o $(POT) $(BLP_OUT) data/$(APP_ID).gschema.xml
 	$(XGETTEXT) -j -o $(POT) --language=Desktop --keyword= --keyword=GenericName --keyword=Comment --keyword=Keywords data/$(APP_ID).desktop.in
-	$(XGETTEXT) -j -o $(POT) --its=/usr/share/gettext/its/metainfo.its data/$(APP_ID).metainfo.xml.in
+	$(XGETTEXT) -j -o $(POT) --its=$(METAINFO_ITS) data/$(APP_ID).metainfo.xml.in
 
 ## po: update every po/*.po from the template (run after pot)
 po: pot

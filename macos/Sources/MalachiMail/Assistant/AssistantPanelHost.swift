@@ -87,6 +87,31 @@ final class AssistantPanelHost {
             show: { [weak controller] ref in
                 controller?.openInCalendar?(ref)
             })
+        // The card of tasks the assistant proposed: the lists of the main
+        // window's task source, Edit… its New Task window, Show in Tasks
+        // its Tasks view on the list the tasks went to.
+        controller.showsTaskProposals = true
+        viewController.taskProposals = state.taskProposals
+        viewController.taskProposalHooks = AssistantTaskProposalView.Hooks(
+            lists: { [weak mainWindow] in
+                guard let mainWindow else { return [] }
+                // The page starts the window's task source on the first ask.
+                _ = mainWindow.tasksPage
+                return mainWindow.state.taskSource(for: mainWindow).snapshot.lists
+            },
+            observeLists: { [weak mainWindow] f in
+                guard let mainWindow else { return nil }
+                return mainWindow.state.taskSource(for: mainWindow).observe { change in
+                    if change == .snapshot { f() }
+                }
+            },
+            edit: { [weak mainWindow] form, saved in
+                mainWindow?.openTaskEditor(form: form) { _ in saved() }
+            },
+            show: { [weak mainWindow] p in
+                guard let mainWindow else { return }
+                mainWindow.tasksPage.reveal(proposal: p)
+            })
         viewController.onOpenProfile = { [weak state] in state?.hooks.openAISettings?() }
         // "Set Up in Integrations…" of a failure over an `ai` account.
         viewController.onOpenIntegrations = { [weak state] in state?.hooks.openIntegrationsSettings?() }
@@ -145,14 +170,14 @@ final class AssistantPanelHost {
 
     // MARK: The context
 
-    /// The list's selection as the panel's context; nil for none or an
-    /// Outbox message.
+    /// The list's selection as the panel's context; nil for none, an
+    /// Outbox message or a pending draft.
     func selectionContext() -> AssistantPanelController.Context? {
         let rows = list.selectedRows
         if rows.count > 1 {
             return severalContext(rows)
         }
-        guard let row = list.selectedRow, !model.inOutbox(row.message) else { return nil }
+        guard let row = list.selectedRow, model.isMail(row.message) else { return nil }
         let account = row.message.accountId.rawValue
         guard row.thread else {
             return Self.context(of: row.message)
@@ -184,7 +209,7 @@ final class AssistantPanelHost {
         var partial = false
         var count = 0
         for r in rows {
-            if model.inOutbox(r.message) {
+            if !model.isMail(r.message) {
                 return nil
             }
             if let got = model.rowIDs(r) {
@@ -266,7 +291,7 @@ final class AssistantPanelHost {
     /// A message action from a message window: the main window comes
     /// forward and the action runs on the window's message.
     func run(_ action: Assistant.Action, about s: MessageSummary) {
-        guard !model.inOutbox(s) else { return }
+        guard model.isMail(s) else { return }
         reveal(bringingMainWindow: true)
         controller.run(action, on: Self.context(of: s))
     }

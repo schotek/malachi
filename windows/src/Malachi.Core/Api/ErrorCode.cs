@@ -5,7 +5,9 @@
 // backend/pkg/api/errors.go (ErrorCode, codeNames; the address books'
 // 1110, 1111, 1206, 1308 and 1509 of docs/api.md §4.19; the signatures'
 // 1510 of §4.22; the daemon's assistant's 1113, 1207, 1511, 1512 and 1513
-// of §4.18; the event proposals' 1114 of §4.18). RPCError.attachmentTooBig,
+// of §4.18; the event proposals' 1114 of §4.18; the tasks' 1115, 1116,
+// 1208, 1309 and 1514 of §4.23, the task proposals' 1117 of §4.18 and the
+// sync group's 1119, 1209, 1210, 1312, 1313 and 1314 of §4.25). RPCError.attachmentTooBig,
 // which the Swift file adds as an extension, is RpcError.AttachmentTooBig.
 
 using System;
@@ -144,6 +146,27 @@ public readonly record struct ErrorCode(int Value)
     /// </summary>
     public const int EventProposalNotFound = 1114;
 
+    /// <summary>No stored task with that id (docs/api.md §4.23).</summary>
+    public const int TaskNotFound = 1115;
+
+    /// <summary>No task list with that id (docs/api.md §4.23).</summary>
+    public const int TaskListNotFound = 1116;
+
+    /// <summary>No task proposal with that id (docs/api.md §4.18).</summary>
+    public const int TaskProposalNotFound = 1117;
+
+    /// <summary>
+    /// The folder of a storage account (or the path <c>storage.browse</c> got)
+    /// does not exist on the server (docs/api.md §4.24).
+    /// </summary>
+    public const int RemoteFolderNotFound = 1118;
+
+    /// <summary>
+    /// The instance is in no sync group, or the storage folder
+    /// <c>syncGroup.join</c> names holds none (docs/api.md §4.25).
+    /// </summary>
+    public const int SyncGroupNotFound = 1119;
+
     // 1200–1299: authentication.
 
     /// <summary>Credentials missing or token expired; see notify.authRequired.</summary>
@@ -187,6 +210,21 @@ public readonly record struct ErrorCode(int Value)
     /// </summary>
     public const int AssistantConsentRequired = 1207;
 
+    /// <summary>
+    /// The account's sign-in does not allow tasks access; <c>data</c> is a
+    /// <see cref="TasksConsentRequiredData"/>.
+    /// </summary>
+    public const int TasksConsentRequired = 1208;
+
+    /// <summary>
+    /// The instance is in a sync group whose key it does not know:
+    /// <c>syncGroup.unlock</c> with the password (docs/api.md §4.25).
+    /// </summary>
+    public const int SyncGroupLocked = 1209;
+
+    /// <summary>The password does not open the sync group (docs/api.md §4.25).</summary>
+    public const int SyncGroupWrongPassword = 1210;
+
     // 1300–1399: network and remote servers.
 
     /// <summary>The daemon is in offline mode.</summary>
@@ -228,6 +266,30 @@ public readonly record struct ErrorCode(int Value)
     /// <c>data</c> is a <see cref="ContactConflictData"/>.
     /// </summary>
     public const int ContactConflict = 1308;
+
+    /// <summary>
+    /// The task changed on the server since the version the write names;
+    /// <c>data</c> is a <see cref="TaskConflictData"/>.
+    /// </summary>
+    public const int TaskConflict = 1309;
+
+    /// <summary>
+    /// The web storage refused the operation for these credentials (403: no
+    /// right to read or write there; docs/api.md §4.24).
+    /// </summary>
+    public const int RemoteAccessDenied = 1310;
+
+    /// <summary>The web storage is full for this user (507; docs/api.md §4.24).</summary>
+    public const int RemoteQuotaExceeded = 1311;
+
+    /// <summary>The sync group was made by a newer Malachi Mail (docs/api.md §4.25).</summary>
+    public const int SyncGroupFormatUnsupported = 1312;
+
+    /// <summary><c>syncGroup.create</c>, but the storage folder holds a group already: join it (docs/api.md §4.25).</summary>
+    public const int SyncGroupExists = 1313;
+
+    /// <summary>A file of the sync group does not open or does not hold what it should (docs/api.md §4.25).</summary>
+    public const int SyncGroupCorrupt = 1314;
 
     // 1400–1499: local storage.
 
@@ -314,6 +376,12 @@ public readonly record struct ErrorCode(int Value)
     /// </summary>
     public const int AssistantToolsUnsupported = 1513;
 
+    /// <summary>
+    /// The task list or the task cannot be changed by the user (docs/api.md
+    /// §4.23); <c>data</c> is a <see cref="TaskListReadOnlyData"/>.
+    /// </summary>
+    public const int TaskListReadOnly = 1514;
+
     private static readonly Dictionary<int, string> Names = new()
     {
         [ParseError] = "parseError",
@@ -377,6 +445,21 @@ public readonly record struct ErrorCode(int Value)
         [AssistantUnavailable] = "assistantUnavailable",
         [AssistantSessionBusy] = "assistantSessionBusy",
         [AssistantToolsUnsupported] = "assistantToolsUnsupported",
+        [TaskNotFound] = "taskNotFound",
+        [TaskListNotFound] = "taskListNotFound",
+        [TaskProposalNotFound] = "taskProposalNotFound",
+        [TasksConsentRequired] = "tasksConsentRequired",
+        [SyncGroupLocked] = "syncGroupLocked",
+        [SyncGroupWrongPassword] = "syncGroupWrongPassword",
+        [TaskConflict] = "taskConflict",
+        [TaskListReadOnly] = "taskListReadOnly",
+        [RemoteFolderNotFound] = "remoteFolderNotFound",
+        [SyncGroupNotFound] = "syncGroupNotFound",
+        [RemoteAccessDenied] = "remoteAccessDenied",
+        [RemoteQuotaExceeded] = "remoteQuotaExceeded",
+        [SyncGroupFormatUnsupported] = "syncGroupFormatUnsupported",
+        [SyncGroupExists] = "syncGroupExists",
+        [SyncGroupCorrupt] = "syncGroupCorrupt",
     };
 
     /// <summary>
@@ -391,15 +474,18 @@ public readonly record struct ErrorCode(int Value)
         AccountNotFound, FolderNotFound, MessageNotFound, ThreadNotFound, DraftNotFound, AttachmentNotFound,
         CaseNotFound, CalendarNotFound, EventNotFound, CrmItemNotFound, ContactNotFound, AddressBookNotFound,
         RuleNotFound, AssistantSessionNotFound, EventProposalNotFound,
+        TaskNotFound, TaskListNotFound, TaskProposalNotFound, RemoteFolderNotFound, SyncGroupNotFound,
         AuthRequired, AuthFailed, KeyringError, OAuthClientMissing, CalendarConsentRequired, CrmSignInUnsupported,
-        ContactsConsentRequired, AssistantConsentRequired,
+        ContactsConsentRequired, AssistantConsentRequired, TasksConsentRequired, SyncGroupLocked, SyncGroupWrongPassword,
         Offline, NetworkError, ServerError, TlsError, ServerTimeout, MessageGone, EventGone, CrmDuplicate,
-        ContactConflict,
+        ContactConflict, TaskConflict, RemoteAccessDenied, RemoteQuotaExceeded,
+        SyncGroupFormatUnsupported, SyncGroupExists, SyncGroupCorrupt,
         StorageError, MigrationFailed,
         MalformedMessage, SanitizeFailed, AttachmentTooBig, PartNotFound, PartNotDownloaded,
         UnsubscribeFailed, QuoteNotFound, MalformedCalendar, RecurrenceUnsupported, AddressBookReadOnly,
         RevocationFailed,
         AssistantUnavailable, AssistantSessionBusy, AssistantToolsUnsupported,
+        TaskListReadOnly,
     ];
 
     /// <summary>

@@ -41,6 +41,9 @@ internal sealed partial class MonthCellView : Grid
     private readonly HashSet<string> allKeys = new(StringComparer.Ordinal);
     private Flyout? moreFlyout;
 
+    // The day's line of tasks under the pills (CalendarTaskLineView); null none.
+    private FrameworkElement? taskLine;
+
     /// <summary>The cell of <paramref name="cell"/>, its texts in <paramref name="env"/>.</summary>
     public MonthCellView(Cal.Cell cell, Cal.Env env)
     {
@@ -152,6 +155,25 @@ internal sealed partial class MonthCellView : Grid
             };
             moreFlyout = flyout;
             pillPanel.Children.Add(b);
+        }
+        if (taskLine is not null)
+        {
+            pillPanel.Children.Add(taskLine);
+        }
+    }
+
+    /// <summary>The day's line of tasks under the pills (calendar_tasks.go monthTaskLines); null takes it away.</summary>
+    public void SetTaskLine(FrameworkElement? line)
+    {
+        if (taskLine is not null)
+        {
+            pillPanel.Children.Remove(taskLine);
+        }
+        taskLine = line;
+        if (line is not null)
+        {
+            line.DoubleTapped += (_, e) => e.Handled = true;
+            pillPanel.Children.Add(line);
         }
     }
 

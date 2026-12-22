@@ -381,16 +381,19 @@ public final class SyncController {
     /// answer; only an https address is opened. The daemon completes the
     /// sign-in by itself and the banner goes with the next notify.syncState.
     /// `calendar` also asks for the calendar scopes (the Calendar's "Sign
-    /// In…", docs/calendar.md D15).
+    /// In…", docs/calendar.md D15); `tasks` the tasks' scope (the Tasks
+    /// view's Allow Tasks…, docs/api.md §4.23).
     public func requestSignInURL(
-        client: RPCClient, accountId: AccountID, fallbackURL: String?, calendar: Bool = false, contacts: Bool = false
+        client: RPCClient, accountId: AccountID, fallbackURL: String?, calendar: Bool = false, contacts: Bool = false,
+        tasks: Bool = false
     ) async -> SignInURL {
         var url = ""
         var failure: (any Error)?
         do {
             url = try await client.call(
                 API.AccountOAuthStart.self, AccountOAuthStartParams(
-                    accountId: accountId, browserPage: browserPage(), calendar: calendar ? true : nil, contacts: contacts ? true : nil),
+                    accountId: accountId, browserPage: browserPage(), calendar: calendar ? true : nil, contacts: contacts ? true : nil,
+                    tasks: tasks ? true : nil),
                 timeout: RPCTimeouts.oauthStart
             ).authUrl
         } catch {

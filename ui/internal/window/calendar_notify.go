@@ -8,6 +8,7 @@ import (
 
 	"github.com/schotek/malachi/backend/pkg/api"
 	"github.com/schotek/malachi/ui/internal/calendardata"
+	"github.com/schotek/malachi/ui/internal/tasksdata"
 )
 
 // The daemon's calendar notifications (docs/api.md §5, docs/calendar.md
@@ -24,6 +25,14 @@ import (
 func (w *Window) otherNotification(method string, params json.RawMessage) {
 	if calendardata.IsCalendarNotification(method) {
 		w.calendarNotification(method, params)
+		return
+	}
+	if tasksdata.IsTasksNotification(method) {
+		w.tasksNotification(method, params)
+		return
+	}
+	if method == api.NotifyTaskProposalChanged {
+		w.taskProposalNotification(params)
 		return
 	}
 	if w.updatesNotification(method) {
@@ -47,6 +56,7 @@ func (w *Window) calendarNotification(method string, params json.RawMessage) {
 func (w *Window) modeAccountsChanged() {
 	w.boardAccountsChanged()
 	w.calendarAccountsChanged()
+	w.tasksAccountsChanged()
 }
 
 // modeConnectionChanged mirrors the daemon connection into the Board's
@@ -54,6 +64,7 @@ func (w *Window) modeAccountsChanged() {
 func (w *Window) modeConnectionChanged(connected bool) {
 	w.boardConnectionChanged(connected)
 	w.calendarConnectionChanged(connected)
+	w.tasksConnectionChanged(connected)
 	w.updatesConnectionChanged(connected)
 	if connected {
 		// The contact photos are asked again of the daemon.

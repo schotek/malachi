@@ -17,6 +17,10 @@
 //   MALACHI_START="group=on;chat=off;row=DevConf;shot=C:\shots\inbox.png;quit"
 //   prefs-rules and rules-editor show the Rules page and the editor of a new
 //   rule; with MALACHI_RULES_SAMPLES=1 over invented rules
+//   tasks shows the Calendar's Tasks view, task-detail the detail of its
+//   selected (else first) task, task-editor a New Task window and
+//   task-editor:edit the Edit Task window of that task; with
+//   MALACHI_TASKS_SAMPLES=1 over invented tasks
 //   MALACHI_START_SIZE=1440x900   (the window's visible frame, optional)
 //   MALACHI_START_INTERVAL=4      (seconds between steps, optional, 3)
 //
@@ -180,7 +184,55 @@ public sealed partial class MainWindow
             case DevelopmentStepKind.Shot:
                 await DevelopmentShotAsync(step.Text);
                 break;
+            case DevelopmentStepKind.Tasks:
+                ShowTasks();
+                break;
+            case DevelopmentStepKind.TaskDetail:
+                if (await DevelopmentTaskAsync() is { } detail)
+                {
+                    OpenTaskDetail(detail);
+                }
+                break;
+            case DevelopmentStepKind.TaskEditor:
+                if (!step.On)
+                {
+                    ShowTasks();
+                    OpenTaskEditor(new TaskEditorRequest(null, TasksPageView.Controller?.NewForm()));
+                }
+                else if (await DevelopmentTaskAsync() is { } edited)
+                {
+                    OpenTaskEditor(new TaskEditorRequest(edited, null));
+                }
+                break;
         }
+    }
+
+    // The Tasks view with a row: the selected task, else the first (selected),
+    // once the view lists one; null when none comes.
+    private async Task<TaskId?> DevelopmentTaskAsync()
+    {
+        ShowTasks();
+        TaskId? id = null;
+        await DevelopmentWaitAsync(() =>
+        {
+            if (TasksPageView.Controller is not { } c)
+            {
+                return false;
+            }
+            var order = Core.Tasks.Tsk.RowOrder(c.Sections);
+            id = c.Selected ?? (order.Count > 0 ? order[0] : (TaskId?)null);
+            return id is not null;
+        });
+        if (id is not { } found)
+        {
+            DevelopmentPrint("MALACHI_START task: no task listed");
+            return null;
+        }
+        TasksPageView.Controller?.Select(found);
+        // After the page laid the row out.
+        await Task.Delay(300);
+        DevelopmentPrint($"MALACHI_START task: selected {found.Value}");
+        return found;
     }
 
     // `folder=<text>`: the first folder, accounts in the sidebar's order,

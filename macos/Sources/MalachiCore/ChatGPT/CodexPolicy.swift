@@ -25,6 +25,7 @@ public struct CodexPolicy: Sendable {
     static let panelTools = [
         "list_accounts", "list_folders", "list_messages", "search_messages", "read_message", "get_attachment",
         "create_draft", "list_calendars", "list_events", "get_event", "find_free_time", "list_invitations",
+        "propose_event", "list_task_lists", "list_tasks", "get_task", "search_tasks", "propose_task",
         "get_user_profile", "propose_profile_note",
     ]
     static let triageTools = [

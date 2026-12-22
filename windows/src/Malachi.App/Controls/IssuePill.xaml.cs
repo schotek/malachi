@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Port of ui/internal/widget/pill.go (SetStatusPill, SetInternalPill,
-// SetBulkPill), the crm_pill of docs/eway.md §2.6 and the draft-pill of ui/internal/style (the Draft badge of
+// SetBulkPill), the crm_pill of docs/eway.md §2.6 and the draft-pill and task-pill of ui/internal/style (the Draft badge of
 // a conversation with the user's unsent reply);
 // macOS: Shared/IssuePill.swift (colours, paint). The pill's text and kind
 // as dependency properties, for x:Bind from a row or a card; the kind picks
@@ -50,6 +50,13 @@ public sealed partial class IssuePill : UserControl
     /// </summary>
     public static readonly DependencyProperty IsCrmProperty = DependencyProperty.Register(
         nameof(IsCrm), typeof(bool), typeof(IssuePill), new PropertyMetadata(false, OnChanged));
+
+    /// <summary>
+    /// The Task pill of a message with an open linked task (Tsk.TaskPill;
+    /// GTK widget/task_pill.go) instead of a status.
+    /// </summary>
+    public static readonly DependencyProperty IsTaskProperty = DependencyProperty.Register(
+        nameof(IsTask), typeof(bool), typeof(IssuePill), new PropertyMetadata(false, OnChanged));
 
     /// <summary>The tooltip of an eWay pill ("Saved in eWay-CRM").</summary>
     public static readonly DependencyProperty HintProperty = DependencyProperty.Register(
@@ -104,6 +111,13 @@ public sealed partial class IssuePill : UserControl
         set => SetValue(IsCrmProperty, value);
     }
 
+    /// <summary>The Task pill instead of a status.</summary>
+    public bool IsTask
+    {
+        get => (bool)GetValue(IsTaskProperty);
+        set => SetValue(IsTaskProperty, value);
+    }
+
     /// <summary>The tooltip of an eWay pill.</summary>
     public string Hint
     {
@@ -120,8 +134,8 @@ public sealed partial class IssuePill : UserControl
         var text = Text ?? "";
         Label.Text = text;
         Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ToolTipService.SetToolTip(this, IsCrm ? (text.Length == 0 || string.IsNullOrEmpty(Hint) ? null : Hint) : IsInternal || IsDraft || text.Length == 0 ? null : text);
-        var state = IsCrm ? "Crm" : IsInternal ? "Internal" : IsDraft ? "Draft" : IsBulk ? "Bulk" : StatusStyle switch
+        ToolTipService.SetToolTip(this, IsCrm ? (text.Length == 0 || string.IsNullOrEmpty(Hint) ? null : Hint) : IsInternal || IsDraft || IsTask || text.Length == 0 ? null : text);
+        var state = IsCrm ? "Crm" : IsTask ? "Task" : IsInternal ? "Internal" : IsDraft ? "Draft" : IsBulk ? "Bulk" : StatusStyle switch
         {
             JiraStatusStyle.InProgress => "InProgress",
             JiraStatusStyle.Done => "Done",
